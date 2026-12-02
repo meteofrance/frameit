@@ -1,0 +1,101 @@
+{% extends "layout.html" %}
+{% block body %}
+        <div class="page-intro">
+            <h1 id="main-title" tabindex="-1">Getting started with FrameIt</h1>
+            <p>Extract fixed or moving regions from model outputs, using an explicit YAML request and ordinary NetCDF or Zarr products.</p>
+        </div>
+        <section class="panel section-panel" id="installation" aria-labelledby="install-title">
+            <div class="panel-heading">
+                <div><p class="eyebrow">01 / Environment</p><h2 id="install-title">Install FrameIt</h2><p>Linux · Python 3.13 · Git and Conda or mamba</p></div>
+                <div><a class="text-link" href="getting_started/installation.html">Full installation guide →</a><br><a class="text-link" href="troubleshooting.html#e1001">Installation problems →</a></div>
+            </div>
+            <div class="content-split">
+                <div>
+                    <h3>Create and activate the environment</h3>
+                    <pre tabindex="0" role="region" aria-label="Installation commands"><code>git clone https://github.com/meteofrance/frameit
+cd frameit
+conda env create -f environment.yaml --solver libmamba
+conda activate frameit_env</code></pre>
+                    <p class="example-caption">The reference environment installs FrameIt and the admitted native and polar dependencies.</p>
+                </div>
+                <div class="soft-panel">
+                    <h3>Check your installation</h3>
+                    <pre tabindex="0" role="region" aria-label="Installation checks"><code>python -m pip check
+frameit --help
+frameit info</code></pre>
+                    <p class="small-text">FrameIt is editable: keep the checkout and check its imported location if you use several installations.</p>
+                </div>
+            </div>
+        </section>
+        <section class="panel section-panel" id="first-run" aria-labelledby="first-title">
+            <div class="panel-heading">
+                <div><p class="eyebrow">02 / Guided example</p><h2 id="first-title">Your first run</h2><p>No model archive needed. The synthetic scalar has no physical meaning.</p></div>
+                <span class="tag">Instructional data</span>
+            </div>
+            <div class="content-split first-run-layout">
+                <div>
+                    <ol class="step-list">
+                        <li><h3>Create a small input and starter</h3><pre tabindex="0" role="region" aria-label="First-run setup"><code>mkdir frameit-first-run
+cd frameit-first-run
+python -m frameit.testing.documentation_example --output data/first-run.nc
+frameit init arome-fixed-scalar
+frameit inspect frameit.yaml</code></pre></li>
+                        <li><h3>Name the attempt</h3><p>Edit the existing <a href="yaml.html#run-name"><code>run.name</code></a> and <a href="yaml.html#output-directory"><code>output.directory</code></a> to <code>first-run</code> and <code>./results</code>. Keep the example's fixed centre and native crop.</p></li>
+                        <li><h3>Validate, then run</h3><pre tabindex="0" role="region" aria-label="First-run validation and execution"><code>frameit validate --schema-only
+frameit validate
+frameit config show frameit.yaml --effective
+frameit run
+frameit status ./results</code></pre></li>
+                        <li><h3>Read the result</h3><p>The documented example exports <code>results/products/first-run.atmosphere.model_grid.nc</code>. Read its status and open the field with an ordinary NetCDF reader. A valid zero differs from a missing sample.</p></li>
+                    </ol>
+                </div>
+                <div class="soft-panel">
+                    <h3>Expected instructional output</h3>
+                    <dl class="facts"><div><dt>Input</dt><dd>17 × 17</dd></div><div><dt>Crop</dt><dd>5 × 5 native points</dd></div><div><dt>Times</dt><dd>2</dd></div></dl>
+                    <figure class="scientific-figure">
+                        <a href="_static/figures/first-run.png"><img src="_static/figures/first-run.png" alt="Instructional scalar input grid and its five-by-five exported crop; grey identifies the missing sample" width="1350" height="558" loading="lazy"></a>
+                        <figcaption>Instructional data, not a simulation. The missing sample is retained in the crop. Select the figure for a full-size view.</figcaption>
+                    </figure>
+                    <p class="small-text">This request exports the native scalar window. A fixed centre does not itself request a public track.</p>
+                </div>
+            </div>
+            <div class="panel-actions"><a class="primary button-link" href="getting_started/first_run.html">Read the full first run →</a><a class="secondary" href="atlas.html">Explore the reference atlas</a><a class="text-link" href="outputs.html#model-grid">Understand the exported dataset →</a><a class="text-link" href="guides.html">Choose another tutorial →</a></div>
+        </section>
+        <section class="panel section-panel" id="quick-start" aria-labelledby="quick-title">
+            <div class="panel-heading">
+                <div><p class="eyebrow">03 / Your data</p><h2 id="quick-title">Quick start</h2><p>A short reminder once you know your input files.</p></div>
+                <a class="text-link" href="getting_started/quick_start.html">Full quick start and commands →</a>
+            </div>
+            <div class="content-split">
+                <div>
+                    <pre tabindex="0" role="region" aria-label="Quick-start commands"><code>conda activate frameit_env
+frameit init mesonh --tracking fixed_box --output region.yaml
+# Edit region.yaml for your data and task.
+frameit inspect region.yaml
+frameit validate region.yaml --schema-only
+frameit validate region.yaml
+frameit config show region.yaml --effective
+frameit run region.yaml</code></pre>
+                </div>
+                <div class="soft-panel">
+                    <h3>Review the YAML</h3>
+                    <ul class="check-list">
+                        <li><a href="yaml.html#source-files">Input paths and source conventions</a></li>
+                        <li><a href="yaml.html#level-values">Fields and vertical levels</a></li>
+                        <li><a href="methods.html">Centre provider or tracker</a></li>
+                        <li><a href="yaml.html#model-grid">Requested products</a></li>
+                        <li><a href="yaml.html#output-directory">Fresh output directory</a></li>
+                    </ul>
+                    <p class="small-text">Read the saved run status before analysing products. Validation alone does not establish scientific validity.</p>
+                </div>
+            </div>
+        </section>
+        <section class="next-section" aria-labelledby="next-title">
+            <h2 id="next-title">Continue according to your task</h2>
+            <div class="reverse-grid">
+                <a class="reverse-card" href="guides.html#fixed-region"><strong>Extract a fixed or moving region →</strong><span>Choose the guide matching your scientific task.</span></a>
+                <a class="reverse-card" href="guides.html#hpc"><strong>Run on HPC or Slurm →</strong><span>Start with a bounded one-task pilot and estimate resources.</span></a>
+                <a class="reverse-card" href="diagnostics.html"><strong>Analyse a completed run →</strong><span>Optional post-run diagnostics reuse saved centres.</span></a>
+            </div>
+        </section>
+{% endblock %}

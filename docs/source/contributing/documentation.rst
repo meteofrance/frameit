@@ -133,23 +133,56 @@ the unchanged source masters separate from the served derivative.
 Shared tokens live in ``_static/custom.css``:
 
 * Navy ``#021633``: text, headings and structure.
-* Teal ``#00978F``: artwork/diagram accent; darker ``#006B65`` for text links.
+* Teal ``#00978F``: artwork/diagram accent; darker ``#006B65`` for text links
+  and selected controls.
 * Orange ``#EC7600``: sparse artwork emphasis; ``#9A4400`` for text/focus on light surfaces.
-* Light orange ``#F79335``: trajectory details and focus on dark navigation.
+* Amber ``#96600E``: starting-point cues and selected output-field highlights.
+* Light orange ``#F79335``: trajectory details in the artwork.
 
 Keep normal text/link contrast at least 4.5:1 and large text/relevant control
 boundaries at least 3:1. Retain underlined links and visible keyboard focus.
-The small ``_templates/layout.html`` override keeps the existing theme's menu
-behavior while supplying heading levels and a native keyboard-operable mobile
-button. Keep that control labelled and check menu targets at narrow widths.
+The shared ``_templates/layout.html`` extends Sphinx's basic theme and provides
+the site navigation, version switch, search, article outline and footer.
+Keep native controls labelled and check navigation and detail panels at narrow
+widths, including enlarged text.
 Notes, warnings and errors keep distinct labels and contrast-tested headings;
 color alone must not carry status. Keep body text in a readable face. Do not add
-hosted fonts or change the Sphinx theme.
+hosted fonts. Preserve the shared layout and scientific figures when editing
+individual pages.
 Explanatory SVGs share these tokens and readable labels, but **scientific data
 colormaps retain their scientific meaning** rather than adopting a brand palette.
 
+Reference views and search
+--------------------------
+
+Sphinx renders the complete RST articles and publishes their original URLs,
+anchors and downloads. The home page links to the full documentation contents
+at ``contents.html`` and to the interactive reference views. These views are
+entry points to the scientific and configuration contracts.
+
+Maintain short, decision-oriented summaries in ``_reference/catalogue.json``.
+Keep their configuration paths, method maturity, field names, examples and
+links in agreement with the full articles. When a scientific choice or output
+contract changes, update its detailed RST first and revise the corresponding
+summary in the same commit. Keep limitations and qualification gaps explicit.
+The view templates are in ``_templates/reference`` and their JavaScript modules
+in ``_static/reference``. Shared styling belongs in ``_static/custom.css``.
+
+The ``_ext/reference_site.py`` Sphinx extension generates the troubleshooting
+records and search index from the canonical document trees on every HTML build.
+Add an error or warning in its troubleshooting topic with its explicit code
+anchor and code-index link. Add optional related-key links or symptom aliases
+in the catalogue when they help readers find the cause. Do not copy the repair
+text into the catalogue or edit the generated JSON or HTML.
+
+The article pages do not load the full search index until a reader opens search.
+Each interactive view receives only the catalogue records it needs; the
+troubleshooting view loads its generated records separately. The views retain
+links to the full articles if JavaScript or a data request is unavailable.
+
 ``python docs/check_publication.py <artifact>`` checks configured source/build
-marks, publication boundaries and local HTML links/assets/fragments. Downloads
+marks, publication boundaries, local HTML links/assets/fragments, generated
+reference targets and diagnostic-code coverage. Downloads
 and URL-encoded filenames must resolve inside the artifact. External URLs are
 not fetched; this does not verify scientific references. Use relative local URLs:
 root-relative ``/_static/...`` links drop the site's hosting prefix and are rejected.
@@ -178,6 +211,7 @@ switching interpreters:
    conda run --no-capture-output -n frameit_env sphinx-build -q -W --keep-going -b html docs/source build/docs-preview/baseline-01
    conda run --no-capture-output -n frameit_env python docs/check_publication.py build/docs-preview/baseline-01
    conda run --no-capture-output -n frameit_env python -m unittest discover -s docs -p test_check_publication.py
+   conda run --no-capture-output -n frameit_env python -m unittest discover -s docs -p test_doc_versions.py
 
 Choose a new iteration directory for each meaningful revision, such as
 ``baseline-02``. Do not overwrite an earlier iteration or delete a broad build
@@ -192,7 +226,9 @@ After the build and publication check succeed, serve only generated public HTML:
 
 Open ``http://127.0.0.1:8765/baseline-01/index.html`` in your browser. Check the
 affected pages at desktop and narrow widths. Rebuild into a new iteration
-directory after edits.
+directory after edits. Run ``docs/test_reference_site.js`` in a freshly loaded
+home page's browser console to check search loading, explicit key links and
+issue selection.
 
 If port 8765 is occupied, choose another free port. Serve only generated HTML,
 not the repository root or source datasets, and keep the server bound to

@@ -1,0 +1,88 @@
+{% extends "layout.html" %}
+{% block body %}
+<section class="home-hero" id="frameit-release-documentation" aria-labelledby="main-title">
+    <div class="home-intro">
+        <h1 id="main-title" tabindex="-1"><a class="home-brand" href="index.html" aria-current="page"><img class="home-logo" src="{{ logo_url }}" alt="FrameIt" width="2172" height="724"></a></h1>
+        <p class="home-expansion">Focused Regional Analysis of Modeled Events with Integrated Tracking</p>
+        <p class="home-lead">Regional extraction and tracking for model data</p>
+        <p class="home-description">An explicit YAML request selects fields, times and regions from atmospheric and ocean model outputs. Export native-grid or optional storm-centred polar products to NetCDF or Zarr for analysis with your own tools.</p>
+        <div class="home-actions">
+            <a class="primary button-link" href="getting-started.html">Get started →</a>
+            <a class="secondary" href="guides.html">Explore scientific tasks</a>
+        </div>
+        <p class="home-model-label">Model adapters</p>
+        <ul class="home-models" role="list" aria-label="Supported model adapters">
+            <li>AROME</li>
+            <li>Meso-NH</li>
+            <li>NEMO</li>
+            <li>CROCO</li>
+        </ul>
+    </div>
+    <figure class="home-figure">
+        <a href="_static/figures/moving-centre.svg"><img src="_static/figures/moving-centre.svg" width="1120" height="800" alt="Schematic of three index-aligned extraction windows following a moving feature. Hollow orange markers show continuous centres and navy dots their nearest native grid points. Native-grid extraction and optional polar point sampling are independent products of the original fields."></a>
+    </figure>
+</section>
+<section class="home-section" aria-labelledby="capabilities-title">
+    <h2 id="capabilities-title">What FrameIt does</h2>
+    <div class="home-capability-grid">
+        <article class="home-capability">
+            <div class="home-feature-heading">
+                <svg class="node-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 7h7m6 0h9M5 16h15m6 0h1M5 25h3m6 0h13"/><circle cx="15" cy="7" r="3"/><circle cx="23" cy="16" r="3"/><circle cx="11" cy="25" r="3"/></svg>
+                <h3>Select the data</h3>
+            </div>
+            <p>Choose variables, levels and times. Process coupled sources while keeping their grids, clocks, quantities and masks distinct.</p>
+            <div class="home-feature-links"><a href="guides.html#field-selection">Fields and levels →</a><a href="guides.html#coupled-inputs">Coupled inputs →</a></div>
+        </article>
+        <article class="home-capability">
+            <div class="home-feature-heading">
+                <svg class="node-icon" viewBox="0 0 32 32" aria-hidden="true"><rect x="4" y="18" width="10" height="10" rx="1"/><rect x="18" y="4" width="10" height="10" rx="1" stroke-dasharray="3 2"/><path d="M12 18l7-7m-5 0h5v5"/></svg>
+                <h3>Follow an event</h3>
+            </div>
+            <p>Copy the full domain or work with fixed, prescribed or calculated centres. Select native extraction and optional polar sampling independently.</p>
+            <a href="methods.html">Centre and tracking methods →</a>
+        </article>
+        <article class="home-capability">
+            <div class="home-feature-heading">
+                <svg class="node-icon" viewBox="0 0 32 32" aria-hidden="true"><path d="M7 4h12l6 6v18H7zM19 4v7h6M11 16h10M11 20h10M11 24h7"/></svg>
+                <h3>Reuse and understand results</h3>
+            </div>
+            <p>Open NetCDF or sharded Zarr v3 with compatible readers. Keep run status, effective settings and provenance alongside the outputs.</p>
+            <a href="outputs.html">Explore the output contracts →</a>
+        </article>
+    </div>
+</section>
+<section class="home-section home-routes" aria-labelledby="routes-title">
+    <div class="section-heading"><h2 id="routes-title">Find your next step</h2><a class="text-link" href="contents.html">All documentation →</a></div>
+    <div class="reverse-grid">
+        <a class="reverse-card" href="getting-started.html#installation"><strong>Getting started →</strong><span>Install FrameIt and run a small instructional example.</span></a>
+        <a class="reverse-card" href="guides.html"><strong>Task guides →</strong><span>Choose a workflow for your own model outputs.</span></a>
+        <a class="reverse-card" href="atlas.html"><strong>Reference →</strong><span>Connect settings, methods, scientific assumptions and output fields.</span></a>
+    </div>
+    <p class="small-text">Optional <a href="diagnostics.html">diagnostics</a> have their own prerequisites and method evidence. For unexpected results, see <a href="troubleshooting.html">troubleshooting</a>.</p>
+</section>
+<div class="home-project">
+    <p>Developed at LACy UMR 8105 · Apache 2.0</p>
+    <div><a href="https://github.com/meteofrance/frameit">Source code</a><button class="citation-trigger" type="button" id="open-citation" aria-haspopup="dialog" aria-controls="citation-dialog">Cite FrameIt</button><noscript><a href="https://doi.org/10.5281/zenodo.22128192">Zenodo citation</a></noscript></div>
+</div>
+    <dialog class="site-search-dialog citation-dialog" id="citation-dialog" aria-labelledby="citation-title">
+        <div class="search-dialog-heading">
+            <h1 id="citation-title">Cite FrameIt</h1>
+            <form method="dialog"><button class="search-close" type="submit">Close <span aria-hidden="true">×</span></button></form>
+        </div>
+        <p>Copy this BibTeX entry into your bibliography.</p>
+        <label for="citation-bibtex">BibTeX citation</label>
+        <textarea id="citation-bibtex" rows="10" readonly spellcheck="false">@software{soufflet_frameit_2026,
+  author    = {Soufflet, Clément and Hoarau, Kevin and Colomb, Adrien and Laxenaire, Rémi and Deferrez, Maxence},
+  title     = {FrameIt: Focused Regional Analysis of Modeled Events with Integrated Tracking},
+  year      = {2026},
+  publisher = {Zenodo},
+  doi       = {10.5281/zenodo.22128192},
+  url       = {https://doi.org/10.5281/zenodo.22128192}
+}</textarea>
+        <div class="panel-actions">
+            <button class="primary" type="button" id="copy-citation" autofocus>Copy BibTeX</button>
+            <p id="citation-status" role="status"></p>
+        </div>
+        <p class="small-text">This DOI resolves to the latest release. To cite the exact version used, add the corresponding <code>version</code> field and replace the DOI with its version DOI from the <a href="https://doi.org/10.5281/zenodo.22128192">Zenodo record</a>.</p>
+    </dialog>
+{% endblock %}

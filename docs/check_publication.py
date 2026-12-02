@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import json
 import math
 import re
 import runpy
@@ -90,7 +91,7 @@ def check_text(path: Path, text: str) -> list[str]:
 
 
 class _HTMLLinks(HTMLParser):
-    def __init__(self, path: Path):
+    def __init__(self, path: Path | None = None):
         super().__init__()
         self.anchors = Counter()
         self.links = []
@@ -99,7 +100,10 @@ class _HTMLLinks(HTMLParser):
         self._main_depth = 0
         self._href = None
         self._label = []
-        self.feed(path.read_text(encoding="utf-8"))
+        self._in_explorer_data = False
+        self.explorer_data = []
+        if path is not None:
+            self.feed(path.read_text(encoding="utf-8"))
 
     def handle_starttag(self, tag, attrs):
         if self._main_tag is None and (tag == "main" or ("role", "main") in attrs):
@@ -109,6 +113,8 @@ class _HTMLLinks(HTMLParser):
         if tag == "a" and self._main_depth:
             self._href = dict(attrs).get("href")
             self._label.clear()
+        if tag == "script" and dict(attrs).get("id") == "explorer-data":
+            self._in_explorer_data = True
         for name, value in attrs:
             if value and (name == "id" or (tag == "a" and name == "name")):
                 self.anchors[value] += 1
@@ -118,8 +124,12 @@ class _HTMLLinks(HTMLParser):
     def handle_data(self, data):
         if self._href is not None:
             self._label.append(data)
+        if self._in_explorer_data:
+            self.explorer_data.append(data)
 
     def handle_endtag(self, tag):
+        if tag == "script":
+            self._in_explorer_data = False
         if tag == "a" and self._href is not None:
             self.article_links.append((self._href, "".join(self._label).strip()))
             self._href = None
@@ -129,46 +139,114 @@ class _HTMLLinks(HTMLParser):
                 self._main_tag = None
 
 
+def _catalogue_links(data):
+    """Links used by the interactive panels, including those not yet in the DOM."""
+    for group in ("topics", "keys", "methods", "guides", "outputs"):
+        for record in data.get(group, {}).values():
+            for name in ("source", "reference", "guide"):
+                if name in record:
+                    yield record[name]
+            if "next" in record:
+                yield record["next"][1]
+            if "figure" in record:
+                yield "_static/figures/" + record["figure"][0]
+            for identifier in record.get("keys", []):
+                yield f"yaml.html#{identifier}"
+            if group == "keys":
+                for identifier in record.get("related", []):
+                    yield f"yaml.html#{identifier}"
+                for choice in record.get("choices", []):
+                    if len(choice) == 3:
+                        yield choice[2]
+            if group == "topics" and "output" in record:
+                yield f"outputs.html#{record['output']}"
+            if group == "outputs":
+                for _, href in record["related"]:
+                    yield href
+
+
 def check_local_links(artifact: Path, site_root: Path | None = None) -> list[str]:
-    """Check HTML href/src targets and HTML fragments without network access."""
+    """Check HTML and generated reference links without network access."""
     artifact = artifact.resolve()
     root = site_root.resolve() if site_root is not None else artifact
     if not artifact.is_relative_to(root):
         return [f"{artifact}: artifact leaves site root {root}"]
     pages = {path.resolve(): _HTMLLinks(path) for path in sorted(root.rglob("*.html"))}
     errors = []
+
+    def check_link(path, location, attribute, value, boundary):
+        if not isinstance(value, str):
+            errors.append(f"{location}: invalid URL {value!r}")
+            return
+        if not value and attribute == "src":
+            errors.append(f"{location}: empty asset source")
+            return
+        try:
+            url = urlsplit(value)
+        except ValueError as exc:
+            errors.append(f"{location}: invalid URL {value!r}: {exc}")
+            return
+        if url.scheme == "file":
+            errors.append(f"{location}: nonportable file URL {value!r}")
+            return
+        if url.scheme or url.netloc:
+            return
+        decoded = unquote(url.path)
+        if decoded.startswith("/"):
+            errors.append(f"{location}: root-relative URL loses the site prefix {value!r}")
+            return
+        target = (path.parent / decoded).resolve() if decoded else path
+        if not target.is_relative_to(boundary):
+            errors.append(f"{location}: target leaves artifact {value!r}")
+            return
+        if target.is_dir():
+            target /= "index.html"
+        if not target.is_file():
+            errors.append(f"{location}: missing local target {value!r}")
+        elif url.fragment and target in pages and unquote(url.fragment) not in pages[target].anchors:
+            errors.append(f"{location}: missing HTML anchor {value!r}")
+
     for path, page in pages.items():
         if not path.is_relative_to(artifact):
             continue
         for line, attribute, value in page.links:
-            location = f"{path.relative_to(root)}:{line}"
-            if not value and attribute == "src":
-                errors.append(f"{location}: empty asset source")
-                continue
+            check_link(path, f"{path.relative_to(root)}:{line}", attribute, value, root)
+        reference_site = (path.parent / "_static/reference/site.js").is_file()
+        if page.explorer_data:
+            location = f"{path.relative_to(root)}:explorer-data"
             try:
-                url = urlsplit(value)
-            except ValueError as exc:
-                errors.append(f"{location}: invalid URL {value!r}: {exc}")
-                continue
-            if url.scheme == "file":
-                errors.append(f"{location}: nonportable file URL {value!r}")
-                continue
-            if url.scheme or url.netloc:
-                continue
-            decoded = unquote(url.path)
-            if decoded.startswith("/"):
-                errors.append(f"{location}: root-relative URL loses the site prefix {value!r}")
-                continue
-            target = (path.parent / decoded).resolve() if decoded else path
-            if not target.is_relative_to(root):
-                errors.append(f"{location}: target leaves artifact {value!r}")
-                continue
-            if target.is_dir():
-                target /= "index.html"
-            if not target.is_file():
-                errors.append(f"{location}: missing local target {value!r}")
-            elif url.fragment and target in pages and unquote(url.fragment) not in pages[target].anchors:
-                errors.append(f"{location}: missing HTML anchor {value!r}")
+                data = json.loads("".join(page.explorer_data))
+                for href in _catalogue_links(data):
+                    check_link(path, location, "href", href, path.parent)
+            except (ValueError, TypeError, KeyError, AttributeError, IndexError) as exc:
+                errors.append(f"{location}: invalid reference catalogue: {exc}")
+        elif reference_site and path.name in {
+            "atlas.html", "yaml.html", "methods.html", "guides.html", "outputs.html",
+            "diagnostics.html", "troubleshooting.html",
+        }:
+            errors.append(f"{path.relative_to(root)}: missing reference catalogue")
+        if path.name != "atlas.html" or not (reference_site or page.explorer_data):
+            continue
+        # Every reference site has its own data, even under a version prefix.
+        site = path.parent
+        search = site / "_static/reference-search.json"
+        issues = site / "_static/reference-issues.json"
+        try:
+            for entry in json.loads(search.read_text(encoding="utf-8")):
+                check_link(site / "index.html", str(search.relative_to(root)), "href", entry["href"], site)
+            for identifier, issue in json.loads(issues.read_text(encoding="utf-8")).items():
+                location = f"{issues.relative_to(root)}:{identifier}"
+                hub = site / "troubleshooting.html"
+                for href in (issue["source"], issue["next"][1]):
+                    check_link(hub, location, "href", href, site)
+                for key in issue.get("keys", []):
+                    check_link(hub, location, "href", f"yaml.html#{key}", site)
+                body = _HTMLLinks()
+                body.feed(issue["body"])
+                for _, attribute, href in body.links:
+                    check_link(hub, location, attribute, href, site)
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, IndexError) as exc:
+            errors.append(f"{site}: invalid or missing generated reference data: {exc}")
     return errors
 
 
@@ -204,6 +282,19 @@ def check_diagnostic_links(artifact: Path) -> list[str]:
         for anchor in page.anchors:
             if re.fullmatch(r"[ew][0-9]{4}", anchor) and anchor.upper() not in codes:
                 errors.append(f"troubleshooting/{name}: unregistered diagnostic anchor {anchor}")
+    issue_data = artifact / "_static/reference-issues.json"
+    if issue_data.is_file():
+        try:
+            issues = json.loads(issue_data.read_text(encoding="utf-8"))
+            generated = {identifier: (issue["code"], issue["source"]) for identifier, issue in issues.items()
+                         if issue["kind"] != "symptom"}
+        except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+            errors.append(f"{issue_data}: invalid troubleshooting data: {exc}")
+        else:
+            expected = {code.lower(): (code, f"troubleshooting/{topic}.html#{code.lower()}")
+                        for code, topic in codes.items()}
+            if generated != expected:
+                errors.append(f"{issue_data}: generated diagnostic codes do not match the registry")
     return errors
 
 

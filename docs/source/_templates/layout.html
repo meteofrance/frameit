@@ -1,31 +1,86 @@
 {% extends "!layout.html" %}
+{% set root = pathto('', 1) %}
+{% if root == '#' %}{% set root = '' %}{% endif %}
 
-{% block content %}
-  {% if docs_channel %}
-    {% set root = pathto('', 1) %}
-    {% if root == '#' %}{% set root = '' %}{% endif %}
-    <nav class="docs-versions" aria-label="Documentation version">
-      <a data-docs-channel="main" href="{{ root }}{% if docs_channel == 'develop' %}../{% endif %}index.html"{% if docs_channel == 'main' %} aria-current="true"{% endif %}>Stable (main)</a>
-      <a data-docs-channel="develop" href="{{ root }}{% if docs_channel == 'main' %}develop/{% endif %}index.html"{% if docs_channel == 'develop' %} aria-current="true"{% endif %}>Development (develop)</a>
-    </nav>
-    {% if docs_channel == 'develop' %}
-      <aside class="docs-development-warning" aria-label="Unreleased documentation">
-        <strong>Development documentation — unreleased.</strong>
-        Features and commands may differ from the stable release.
-      </aside>
-    {% endif %}
-  {% endif %}
+{% block extrahead %}
   {{ super() }}
+  <meta name="text-scale" content="scale">
 {% endblock %}
 
-{% block menu %}
-  {# Keep RTD navigation while supplying its omitted caption heading levels. #}
-  {{ super() | replace('role="heading"', 'role="heading" aria-level="2"') }}
+{% block header %}
+  <a class="skip-link" href="#main-content">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      {% if reference_site and pagename == root_doc %}
+        <span class="wordmark wordmark-placeholder" aria-hidden="true"><img src="{{ logo_url }}" alt="" width="2172" height="724"></span>
+      {% else %}
+        <a class="wordmark" href="{{ pathto(root_doc) }}"><img src="{{ logo_url }}" alt="FrameIt documentation" width="2172" height="724"></a>
+      {% endif %}
+      <nav class="site-links" aria-label="Documentation">
+        {% if reference_site %}
+          {% for name, label in site_navigation %}
+            <a href="{{ content_root }}{{ name }}.html"{% if site_section == name %} aria-current="{{ 'page' if pagename == name else 'location' }}"{% endif %}>{{ label }}</a>
+          {% endfor %}
+        {% endif %}
+        <a class="site-search-trigger" id="open-site-search" href="{{ pathto('search') }}"{% if reference_site %} data-site-search{% endif %}>Search</a>
+      </nav>
+      {% if docs_channel %}
+        <nav class="docs-versions" aria-label="Documentation version">
+          <a data-docs-channel="main" href="{{ root }}{% if docs_channel == 'develop' %}../{% endif %}index.html" aria-label="Stable (main) documentation"{% if docs_channel == 'main' %} aria-current="true"{% endif %}>Main</a>
+          <a data-docs-channel="develop" href="{{ root }}{% if docs_channel == 'main' %}develop/{% endif %}index.html" aria-label="Development (develop) documentation"{% if docs_channel == 'develop' %} aria-current="true"{% endif %}>Develop</a>
+        </nav>
+      {% endif %}
+    </div>
+  </header>
+  {% if reference_site %}{% include "reference/search-dialog.html" %}{% endif %}
 {% endblock %}
 
-{% block mobile_nav %}
-  <button type="button" data-toggle="wy-nav-top" aria-label="{{ _('Toggle navigation') }}">
-    <span class="fa fa-bars" aria-hidden="true"></span>
-  </button>
-  <a href="{{ pathto(root_doc) }}">{{ project }}</a>
+{% block relbar1 %}{% endblock %}
+{% block relbar2 %}{% endblock %}
+{% block content %}
+  <main id="main-content" role="main" tabindex="-1" class="page{% if reference_site and pagename == root_doc %} home-page{% elif not reference_view %} document-page{% endif %}{% if pagename == 'contents' %} doc-contents{% endif %}{% if pagename == 'search' %} legacy-search-page{% endif %}">
+    {% if not reference_view %}
+      <nav class="doc-breadcrumb" aria-label="Breadcrumb">
+        {% if reference_site %}
+          <a href="{{ pathto(site_section or 'contents') }}">{{ site_section_label or 'All documentation' }}</a>
+        {% else %}
+          <a href="{{ pathto(root_doc) }}">Documentation</a>
+        {% endif %}
+        {% if site_section %}<span aria-hidden="true">/</span><span>Full article</span>{% endif %}
+      </nav>
+      {% if display_toc %}
+        <details class="content-detail doc-outline">
+          <summary>On this page</summary>
+          {{ toc }}
+        </details>
+      {% endif %}
+      <article class="doc-article">
+    {% endif %}
+    {% block body %}{% endblock %}
+    {% if not reference_view %}
+      </article>
+      {% if prev or next or (show_source and has_source and sourcename) %}
+        <nav class="doc-article doc-relations" aria-label="Article navigation">
+          {% if prev %}<a href="{{ prev.link }}">← {{ prev.title }}</a>{% endif %}
+          {% if next %}<a href="{{ next.link }}">{{ next.title }} →</a>{% endif %}
+          {% if show_source and has_source and sourcename %}<a href="{{ pathto('_sources/' + sourcename, 1) }}" rel="nofollow">Page source</a>{% endif %}
+        </nav>
+      {% endif %}
+    {% endif %}
+    {% if explorer_data_json %}
+      <script id="explorer-data" type="application/json">{{ explorer_data_json }}</script>
+    {% endif %}
+    <footer class="site-footer">
+      FrameIt {{ release }} documentation{% if docs_channel %} · {{ 'Develop' if docs_channel == 'develop' else 'Main' }}{% endif %}
+      {% if reference_site %} · <a href="{{ pathto('contents') }}">All documentation</a> · <a href="{{ pathto('developper/index') }}">Development</a>{% endif %}
+      {% if docs_channel == 'develop' %}
+        <aside class="docs-development-warning" aria-label="Unreleased documentation">
+          <strong>Development documentation — unreleased.</strong>
+          Features and commands may differ from the stable release.
+        </aside>
+      {% endif %}
+      {% if show_copyright %}<br>© {{ copyright }}.{% endif %}
+    </footer>
+  </main>
 {% endblock %}
+{% block footer %}{% endblock %}

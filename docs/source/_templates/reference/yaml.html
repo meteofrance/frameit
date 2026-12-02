@@ -1,0 +1,74 @@
+{% extends "layout.html" %}
+{% block body %}
+<div id="explorer" hidden>
+<div class="reference-header">
+    <div class="page-intro">
+        <h1 id="main-title" tabindex="-1">YAML anatomy</h1>
+        <p>Find common settings by YAML path or scientific choice. For every documented option, use the <a href="reference/all_keys.html">annotated all-keys example</a> and the <a href="user_guide/configuration_file.html">complete configuration reference</a>.</p>
+    </div>
+    {% include "reference/view-nav.html" %}
+</div>
+<div class="yaml-layout">
+    <section class="panel tree-panel" aria-labelledby="tree-title">
+        <div class="panel-heading">
+            <div>
+                <p class="eyebrow">Configuration tree</p>
+                <h2 id="tree-title">frameit.yaml</h2>
+            </div>
+            <span class="tag">v3</span>
+        </div>
+        <search class="tree-search">
+            <label class="scan-start" for="key-query">Filter keys or concepts</label>
+            <input type="search" id="key-query" placeholder="e.g. 850 hPa, chunks, polar" spellcheck="false" autocapitalize="none" autocorrect="off">
+            <p class="filter-status" id="filter-status" role="status"></p>
+        </search>
+        <nav class="tree-body" id="key-tree" aria-label="Configuration key hierarchy"></nav>
+        <p class="empty-state" id="no-keys" hidden>No matching key in this navigator. Try a shorter term or search the <a href="reference/all_keys.html">complete annotated YAML</a>.</p>
+        <p class="tree-hint"><code>&lt;id&gt;</code> is your source name; <code>&lt;field&gt;</code> is a selected field name. Expand an indented branch, then select a key.</p>
+    </section>
+    <article class="panel key-panel" id="key-panel" aria-labelledby="key-title">
+        <div class="key-top">
+            <p class="eyebrow" id="key-topic"></p>
+            <span class="tag" id="key-status"></span>
+        </div>
+        <h2 id="key-title" tabindex="-1"></h2>
+        <p class="key-path"><code id="key-path"></code></p>
+        <p class="key-description" id="key-description"></p>
+        <dl class="facts">
+            <div><dt>Value type</dt><dd id="key-type"></dd></div>
+            <div><dt>If omitted</dt><dd id="key-default"></dd></div>
+            <div><dt>Scope</dt><dd id="key-scope"></dd></div>
+        </dl>
+        <section class="choices" aria-labelledby="choices-title">
+            <h3 id="choices-title">Accepted values &amp; rules</h3>
+            <dl id="key-choices"></dl>
+        </section>
+        <div class="callout">
+            <h3>What this changes</h3>
+            <p id="key-note"></p>
+        </div>
+        <section class="example" aria-labelledby="example-title">
+            <div class="example-heading">
+                <h3 id="example-title">YAML fragment</h3>
+                <button class="copy-button" type="button" id="copy-example">Copy fragment</button>
+            </div>
+            <pre tabindex="0" role="region" aria-labelledby="example-title"><code id="key-example"></code></pre>
+            <p class="example-caption">Insert in a complete, input-specific configuration. Example values are not defaults.</p>
+            <p id="copy-status" role="status"></p>
+        </section>
+        <section class="related" aria-labelledby="related-title">
+            <h3 id="related-title">Related keys</h3>
+            <ul class="related-links" id="related-keys" role="list"></ul>
+        </section>
+        <div class="panel-actions">
+            <a class="secondary" id="key-atlas" href="atlas.html">← Locate in the atlas</a>
+            <a class="text-link" id="key-reference" href="guides.html">Related task guide →</a>
+            <a class="text-link" id="key-output" href="outputs.html" hidden>Related output →</a>
+            <a class="text-link" id="key-full-reference" href="user_guide/configuration_file.html">Detailed reference →</a>
+        </div>
+    </article>
+</div>
+
+</div>
+{% include "reference/fallback.html" %}
+{% endblock %}

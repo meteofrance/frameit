@@ -1,6 +1,8 @@
 """Version navigation and publication readiness, exercised through real HTML."""
 
+import json
 import os
+import runpy
 import shutil
 import subprocess
 import sys
@@ -134,6 +136,144 @@ class DocumentationVersionTests(unittest.TestCase):
             capture_output=True, text=True,
         )
         self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+
+
+class ReferenceSiteTests(unittest.TestCase):
+    """Exercise the catalogue and the canonical articles in a real Sphinx build."""
+
+    @classmethod
+    def setUpClass(cls):
+        temporary = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temporary.cleanup)
+        cls.site = Path(temporary.name) / 'html'
+        result = subprocess.run(
+            [sys.executable, '-m', 'sphinx', '-q', '-W', '-b', 'html',
+             str(DOCS / 'source'), str(cls.site)],
+            env=dict(os.environ, FRAMEIT_DOCS_CHANNEL=''),
+            capture_output=True, text=True,
+        )
+        if result.returncode:
+            raise AssertionError(result.stdout + result.stderr)
+
+    def test_reference_views_and_canonical_articles(self):
+        from check_publication import _HTMLLinks
+
+        for name in ('index', 'getting-started', 'guides', 'diagnostics',
+                     'troubleshooting', 'atlas', 'yaml', 'methods', 'outputs',
+                     'contents', 'getting_started/first_run'):
+            with self.subTest(page=name):
+                html = (self.site / f'{name}.html').read_text()
+                self.assertIn('class="site-header"', html)
+                self.assertIn('id="open-site-search"', html)
+        self.assertIn('id="citation-bibtex"', (self.site / 'index.html').read_text())
+        self.assertIn('multifield_vortex', _HTMLLinks(self.site / 'methods.html').anchors)
+        self.assertIn('polar-policy', _HTMLLinks(self.site / 'yaml.html').anchors)
+        self.assertIn('sources.&lt;id&gt;.model</a>', (self.site / 'yaml.html').read_text())
+        self.assertIn('products/&lt;run&gt;.&lt;source&gt;.polar.nc', (self.site / 'outputs.html').read_text())
+        article = (self.site / 'getting_started/first_run.html').read_text()
+        self.assertIn('class="doc-article"', article)
+        self.assertIn('role="main"', article)
+        self.assertIn('id="read-the-configuration"', article)
+        self.assertNotIn('id="explorer-data"', article)
+        self.assertNotIn('reference-search.json"', article)
+        search = (self.site / 'search.html').read_text()
+        self.assertIn('name="legacy" value="1"', search)
+        self.assertIn('id="fallback"', search)
+
+    def test_issue_data_contains_every_registered_code(self):
+        issues = json.loads((self.site / '_static/reference-issues.json').read_text())
+        registry = runpy.run_path(
+            str(DOCS.parent / 'src/frameit/utils/diagnostics.py'))['CODE_TOPICS']
+        self.assertEqual(
+            {identifier: (issue['code'], issue['source']) for identifier, issue in issues.items()
+             if issue['kind'] != 'symptom'},
+            {code.lower(): (code, f'troubleshooting/{topic}.html#{code.lower()}')
+             for code, topic in registry.items()},
+        )
+        self.assertEqual(sum(issue['kind'] == 'symptom' for issue in issues.values()), 6)
+        self.assertIn('missing files', issues['e1201']['aliases'])
+        self.assertIn('incomplete track', issues['w1502']['aliases'])
+        self.assertIn('reference/inputs.html', issues['e1202']['body'])
+
+    def test_search_preserves_exact_lookups_and_full_articles(self):
+        entries = json.loads((self.site / '_static/reference-search.json').read_text())
+        targets = {entry['href'] for entry in entries}
+        self.assertIn('methods.html#multifield_vortex', targets)
+        self.assertIn('troubleshooting.html#e1201', targets)
+        self.assertTrue(any(entry['href'].startswith('outputs.html#polar--')
+                            and 'support_fraction' in entry['title'] for entry in entries))
+        self.assertTrue(any(entry['href'].startswith('getting_started/first_run.html#')
+                            and 'instructional_scalar' in entry.get('terms', '')
+                            for entry in entries))
+        self.assertTrue(any(entry['href'].startswith('polar_projection/')
+                            for entry in entries))
+
+    def test_reference_site_links_resolve(self):
+        from check_publication import check_local_links
+
+        self.assertEqual(check_local_links(self.site), [])
+
+    def test_incremental_build_refreshes_troubleshooting_and_search(self):
+        from check_publication import _HTMLLinks
+
+        with tempfile.TemporaryDirectory() as directory:
+            source = Path(directory) / 'source'
+            source.mkdir()
+            for name in ('_templates', '_static', '_reference', '_ext'):
+                shutil.copytree(DOCS / 'source' / name, source / name)
+            (source / 'conf.py').write_text(
+                (DOCS / 'source/conf.py').read_text() + '\nextensions = ["reference_site"]\n')
+            (source / 'index.rst').write_text(
+                'Documentation\n=============\n\n.. toctree::\n\n   troubleshooting\n')
+            (source / 'troubleshooting.rst').write_text(
+                'Troubleshooting\n===============\n\n.. toctree::\n\n   troubleshooting/start\n')
+            topic = source / 'troubleshooting/start.rst'
+            topic.parent.mkdir()
+            (topic.parent / 'diagram.svg').write_text(
+                '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 30 10"><path d="M0 0h30v10z"/></svg>')
+            (topic.parent / 'repair.txt').write_text('Instructional repair note')
+            output = Path(directory) / 'html'
+            for code, text in [('E0001', 'Original repair.'), ('E0002', 'Updated repair.')]:
+                topic.write_text(
+                    f'Start\n=====\n\n.. _{code.lower()}:\n\n{code}: Repair\n-------------\n\n{text}\n\n'
+                    'See :download:`repair note <repair.txt>`.\n\n'
+                    '.. image:: diagram.svg\n   :alt: Repair diagram\n   :width: 120px\n')
+                result = subprocess.run(
+                    [sys.executable, '-m', 'sphinx', '-q', '-W', '-b', 'html',
+                     str(source), str(output)],
+                    env=dict(os.environ, FRAMEIT_DOCS_CHANNEL=''),
+                    capture_output=True, text=True,
+                )
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                issues = json.loads((output / '_static/reference-issues.json').read_text())
+                self.assertEqual(list(issues), [code.lower()])
+                self.assertIn(text, issues[code.lower()]['body'])
+                body = _HTMLLinks()
+                body.feed(issues[code.lower()]['body'])
+                assets = [href for _, _, href in body.links]
+                self.assertIn('_images/diagram.svg', assets)
+                self.assertTrue(any(href.startswith('_downloads/') for href in assets))
+                for href in assets:
+                    self.assertTrue((output / href).is_file(), href)
+                search = json.loads((output / '_static/reference-search.json').read_text())
+                self.assertEqual([entry['exact'] for entry in search if entry['kind'] == 'Troubleshooting'],
+                                 [code])
+                hub = (output / 'troubleshooting.html').read_text()
+                self.assertIn(f'id="{code.lower()}"', hub)
+                if code == 'E0002':
+                    self.assertNotIn('id="e0001"', hub)
+            catalogue_path = source / '_reference/catalogue.json'
+            catalogue = json.loads(catalogue_path.read_text())
+            catalogue['topics']['inputs']['keys'].append('missing-key')
+            catalogue_path.write_text(json.dumps(catalogue))
+            result = subprocess.run(
+                [sys.executable, '-m', 'sphinx', '-q', '-W', '-b', 'html',
+                 str(source), str(output)],
+                env=dict(os.environ, FRAMEIT_DOCS_CHANNEL=''),
+                capture_output=True, text=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn('missing-key', result.stdout + result.stderr)
 
 
 if __name__ == '__main__':

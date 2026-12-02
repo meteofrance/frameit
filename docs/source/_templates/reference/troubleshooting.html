@@ -1,0 +1,44 @@
+{% extends "layout.html" %}
+{% block body %}
+<div id="explorer" hidden>
+        <div class="page-intro">
+            <h1 id="main-title" tabindex="-1">Find the cause of a problem</h1>
+            <p>Look up the first specific error or warning code, or describe the symptom you see. Check warnings before using a result and use the documentation for your FrameIt version.</p>
+        </div>
+        <search class="lookup catalog-filters">
+            <div class="filter-grid issue-filter-grid">
+                <div><label class="scan-start" for="issue-query">Search by code or symptom</label><input type="search" id="issue-query" placeholder="e.g. E1601, missing files, incomplete track…" spellcheck="false" autocapitalize="none" autocorrect="off"></div>
+                <div><label for="issue-area">Where did the problem occur?</label><select id="issue-area"><option value="">All topics</option>{% for area, label in issue_areas.items() %}<option value="{{ area | e }}">{{ label | e }}</option>{% endfor %}</select></div>
+                <div><label for="issue-kind">Type</label><select id="issue-kind"><option value="">All types</option><option value="error">Errors</option><option value="warning">Warnings</option><option value="symptom">Symptoms</option></select></div>
+            </div>
+            <div class="quick-links"><span>Common lookups:</span><a href="#e1105">E1105 · YAML</a><a href="#e1601">E1601 · Radial spacing</a><a href="#w1502">W1502 · Vortex tracking</a><a href="#e1801">E1801 · Run lock</a></div>
+            <p class="filter-status" id="issue-count" role="status"></p>
+        </search>
+        <div class="catalog-layout issue-layout">
+            <section class="panel issue-list-panel" aria-labelledby="issue-list-title">
+                <div class="panel-heading"><div><p class="eyebrow">Lookup</p><h2 id="issue-list-title">Errors, warnings and symptoms</h2></div></div>
+                <nav class="issue-list" id="issue-list" aria-label="Matching issues"></nav>
+                <p class="empty-state" id="issue-empty" hidden>No matching issue. Check the code, try a shorter term or change the filters.</p>
+            </section>
+            <div class="selection-prompt" id="issue-prompt">
+                <h2>Choose an issue</h2>
+                <p>Select an error, warning or symptom to see its documented checks and actions. Select it again to close the detail.</p>
+                <p class="small-text">No code? <a href="#troubleshooting-overview">Start with quick checks and symptoms.</a></p>
+            </div>
+            <article class="panel topic-panel selection-detail" id="issue-panel" aria-labelledby="issue-title" hidden>
+                <div class="key-top"><p class="eyebrow" id="issue-topic"></p><span class="tag" id="issue-code"></span></div>
+                <h2 id="issue-title" tabindex="-1"></h2>
+                <div class="issue-body doc-article" id="issue-body"></div>
+                <section id="issue-related-section" aria-labelledby="issue-related-title"><h3 id="issue-related-title">Related configuration</h3><ul class="key-preview-list" id="issue-keys" role="list"></ul></section>
+                <div class="panel-actions"><a class="secondary" id="issue-next" href="guides.html">Related guide →</a><a class="text-link" id="issue-source" href="troubleshooting/codes.html">Full topic →</a></div>
+            </article>
+        </div>
+</div>
+{% include "reference/fallback.html" %}
+<details class="content-detail" id="troubleshooting-overview">
+            <summary id="checks-title">Quick checks, symptoms and reporting a problem</summary>
+            <div class="doc-article" id="troubleshooting-article">
+    {{ body }}
+</div>
+        </details>
+{% endblock %}

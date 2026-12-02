@@ -1,0 +1,108 @@
+{% extends "layout.html" %}
+{% block body %}
+        <div class="page-intro">
+            <h1 id="main-title" tabindex="-1">Post-run diagnostics</h1>
+            <p>Calculate optional quantities from saved centres, preserving the completed parent extraction.</p>
+        </div>
+        <div class="route-grid">
+            <section class="panel route-card" aria-labelledby="diag-workflow">
+                <p class="eyebrow">Workflow</p><h2 class="scan-start" id="diag-workflow">From extraction to analysis</h2>
+                <ol class="step-list compact-steps">
+                    <li><h3>Completed parent</h3><p>Completed status, no pending steps and a saved trajectory.</p></li>
+                    <li><h3>Declare the diagnostic</h3><p>Choose its input representation, physical fields and controls.</p></li>
+                    <li><h3>Check and execute</h3><p><code>run-diag --check</code> checks admission; execution reads the requested data.</p></li>
+                    <li><h3>Read the child attempt</h3><p>Use the diagnostic's own status, products and provenance.</p></li>
+                </ol>
+                <a class="text-link" href="diagnostics/index.html">Full diagnostic workflow →</a>
+                <a class="text-link" href="atlas.html?topic=diagnostics#topic-panel">Locate in the reference atlas →</a>
+            </section>
+            <article class="panel route-card diagnostic-card" aria-labelledby="best-track-title">
+                <div class="key-top"><p class="eyebrow">Available built-in method · v1</p><span class="tag experimental">Experimental</span></div>
+                <h2 id="best-track-title">Best-track comparison</h2>
+                <p>Model-derived estimates for comparison with the Météo-France RSMC La Réunion archive.</p>
+                <dl class="facts"><div><dt>Selector</dt><dd><code>best_track</code></dd></div><div><dt>Execution</dt><dd>Explicit opt-in</dd></div><div><dt>Input</dt><dd>Original or model grid</dd></div></dl>
+                <h3>Quantities</h3>
+                <ul class="quantity-list" role="list"><li>Position</li><li>Maximum 10 m wind</li><li>Central MSLP</li><li>Radius of maximum wind</li><li>Quadrant wind radii</li><li>Optional gust</li></ul>
+                <div id="diagnostic-research-summary"></div>
+                <button class="primary" type="button" id="best-track-toggle" aria-controls="best-track" aria-expanded="false">Explore the method →</button>
+            </article>
+        </div>
+        <div class="selection-detail" id="best-track" hidden="until-found">
+        <section class="panel section-panel" aria-labelledby="best-track-detail">
+            <div class="panel-heading"><div><p class="eyebrow">Method record</p><h2 id="best-track-detail" tabindex="-1">Best-track comparison</h2><p>Experimental v1 · RSMC La Réunion profile</p></div><span class="tag experimental">Scientific qualification open</span></div>
+            <div class="content-split">
+                <div>
+                    <h3>Required evidence</h3>
+                    <ul class="check-list">
+                        <li>Saved centres and exact sample times.</li>
+                        <li>Actual MSLP and Earth-relative 10 m wind or an admitted collocated pair.</li>
+                        <li>Physical units, height, reference frame and temporal-statistic evidence.</li>
+                        <li>Physical cell areas for the radius-of-maximum-wind estimator.</li>
+                    </ul>
+                    <h3>Admitted inputs</h3>
+                    <div class="soft-panel"><a href="yaml.html#diagnostic-input"><code>model_grid</code></a><p>Recorded native-grid NetCDF or sharded Zarr v3 product.</p><a href="yaml.html#diagnostic-input"><code>original</code></a><p>Selected original NetCDF or admitted spherical regular-grid GRIB records.</p></div>
+                    <p class="small-text">Polar products, original FA files and native staggered-wind preparation are outside this method's current input contract.</p>
+                </div>
+                <div>
+                    <h3>Scientific choices</h3>
+                    <dl class="method-facts">
+                        <div><dt>Wind and pressure</dt><dd>Finite-disc extrema about the saved centre; incomplete support can censor an estimate.</dd></div>
+                        <div><dt>Quadrant wind radii</dt><dd>Farthest admitted native sample meeting each inclusive threshold. Zero requires complete support and no exceedance.</dd></div>
+                        <div><dt>RMW</dt><dd>Physical cell-area-weighted radial-bin speed, with a unique interior peak and required sector support.</dd></div>
+                        <div><dt>Temporal evidence</dt><dd><a href="yaml.html#diagnostic-wind-policy">10-minute wind policy</a>; native proxies remain separate from qualified estimates.</dd></div>
+                    </dl>
+                    <div class="callout"><h3>Note</h3><p>This method is not an official best track. Real-producer qualification and independent scientific review remain open. It does not estimate cyclone class or position uncertainty.</p></div>
+                </div>
+            </div>
+            <div class="content-split section-gap">
+                <div>
+                    <details class="content-detail">
+                        <summary>Configuration example</summary>
+                        <pre tabindex="0" role="region" aria-label="Example diagnostic configuration"><code>diagnostics:
+  best_track:
+    agency_template: RSMC
+    input: {kind: model_grid, source: atmosphere}
+    fields:
+      wind: {speed: WSPD10}
+      sea_level_pressure: MSLP
+      cell_area: CELL_AREA
+    search:
+      pressure_radius_km: 100
+      maximum_wind_radius_km: 250
+      wind_radii_radius_km: 600
+    rmw:
+      method: annular_mean_speed
+      radius_km: 150
+      bin_width_km: 5
+    wind_time_policy: require_10min
+    on_unavailable: report</code></pre>
+                        <p class="example-caption">Adapt field names and radii to the scientific task and the recorded parent. Values are examples.</p>
+                    </details>
+                    <h3>Check and run the diagnostic</h3>
+                    <pre tabindex="0" role="region" aria-label="Diagnostic commands"><code>frameit run-diag frameit.yaml --check --json
+frameit run-diag frameit.yaml</code></pre>
+                </div>
+                <div>
+                    <h3>Published products</h3>
+                    <dl class="method-facts">
+                        <div><dt><a href="outputs.html#best-track"><code>model_best_track.nc</code></a></dt><dd>Canonical SI values, all saved times, evidence, bounds and quality flags.</dd></div>
+                        <div><dt><a href="outputs.html#rsmc-csv"><code>rsmc_comparison.csv</code></a></dt><dd>Model-only projection at exact synoptic UTC times.</dd></div>
+                        <div><dt><a href="outputs.html#comparison-csv"><code>comparison.csv</code></a></dt><dd>With a local RSMC reference, matched and unmatched times and eligible differences.</dd></div>
+                    </dl>
+                    <p>Use the independent attempt directory reported by execution and read its status before combining results.</p>
+                </div>
+            </div>
+            <div class="panel-actions">
+                <a class="primary button-link" href="diagnostics/best_track.html">Full method and equations →</a>
+                <a class="secondary" href="yaml.html#diagnostic-input">Explore diagnostic settings</a>
+                <a class="text-link" href="guides.html#best-track-comparison">Worked task →</a>
+                <a class="text-link" href="troubleshooting.html?area=diagnostics">Diagnostic problems →</a>
+            </div>
+        </section>
+        <section class="section-panel" aria-labelledby="diagnostic-references-title">
+            <h2 id="diagnostic-references-title">Research references and agency specification</h2>
+            <p><a href="https://www.data.gouv.fr/datasets/historique-des-cyclones-tropicaux-du-sud-ouest-de-locean-indien">Météo-France RSMC La Réunion archive and technical description</a> — pinned comparison profile, distinct from the scientific studies.</p>
+            <div id="diagnostic-references"></div>
+        </section>
+        </div>
+{% endblock %}

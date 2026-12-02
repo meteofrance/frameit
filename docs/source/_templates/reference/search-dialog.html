@@ -1,0 +1,14 @@
+<dialog class="site-search-dialog" id="site-search" aria-labelledby="site-search-title">
+  <div class="search-dialog-heading">
+    <h1 id="site-search-title">Search FrameIt</h1>
+    <form method="dialog"><button class="search-close" type="submit">Close <span aria-hidden="true">×</span></button></form>
+  </div>
+  <form id="site-search-form" role="search">
+    <label for="site-search-query">Search across the documentation</label>
+    <input type="search" id="site-search-query" placeholder="e.g. output.format, multifield_vortex, wind_radius…" spellcheck="false" autocapitalize="none" autocorrect="off" autofocus>
+  </form>
+  <p class="filter-status" id="site-search-count" role="status"></p>
+  <ul class="site-search-results" id="site-search-results" role="list"></ul>
+  <p class="filter-hint">Search keys, methods, guides, commands, error codes, outputs and research references. Enter opens the first result.</p>
+  <p class="small-text"><a id="full-text-search" href="{{ content_root }}search.html?legacy=1">Sphinx full-text search →</a></p>
+</dialog>

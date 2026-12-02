@@ -1,0 +1,12 @@
+<section id="explorer-fallback" class="doc-article">
+  <div class="reference-header">
+    {% if pagename == 'guides' %}<h2>{{ title | e }}</h2>{% else %}<h1>{{ title | e }}</h1>{% endif %}
+    {% if site_section == 'atlas' %}{% include "reference/view-nav.html" %}{% endif %}
+  </div>
+  <p>Read the complete documentation for a topic:</p>
+  <ul>
+    {% for identifier, label, href in fallback_links %}
+      <li{% if identifier %} id="{{ identifier | e }}"{% endif %}><a href="{{ href | e }}">{{ label | e }}</a></li>
+    {% endfor %}
+  </ul>
+</section>

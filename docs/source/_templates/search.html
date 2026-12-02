@@ -1,0 +1,21 @@
+{% extends "!search.html" %}
+
+{% block scriptwarning %}
+  <noscript>
+    <div id="fallback" class="admonition warning">
+      <p>Please activate JavaScript to enable search, or browse the <a href="{{ pathto('contents') if reference_site else pathto(root_doc) }}">documentation contents</a>.</p>
+    </div>
+  </noscript>
+{% endblock %}
+
+{% block searchbox %}
+  <form action="" method="get">
+    <input type="hidden" name="legacy" value="1">
+    <label for="native-search-query">Search the articles</label>
+    <div class="search-row">
+      <input type="search" id="native-search-query" name="q" value="" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      <button class="primary" type="submit">Search</button>
+    </div>
+    <span id="search-progress" role="status"></span>
+  </form>
+{% endblock %}

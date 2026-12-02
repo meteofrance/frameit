@@ -1,0 +1,50 @@
+{% extends "layout.html" %}
+{% block body %}
+<div id="explorer" hidden>
+<div class="reference-header">
+    <div class="page-intro">
+        <h1 id="main-title" tabindex="-1">Method explorer</h1>
+        <p>Compare centre providers and trackers by inputs, maturity and scientific limitations.</p>
+    </div>
+    {% include "reference/view-nav.html" %}
+</div>
+<search class="lookup catalog-filters">
+    <div class="filter-heading"><h2 class="scan-start">Filter by inputs</h2><span class="tag">Tracking · v3</span></div>
+    <div class="filter-grid">
+        <div><label for="method-model">Model</label><select id="method-model"><option value="">Any model</option><option value="arome">AROME</option><option value="mesonh">Meso-NH</option><option value="nemo">NEMO</option><option value="croco">CROCO</option></select></div>
+        <div><label for="method-format">Input format</label><select id="method-format"><option value="">Any format</option><option value="netcdf">NetCDF</option><option value="grib">GRIB</option><option value="fa">Native FA</option></select></div>
+        <label class="checkbox-label"><input type="checkbox" id="method-candidates"> Show only candidate methods</label>
+    </div>
+    <p class="filter-status" id="method-count" role="status"></p>
+    <p class="filter-hint">Model and format are only the first compatibility checks. Input fields, geometry, dependencies and scientific applicability still need validation.</p>
+</search>
+<section aria-labelledby="method-catalogue-title">
+    <div class="section-heading">
+        <div><h2 id="method-catalogue-title">Centre providers and tracking methods</h2><p>Expand a method for supported inputs, evidence and limitations.</p></div>
+        <a class="text-link" href="yaml.html#tracker-method">Tracking configuration →</a>
+    </div>
+    <div class="method-grid" id="method-grid"></div>
+    <p class="empty-state" id="method-empty" hidden>No candidate centre provider or tracker for this model/format selection.</p>
+</section>
+</div>
+{% include "reference/fallback.html" %}
+<div class="callout">
+    <h3>Reading maturity labels</h3>
+    <p>Implemented identifies a supported execution path; it is not a scientific validation claim. Experimental methods retain their documented qualification gaps. Beta adapters require their stated optional dependencies.</p>
+</div>
+<section class="section-panel" aria-labelledby="numerical-methods-title">
+    <h2 id="numerical-methods-title">Sampling and vector methods</h2>
+    <details class="content-detail">
+        <summary>Polar point sampling and derived wind components</summary>
+        <div id="polar-references"></div>
+        <p><a href="polar_projection/xESMF_proj.html">Method and equations →</a> · <a href="polar_projection/scientific_qualification.html">Scientific qualification →</a></p>
+        <a class="text-link" href="outputs.html#polar">Polar coordinates and quality fields →</a>
+    </details>
+    <details class="content-detail">
+        <summary>Native grid, collocation and vector preparation</summary>
+        <div id="grid-references"></div>
+        <p><a href="concepts/sampling_and_frames.html">Sampling and vector conventions →</a> · <a href="user_guide/input_files.html">Input preparation →</a></p>
+        <a class="text-link" href="outputs.html#model-grid">Model-grid coordinate contracts →</a>
+    </details>
+</section>
+{% endblock %}

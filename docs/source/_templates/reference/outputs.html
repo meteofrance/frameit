@@ -1,0 +1,53 @@
+{% extends "layout.html" %}
+{% block body %}
+<div id="explorer" hidden>
+<div class="reference-header">
+    <div class="page-intro">
+        <h1 id="main-title" tabindex="-1">Output explorer</h1>
+        <p>Find a file, variable, dimension or quality flag, then trace it to the settings and methods that produced it. See the <a href="user_guide/output_files.html">complete output contracts</a> for further details.</p>
+    </div>
+    {% include "reference/view-nav.html" %}
+</div>
+<search class="lookup catalog-filters">
+    <label class="scan-start" for="output-query">Find an output or field</label>
+    <input type="search" id="output-query" placeholder="e.g. support_fraction, center_time, wind_radius, run-status.yaml…" spellcheck="false" autocapitalize="none" autocorrect="off">
+    <p class="filter-status" id="output-count" role="status"></p>
+</search>
+<div class="catalog-layout output-layout">
+    <section aria-labelledby="output-list-title">
+        <h2 id="output-list-title">Output contracts</h2>
+        <nav class="output-list" id="output-list" aria-label="Matching outputs"></nav>
+        <p class="empty-state" id="output-empty" hidden>No matching output. Try a filename or field name.</p>
+    </section>
+    <div class="selection-prompt" id="output-prompt">
+        <h2>Start from a result</h2>
+        <p>Read <code>run-status.yaml</code> first. Select an output to see its file contract, coordinates, units, quality information and related settings. Select it again to close the detail.</p>
+        <p class="small-text">Field names and axes depend on the selected inputs and operations. These are selected current v3 contracts.</p>
+    </div>
+    <article class="panel topic-panel selection-detail" id="output-panel" aria-labelledby="output-title" hidden>
+        <p class="eyebrow" id="output-kind"></p>
+        <h2 id="output-title" tabindex="-1"></h2>
+        <p class="key-path"><code id="output-path"></code></p>
+        <p class="topic-description" id="output-description"></p>
+        <dl class="facts">
+            <div><dt>Format</dt><dd id="output-format"></dd></div>
+            <div><dt>When produced</dt><dd id="output-availability"></dd></div>
+        </dl>
+        <div class="callout"><h3>Note</h3><p id="output-note"></p></div>
+        <h3>Fields, dimensions and metadata</h3>
+        <dl class="output-fields" id="output-fields"></dl>
+        <details class="content-detail" id="output-reader-section" hidden>
+            <summary>Inspect the output</summary>
+            <pre tabindex="0" role="region" aria-label="Example reader or inspection command"><code id="output-reader"></code></pre>
+            <p class="example-caption">Use the actual paths and selected field names from your run.</p>
+        </details>
+        <h3>Producing settings</h3>
+        <ul class="key-preview-list" id="output-keys" role="list"></ul>
+        <h3>Related methods, records and guides</h3>
+        <ul class="key-preview-list" id="output-related" role="list"></ul>
+        <div class="panel-actions"><a class="secondary" href="atlas.html" id="output-atlas">Locate in the atlas →</a><a class="text-link" id="output-full-reference" href="user_guide/output_files.html">Full output reference →</a></div>
+    </article>
+</div>
+</div>
+{% include "reference/fallback.html" %}
+{% endblock %}

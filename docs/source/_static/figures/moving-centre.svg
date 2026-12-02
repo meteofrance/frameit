@@ -1,0 +1,154 @@
+<?xml version='1.0' encoding='UTF-8'?>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" viewBox="0 0 1120 800" width="1120" height="800" role="img" aria-labelledby="figure-title figure-description" version="1.1" font-family="Arial, 'Liberation Sans', Helvetica, sans-serif">
+  <title id="figure-title">FrameIt — tracking a moving feature on the native model grid</title>
+  <desc id="figure-description">A feature, shown as a pale unscaled outline, moves across the native model grid at t₀, t₁ and t₂. An orange trajectory joins its three continuous geographical centres. At each time an equal-sized teal extraction window is centred on the nearest native grid point, shown in navy. Two arrows from the original model fields lead independently to a native-grid extraction and optional polar point sampling on concentric rings about the continuous centre.</desc>
+  <g id="background" inkscape:groupmode="layer" inkscape:label="Paper">
+    <rect x="0" y="0" width="1120" height="800" fill="#FBFCFD"/>
+  </g>
+  <g id="legend" inkscape:groupmode="layer" inkscape:label="Heading and symbol key">
+    <text x="56" y="69" fill="#021633" font-size="42" font-weight="700" letter-spacing="-1.5">Native model grid</text>
+    <circle cx="556" cy="58" r="7.2" fill="#FBFCFD" stroke="#EC7600" stroke-width="3.6"/>
+    <text x="577" y="65" fill="#021633" font-size="20.5" font-weight="400">Continuous feature centre</text>
+    <circle cx="877" cy="58" r="5.5" fill="#021633"/>
+    <text x="895" y="65" fill="#021633" font-size="20.5" font-weight="400">Nearest grid point</text>
+  </g>
+  <g id="native-grid" inkscape:groupmode="layer" inkscape:label="Native model grid">
+    <path d="M56 113v336 M98 113v336 M140 113v336 M182 113v336 M224 113v336 M266 113v336 M308 113v336 M350 113v336 M392 113v336 M434 113v336 M476 113v336 M518 113v336 M560 113v336 M602 113v336 M644 113v336 M686 113v336 M728 113v336 M770 113v336 M812 113v336 M854 113v336 M896 113v336 M938 113v336 M980 113v336 M1022 113v336 M1064 113v336 M56 113h1008 M56 155h1008 M56 197h1008 M56 239h1008 M56 281h1008 M56 323h1008 M56 365h1008 M56 407h1008 M56 449h1008" fill="none" stroke="#CFDBE1" stroke-width="1.05"/>
+    <rect x="56" y="113" width="1008" height="336" fill="none" stroke="#B9CBD2" stroke-width="1.3"/>
+  </g>
+  <g id="windows" inkscape:groupmode="layer" inkscape:label="Index-aligned extraction windows">
+    <g id="window-t0">
+      <rect x="140" y="239" width="168" height="168" fill="#00978F" fill-opacity=".043" stroke="#006B65" stroke-width="2.55" stroke-dasharray="8 5"/>
+      <text x="151" y="271" fill="#021633" font-size="29" font-weight="400" font-family="Georgia, 'Liberation Serif', serif" font-style="italic">t<tspan dy="5.2" dx=".5" font-family="Arial, 'Liberation Sans', sans-serif" font-style="normal" font-size="17">0</tspan></text>
+    </g>
+    <g id="window-t1">
+      <rect x="434" y="155" width="168" height="168" fill="#00978F" fill-opacity=".043" stroke="#006B65" stroke-width="2.55" stroke-dasharray="8 5"/>
+      <text x="445" y="187" fill="#021633" font-size="29" font-weight="400" font-family="Georgia, 'Liberation Serif', serif" font-style="italic">t<tspan dy="5.2" dx=".5" font-family="Arial, 'Liberation Sans', sans-serif" font-style="normal" font-size="17">1</tspan></text>
+    </g>
+    <g id="window-t2">
+      <rect x="812" y="197" width="168" height="168" fill="#00978F" fill-opacity=".073" stroke="#006B65" stroke-width="2.55"/>
+      <text x="823" y="229" fill="#021633" font-size="29" font-weight="400" font-family="Georgia, 'Liberation Serif', serif" font-style="italic">t<tspan dy="5.2" dx=".5" font-family="Arial, 'Liberation Sans', sans-serif" font-style="normal" font-size="17">2</tspan></text>
+    </g>
+  </g>
+  <g id="tracked-features" inkscape:groupmode="layer" inkscape:label="Moving feature at three times">
+    <g id="feature-t0" transform="translate(239 337)">
+      <path d="M-45 9 C-48 -2 -32 -18 -16 -25 C1 -32 20 -30 30 -22 C37 -16 43 -4 43 4 C43 15 30 17 20 22 C5 30 -11 32 -24 26 C-35 22 -42 18 -45 9 Z" fill="#87A7B1" fill-opacity=".12" stroke="#7D99A4" stroke-width="1.35"/>
+    </g>
+    <g id="feature-t1" transform="translate(502 226)">
+      <path d="M-45 9 C-48 -2 -32 -18 -16 -25 C1 -32 20 -30 30 -22 C37 -16 43 -4 43 4 C43 15 30 17 20 22 C5 30 -11 32 -24 26 C-35 22 -42 18 -45 9 Z" fill="#87A7B1" fill-opacity=".12" stroke="#7D99A4" stroke-width="1.35"/>
+    </g>
+    <g id="feature-t2" transform="translate(880 296)">
+      <path d="M-45 9 C-48 -2 -32 -18 -16 -25 C1 -32 20 -30 30 -22 C37 -16 43 -4 43 4 C43 15 30 17 20 22 C5 30 -11 32 -24 26 C-35 22 -42 18 -45 9 Z" fill="#87A7B1" fill-opacity=".12" stroke="#7D99A4" stroke-width="1.35"/>
+    </g>
+  </g>
+  <g id="trajectory" inkscape:groupmode="layer" inkscape:label="Trajectory and paired centres">
+    <path d="M239 337 C325 321 381 217 502 226 C636 236 754 332 880 296" fill="none" stroke="#EC7600" stroke-width="3.4" stroke-linecap="round"/>
+    <g id="centres-t0">
+      <circle cx="224" cy="323" r="5.5" fill="#021633"/>
+      <circle cx="239" cy="337" r="7.7" fill="#FBFCFD" stroke="#EC7600" stroke-width="3.6"/>
+    </g>
+    <g id="centres-t1">
+      <circle cx="518" cy="239" r="5.5" fill="#021633"/>
+      <circle cx="502" cy="226" r="7.7" fill="#FBFCFD" stroke="#EC7600" stroke-width="3.6"/>
+    </g>
+    <g id="centres-t2">
+      <circle cx="896" cy="281" r="5.5" fill="#021633"/>
+      <circle cx="880" cy="296" r="7.7" fill="#FBFCFD" stroke="#EC7600" stroke-width="3.6"/>
+    </g>
+  </g>
+  <g id="window-annotation" inkscape:groupmode="layer" inkscape:label="Extraction window annotation">
+    <path d="M244 365 L226 423 H211" fill="none" stroke="#6B8994" stroke-width="1.25"/>
+    <text x="205" y="429" fill="#405765" font-size="18.5" font-weight="400" text-anchor="end" stroke="#FBFCFD" stroke-width="4.5" paint-order="stroke">Tracked feature</text>
+    <path d="M851 365 L871 388 H883" fill="none" stroke="#006B65" stroke-width="1.25"/>
+    <text x="890" y="394" fill="#006B65" font-size="18.5" font-weight="400" text-anchor="start" stroke="#FBFCFD" stroke-width="4.5" paint-order="stroke">Extraction window</text>
+  </g>
+  <g id="product-branches" inkscape:groupmode="layer" inkscape:label="Independent products from the original fields">
+    <path d="M560 449 v15" fill="none" stroke="#788C97" stroke-width="1.6"/>
+    <text x="560" y="489" fill="#405765" font-size="19" font-weight="400" text-anchor="middle">Original model fields</text>
+    <path d="M560 497 v12 M308 529 v-20 H812 v20" fill="none" stroke="#788C97" stroke-width="1.55"/>
+    <path d="M303.5 524.5 l4.5 5 4.5 -5" fill="none" stroke="#5A7280" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M807.5 524.5 l4.5 5 4.5 -5" fill="none" stroke="#5A7280" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"/>
+  </g>
+  <g id="native-product" inkscape:groupmode="layer" inkscape:label="Native-grid extraction">
+    <g id="extracted-points">
+      <rect x="244.0" y="551.0" width="128" height="128" fill="#EDF6F5"/>
+      <path d="M244 551v128 M276 551v128 M308 551v128 M340 551v128 M372 551v128 M244 551h128 M244 583h128 M244 615h128 M244 647h128 M244 679h128" fill="none" stroke="#84B9B7" stroke-width="1.25"/>
+      <rect x="244.0" y="551.0" width="128" height="128" fill="none" stroke="#006B65" stroke-width="2.35"/>
+      <circle cx="244.0" cy="551.0" r="2.8" fill="#006B65"/>
+      <circle cx="276.0" cy="551.0" r="2.8" fill="#006B65"/>
+      <circle cx="308.0" cy="551.0" r="2.8" fill="#006B65"/>
+      <circle cx="340.0" cy="551.0" r="2.8" fill="#006B65"/>
+      <circle cx="372.0" cy="551.0" r="2.8" fill="#006B65"/>
+      <circle cx="244.0" cy="583.0" r="2.8" fill="#006B65"/>
+      <circle cx="276.0" cy="583.0" r="2.8" fill="#006B65"/>
+      <circle cx="308.0" cy="583.0" r="2.8" fill="#006B65"/>
+      <circle cx="340.0" cy="583.0" r="2.8" fill="#006B65"/>
+      <circle cx="372.0" cy="583.0" r="2.8" fill="#006B65"/>
+      <circle cx="244.0" cy="615.0" r="2.8" fill="#006B65"/>
+      <circle cx="276.0" cy="615.0" r="2.8" fill="#006B65"/>
+      <circle cx="340.0" cy="615.0" r="2.8" fill="#006B65"/>
+      <circle cx="372.0" cy="615.0" r="2.8" fill="#006B65"/>
+      <circle cx="244.0" cy="647.0" r="2.8" fill="#006B65"/>
+      <circle cx="276.0" cy="647.0" r="2.8" fill="#006B65"/>
+      <circle cx="308.0" cy="647.0" r="2.8" fill="#006B65"/>
+      <circle cx="340.0" cy="647.0" r="2.8" fill="#006B65"/>
+      <circle cx="372.0" cy="647.0" r="2.8" fill="#006B65"/>
+      <circle cx="244.0" cy="679.0" r="2.8" fill="#006B65"/>
+      <circle cx="276.0" cy="679.0" r="2.8" fill="#006B65"/>
+      <circle cx="308.0" cy="679.0" r="2.8" fill="#006B65"/>
+      <circle cx="340.0" cy="679.0" r="2.8" fill="#006B65"/>
+      <circle cx="372.0" cy="679.0" r="2.8" fill="#006B65"/>
+      <circle cx="308" cy="615" r="5.5" fill="#021633"/>
+    </g>
+    <text x="308" y="730" fill="#021633" font-size="31" font-weight="700" letter-spacing="-.75" text-anchor="middle">Native-grid extraction</text>
+    <text x="308" y="762" fill="#405765" font-size="19" font-weight="400" text-anchor="middle">Original grid points within each window</text>
+  </g>
+  <g id="polar-product" inkscape:groupmode="layer" inkscape:label="Optional polar point sampling">
+    <g id="polar-ring-guides" fill="none" stroke="#B3CECE" stroke-width="1.15">
+      <circle cx="812" cy="615" r="22"/>
+      <circle cx="812" cy="615" r="44"/>
+      <circle cx="812" cy="615" r="66"/>
+    </g>
+    <g id="polar-sampling-locations" fill="#006B65">
+      <circle cx="812.0000" cy="593.0000" r="3.1"/>
+      <circle cx="823.0000" cy="595.9474" r="3.1"/>
+      <circle cx="831.0526" cy="604.0000" r="3.1"/>
+      <circle cx="834.0000" cy="615.0000" r="3.1"/>
+      <circle cx="831.0526" cy="626.0000" r="3.1"/>
+      <circle cx="823.0000" cy="634.0526" r="3.1"/>
+      <circle cx="812.0000" cy="637.0000" r="3.1"/>
+      <circle cx="801.0000" cy="634.0526" r="3.1"/>
+      <circle cx="792.9474" cy="626.0000" r="3.1"/>
+      <circle cx="790.0000" cy="615.0000" r="3.1"/>
+      <circle cx="792.9474" cy="604.0000" r="3.1"/>
+      <circle cx="801.0000" cy="595.9474" r="3.1"/>
+      <circle cx="812.0000" cy="571.0000" r="3.1"/>
+      <circle cx="834.0000" cy="576.8949" r="3.1"/>
+      <circle cx="850.1051" cy="593.0000" r="3.1"/>
+      <circle cx="856.0000" cy="615.0000" r="3.1"/>
+      <circle cx="850.1051" cy="637.0000" r="3.1"/>
+      <circle cx="834.0000" cy="653.1051" r="3.1"/>
+      <circle cx="812.0000" cy="659.0000" r="3.1"/>
+      <circle cx="790.0000" cy="653.1051" r="3.1"/>
+      <circle cx="773.8949" cy="637.0000" r="3.1"/>
+      <circle cx="768.0000" cy="615.0000" r="3.1"/>
+      <circle cx="773.8949" cy="593.0000" r="3.1"/>
+      <circle cx="790.0000" cy="576.8949" r="3.1"/>
+      <circle cx="812.0000" cy="549.0000" r="3.1"/>
+      <circle cx="845.0000" cy="557.8423" r="3.1"/>
+      <circle cx="869.1577" cy="582.0000" r="3.1"/>
+      <circle cx="878.0000" cy="615.0000" r="3.1"/>
+      <circle cx="869.1577" cy="648.0000" r="3.1"/>
+      <circle cx="845.0000" cy="672.1577" r="3.1"/>
+      <circle cx="812.0000" cy="681.0000" r="3.1"/>
+      <circle cx="779.0000" cy="672.1577" r="3.1"/>
+      <circle cx="754.8423" cy="648.0000" r="3.1"/>
+      <circle cx="746.0000" cy="615.0000" r="3.1"/>
+      <circle cx="754.8423" cy="582.0000" r="3.1"/>
+      <circle cx="779.0000" cy="557.8423" r="3.1"/>
+    </g>
+    <circle cx="812" cy="615" r="7.7" fill="#FBFCFD" stroke="#EC7600" stroke-width="3.6"/>
+    <text x="812" y="730" fill="#021633" font-size="31" font-weight="700" letter-spacing="-.75" text-anchor="middle">Polar point sampling</text>
+    <text x="812" y="762" fill="#405765" font-size="19" font-weight="400" text-anchor="middle">Optional samples around the continuous centre</text>
+  </g>
+</svg>

@@ -1,5 +1,6 @@
 """Compact regression cases for the public documentation boundary."""
 
+import json
 import tempfile
 import textwrap
 import unittest
@@ -248,7 +249,50 @@ class PublicationBoundaryTests(unittest.TestCase):
                          '<link href="/%74heme.css" rel="stylesheet">'):
                 with self.subTest(link=link):
                     (root / 'index.html').write_text(link)
+                self.assertTrue(check_local_links(root))
+
+    def test_generated_reference_links_are_checked(self):
+        from check_publication import check_local_links
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            static = root / '_static'
+            static.mkdir()
+            (static / 'reference').mkdir()
+            (static / 'reference/site.js').write_text('')
+            (root / 'index.html').write_text('<h1 id="home">FrameIt</h1>')
+            (root / 'atlas.html').write_text(
+                '<script type="application/json" id="explorer-data">'
+                '{"topics":{"one":{"reference":"index.html#home"}}}</script>')
+            (root / 'troubleshooting.html').write_text(
+                '<h1 id="e0001">Repair</h1>'
+                '<script type="application/json" id="explorer-data">{"keys":{}}</script>')
+            search = static / 'reference-search.json'
+            issues = static / 'reference-issues.json'
+            search.write_text(json.dumps([{'href': 'index.html#home'}]))
+            issues.write_text(json.dumps({'e0001': {
+                'source': 'index.html#home', 'next': ['Home', 'index.html'],
+                'body': '<p><a href="index.html#home">Home</a></p>',
+            }}))
+            self.assertEqual(check_local_links(root), [])
+            for path, bad in (
+                (search, '[{"href":"index.html#missing"}]'),
+                (issues, '{"e0001":{"source":"index.html","next":["Home","index.html"],'
+                         '"body":"<a href=\\"missing.html\\">Bad</a>"}}'),
+                (root / 'atlas.html', '<script type="application/json" id="explorer-data">'
+                 '{"topics":{"one":{"reference":"missing.html"}}}</script>'),
+                (root / 'atlas.html', '<script type="application/json" id="explorer-data">'
+                 '{"topics":{"one":{"keys":["missing-key"]}}}</script>'),
+            ):
+                with self.subTest(path=path):
+                    original = path.read_text()
+                    path.write_text(bad)
                     self.assertTrue(check_local_links(root))
+                    path.write_text(original)
+            search.unlink()
+            self.assertTrue(check_local_links(root))
+            (root / 'atlas.html').write_text('<h1>Atlas</h1>')
+            self.assertTrue(check_local_links(root))
 
     def test_first_run_and_quick_start_have_different_roles(self):
         source = Path(__file__).parent / 'source/getting_started'

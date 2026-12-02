@@ -1,0 +1,3625 @@
+{
+  "topics": {
+    "inputs": {
+      "title": "Inputs & formats",
+      "stage": "01 / Source data",
+      "status": "Per source",
+      "description": "Declare the files, model and format for each independently named source. Inspect the native variables, coordinates and metadata before selecting quantities.",
+      "keys": [
+        "source-model",
+        "source-format",
+        "source-files",
+        "schema-version"
+      ],
+      "note": "A supported format does not establish equivalent physical quantities. AROME FA, Meso-NH NetCDF and ocean grids have distinct input contracts.",
+      "reference": "reference/inputs.html",
+      "next": [
+        "Explore input and selection guides",
+        "guides.html?area=selection"
+      ]
+    },
+    "selection": {
+      "title": "Fields & times",
+      "stage": "01 / Source data",
+      "status": "Per source",
+      "description": "Choose existing fields, vertical samples and timestamps. Each source keeps its own grid, clock and field definitions.",
+      "keys": [
+        "level-values",
+        "level-units",
+        "time-stride",
+        "time-cycle"
+      ],
+      "note": "Selecting 850 hPa means locating an existing pressure label. It does not interpolate a new vertical level. Time strides retain actual records.",
+      "reference": "reference/vertical_levels.html",
+      "next": [
+        "Open the field-selection guide",
+        "guides.html#field-selection"
+      ]
+    },
+    "centres": {
+      "title": "Regions & centres",
+      "stage": "02 / Geometry",
+      "status": "Conditional",
+      "description": "Keep the full native domain, specify a fixed geographic centre, supply an existing track or calculate atmospheric centres. Select the crop separately.",
+      "keys": [
+        "region-center",
+        "region-track",
+        "tracker-method",
+        "region-width",
+        "time-association"
+      ],
+      "note": "A centre is a geographic location, not a guarantee of available native coverage. The required input fields and scientific assumptions depend on the tracking method.",
+      "reference": "reference/tracking.html",
+      "output": "track",
+      "next": [
+        "Compare centre providers and trackers",
+        "methods.html"
+      ]
+    },
+    "native": {
+      "title": "Model-grid output",
+      "stage": "03 / Scientific products",
+      "status": "Default product",
+      "description": "Copy selected samples on the source's native grid, optionally cropped. Explicit transforms can change sampling location, vector basis or compatible units.",
+      "keys": [
+        "model-grid",
+        "source-transforms",
+        "level-values",
+        "output-format"
+      ],
+      "note": "Native extraction preserves the physical definition, stored units and vector basis unless an operation explicitly transforms them. A model-grid transform does not configure polar preparation.",
+      "reference": "user_guide/output_files.html",
+      "output": "model-grid",
+      "next": [
+        "Explore scalar and vector representations",
+        "guides.html#scalars-and-vectors"
+      ]
+    },
+    "polar": {
+      "title": "Polar sampling",
+      "stage": "03 / Scientific products",
+      "status": "Opt-in",
+      "description": "Sample selected fields on concentric rings around a declared centre. Choose target geometry, interpolation and treatment of missing source values.",
+      "keys": [
+        "polar-radius",
+        "polar-step",
+        "polar-policy",
+        "polar-interpolation",
+        "polar-shared"
+      ],
+      "note": "Bilinear polar sampling estimates point values; it does not conserve area-integrated quantities. Required support is determined independently of the model-grid crop.",
+      "reference": "polar_projection/xESMF_proj.html",
+      "output": "polar",
+      "next": [
+        "Open the polar sampling guide",
+        "guides.html#polar-sampling"
+      ]
+    },
+    "storage": {
+      "title": "Storage & resources",
+      "stage": "04 / Output & traceability",
+      "status": "Run-wide",
+      "description": "Choose the field product format, output directory and storage layout. Allocate CPU resources independently of scientific selections.",
+      "keys": [
+        "output-format",
+        "output-directory",
+        "writer-chunks",
+        "cpu-budget"
+      ],
+      "note": "Storage chunks use exported dimension names. Input chunks, computation chunks and storage chunks serve different purposes; none changes the chosen physical quantity.",
+      "reference": "user_guide/output_files.html",
+      "output": "model-grid",
+      "next": [
+        "Explore storage and resource limits",
+        "guides.html#storage-and-resources"
+      ]
+    },
+    "records": {
+      "title": "Run records",
+      "stage": "04 / Output & traceability",
+      "status": "Recorded",
+      "description": "Use run-status.yaml to identify completed publications; resolved-config.yaml records effective settings and run-provenance.yaml records known processing facts.",
+      "keys": [
+        "run-name",
+        "track-product",
+        "output-directory"
+      ],
+      "note": "A written dataset alone is not proof of a completed run or scientific validity. A requested track is a separate NetCDF product; the reusable internal trajectory record has its own role.",
+      "reference": "user_guide/output_files.html#completion-provenance-and-ordinary-readers",
+      "output": "run-status",
+      "next": [
+        "Troubleshoot run records and products",
+        "troubleshooting.html?area=outputs"
+      ]
+    },
+    "diagnostics": {
+      "title": "Post-run diagnostics",
+      "stage": "05 / Optional post-run analysis",
+      "status": "Opt-in",
+      "description": "Analyse a completed extraction using its saved centres in an independent attempt. The current built-in best_track method is experimental.",
+      "keys": [
+        "diagnostic-input",
+        "diagnostic-wind-policy",
+        "diagnostic-unavailable",
+        "diagnostic-memory"
+      ],
+      "note": "Extraction does not compute diagnostics. A diagnostic must preserve the parent scientific request and validate its actual input representation; completion does not establish observational equivalence.",
+      "reference": "diagnostics/index.html",
+      "output": "best-track",
+      "next": [
+        "Open the diagnostics catalogue",
+        "diagnostics.html"
+      ]
+    }
+  },
+  "keys": {
+    "schema-version": {
+      "path": "schema_version",
+      "title": "Configuration schema",
+      "topic": "inputs",
+      "type": "Integer",
+      "default": "Required",
+      "status": "Required",
+      "scope": "Whole request",
+      "description": "Identify the configuration structure interpreted by this FrameIt version.",
+      "choices": [
+        [
+          "3",
+          "Supply the integer value 3. A quoted string or boolean is invalid."
+        ]
+      ],
+      "example": "schema_version: 3",
+      "note": "This selects the structure of the request, independently of the physical model or the output format.",
+      "reference": "user_guide/configuration_file.html#identity-and-input"
+    },
+    "run-name": {
+      "path": "run.name",
+      "title": "Run name",
+      "topic": "records",
+      "type": "String",
+      "default": "analysis",
+      "status": "Optional",
+      "scope": "Whole run",
+      "description": "Set the prefix used in exported product filenames.",
+      "choices": [
+        [
+          "Name",
+          "Choose a nonempty identifier without path separators."
+        ]
+      ],
+      "example": "run:\n  name: storm_analysis",
+      "note": "A name identifies products; it does not select a simulation or prove the identity of the source data.",
+      "reference": "user_guide/configuration_file.html#identity-and-input"
+    },
+    "source-model": {
+      "path": "sources.<id>.model",
+      "title": "Source model",
+      "topic": "inputs",
+      "type": "Enumeration",
+      "default": "Unambiguous detection",
+      "status": "Conditional",
+      "scope": "One source",
+      "description": "Identify the model conventions used for a named source.",
+      "choices": [
+        [
+          "arome",
+          "AROME atmospheric inputs or an admitted native FA profile."
+        ],
+        [
+          "mesonh",
+          "Meso-NH NetCDF."
+        ],
+        [
+          "nemo",
+          "Regional NEMO NetCDF."
+        ],
+        [
+          "croco",
+          "Admitted CROCO NetCDF history inputs."
+        ]
+      ],
+      "example": "sources:\n  atmosphere:\n    model: mesonh\n    files: ./data/atmosphere.nc",
+      "note": "Omit the declaration only when metadata identifies the model reliably. Explicit values must agree with input evidence.",
+      "reference": "user_guide/configuration_file.html#identity-and-input"
+    },
+    "source-format": {
+      "path": "sources.<id>.format",
+      "title": "Input format",
+      "topic": "inputs",
+      "type": "Enumeration",
+      "default": "Unambiguous detection",
+      "status": "Conditional",
+      "scope": "One source",
+      "description": "Identify the input representation used by the source reader.",
+      "choices": [
+        [
+          "netcdf",
+          "Supported model-specific NetCDF conventions."
+        ],
+        [
+          "grib",
+          "Admitted AROME GRIB inputs."
+        ],
+        [
+          "fa",
+          "Admitted native AROME/SURFEX gridpoint FA profiles."
+        ]
+      ],
+      "example": "sources:\n  atmosphere:\n    model: arome\n    format: grib\n    files: ./data/*.grib",
+      "note": "A file extension does not establish scientific meaning. Native FA has additional producer, geometry and encoding requirements.",
+      "reference": "reference/inputs.html"
+    },
+    "source-files": {
+      "path": "sources.<id>.files",
+      "title": "Input files",
+      "topic": "inputs",
+      "type": "Path or list",
+      "default": "Required",
+      "status": "Required",
+      "scope": "One source",
+      "description": "Select which files are available to the source for extraction and required internal calculations.",
+      "choices": [
+        [
+          "Path / glob",
+          "A path or filename pattern."
+        ],
+        [
+          "List",
+          "A nonempty list of paths and patterns."
+        ]
+      ],
+      "example": "sources:\n  atmosphere:\n    files: [./data/run-*.nc]",
+      "note": "Paths are relative to the YAML file. Competing providers of the same field, level, time and cycle must be resolved explicitly.",
+      "reference": "user_guide/input_files.html"
+    },
+    "time-stride": {
+      "path": "sources.<id>.time.stride",
+      "title": "Time stride",
+      "topic": "selection",
+      "type": "Positive integer",
+      "default": "Every available record",
+      "status": "Optional",
+      "scope": "One source",
+      "description": "Keep every Nth available record after applying the time window.",
+      "choices": [
+        [
+          "1",
+          "Retain every available record."
+        ],
+        [
+          "2, 3, …",
+          "Keep every second, third or later record, beginning at the first in the window."
+        ]
+      ],
+      "example": "sources:\n  atmosphere:\n    time:\n      stride: 2",
+      "note": "A stride does not interpolate timestamps or create a regular time series. Scientific reads, including tracking, respect the selected times.",
+      "reference": "user_guide/configuration_file.html#time-selection",
+      "keywords": "sampling cadence temporal frequency hours"
+    },
+    "time-cycle": {
+      "path": "sources.<id>.time.cycle",
+      "title": "Forecast reference time",
+      "topic": "selection",
+      "type": "Timestamp",
+      "default": "Unambiguous cycle",
+      "status": "Conditional",
+      "scope": "One source",
+      "description": "Select the exact forecast start when multiple forecast cycles compete.",
+      "choices": [
+        [
+          "ISO timestamp",
+          "Use a reference time reported by input inspection."
+        ]
+      ],
+      "example": "sources:\n  atmosphere:\n    time:\n      cycle: '2000-01-01T00:00:00'",
+      "note": "Forecast reference time and valid sample time are different. Identical valid times from different cycles do not establish equivalent data.",
+      "reference": "user_guide/configuration_file.html#time-selection",
+      "next": [
+        "Explore forecast archives",
+        "guides.html#forecast-archive"
+      ],
+      "keywords": "forecast cycle start valid time lead"
+    },
+    "variables-2d": {
+      "path": "sources.<id>.variables.2d",
+      "title": "Fields without a selectable vertical axis",
+      "topic": "selection",
+      "type": "List of field names",
+      "default": "No explicit 2-D selection",
+      "status": "Optional",
+      "scope": "One source",
+      "description": "Select source fields without a selectable vertical coordinate.",
+      "choices": [
+        [
+          "[field, …]",
+          "Use actual field names reported by frameit inspect."
+        ]
+      ],
+      "example": "sources:\n  atmosphere:\n    variables:\n      2d: [prmsl, u10, v10]",
+      "note": "2d does not necessarily mean a physical surface field. Time is not a spatial axis; stored definitions and native units are retained.",
+      "reference": "user_guide/configuration_file.html#variables-and-vertical-levels"
+    },
+    "level-values": {
+      "path": "sources.<id>.variables.levels.values",
+      "title": "Select vertical levels by value",
+      "topic": "selection",
+      "type": "List or interval",
+      "default": "All levels if no selector",
+      "status": "Optional",
+      "scope": "One source",
+      "description": "Choose stored vertical-coordinate labels, such as pressure levels, instead of numeric array positions.",
+      "choices": [
+        [
+          "[850, 700]",
+          "Select these existing labels in the listed order."
+        ],
+        [
+          "{min: 700, max: 850}",
+          "Retain all labels in the inclusive interval, in the input grid's order."
+        ]
+      ],
+      "example": "sources:\n  atmosphere:\n    variables:\n      3d: [temperature]\n      levels:\n        values: [850, 700]\n        units: hPa",
+      "note": "The example uses a flat field list with an unambiguous source field. Grouped 3-D requests put the selector under each group instead. Choose values, indices or domain; vertical selection never interpolates new levels.",
+      "reference": "reference/vertical_levels.html",
+      "keywords": "pressure levels altitude height depth 850 hpa pa isobaric",
+      "related": [
+        "level-units",
+        "variables-2d"
+      ]
+    },
+    "level-units": {
+      "path": "sources.<id>.variables.levels.units",
+      "title": "Vertical coordinate units",
+      "topic": "selection",
+      "type": "Unit string",
+      "default": "Native coordinate units",
+      "status": "Optional",
+      "scope": "One vertical selector",
+      "description": "Declare units for coordinate matching and exported vertical labels.",
+      "choices": [
+        [
+          "hPa",
+          "For a compatible pressure coordinate."
+        ],
+        [
+          "m, km, …",
+          "For a compatible coordinate dimension."
+        ]
+      ],
+      "example": "sources:\n  atmosphere:\n    variables:\n      levels:\n        values: [850]\n        units: hPa",
+      "note": "850 hPa can select a stored 85000 Pa label. The conversion changes coordinate values and metadata, not the field values. Missing source units require a recorded assumption.",
+      "reference": "reference/vertical_levels.html",
+      "keywords": "pressure level conversion pa hpa height depth"
+    },
+    "source-transforms": {
+      "path": "sources.<id>.transforms",
+      "title": "Model-grid transforms",
+      "topic": "native",
+      "type": "List of mappings",
+      "default": "Native representation",
+      "status": "Optional",
+      "scope": "One source",
+      "description": "Explicitly transform named fields for model-grid export.",
+      "choices": [
+        [
+          "sampling",
+          "Native or admitted mass-point sampling."
+        ],
+        [
+          "basis",
+          "Native or Earth-relative components, when applicable."
+        ],
+        [
+          "units",
+          "A compatible physical unit conversion."
+        ]
+      ],
+      "example": "sources:\n  atmosphere:\n    transforms:\n      - fields: [WT]\n        sampling: mass",
+      "note": "A model-grid transform does not alter tracking or polar preparation. Mass points are model cell centres, not fixed physical heights.",
+      "reference": "user_guide/configuration_file.html#transforms-and-derived-fields",
+      "keywords": "wind rotation vector basis collocation remap"
+    },
+    "wind-pairs": {
+      "path": "sources.<id>.wind_pairs",
+      "title": "Declare a horizontal wind pair",
+      "topic": "native",
+      "type": "List of mappings",
+      "default": "Use reliable input evidence",
+      "status": "Conditional",
+      "scope": "One source",
+      "description": "Identify the two real wind components, their stored basis and any needed rotation method.",
+      "choices": [
+        [
+          "basis: earth",
+          "Stored components are eastward and northward."
+        ],
+        [
+          "basis: grid",
+          "Stored components follow native axes; operations needing Earth components require admitted rotation evidence."
+        ]
+      ],
+      "example": "sources:\n  atmosphere:\n    wind_pairs:\n      - u: UT\n        v: VT\n        basis: grid\n        rotation:\n          method: mesonh_projection",
+      "note": "The declaration must agree with metadata. A wind-pair declaration alone does not rotate native exports. Meso-NH projection requires evidenced BETA, RPK and LON0.",
+      "reference": "user_guide/configuration_file.html#transforms-and-derived-fields",
+      "next": [
+        "Explore scalar and vector representations",
+        "guides.html#scalars-and-vectors"
+      ],
+      "keywords": "wind grid earth rotation beta rpk lon0 vector"
+    },
+    "region-center": {
+      "path": "region.center",
+      "title": "Fixed geographic centre",
+      "topic": "centres",
+      "type": "Mapping",
+      "default": "No fixed centre",
+      "status": "Conditional",
+      "scope": "Shared geography",
+      "description": "Describe a stationary geographic centre for the requested region or products.",
+      "choices": [
+        [
+          "latitude",
+          "Degrees north, −90 to 90."
+        ],
+        [
+          "longitude",
+          "Degrees east, −180 to 180."
+        ]
+      ],
+      "example": "region:\n  center:\n    latitude: -20.0\n    longitude: 60.0",
+      "note": "Choose only one centre provider: center, track or tracker. A full-domain native copy needs no centre.",
+      "reference": "user_guide/configuration_file.html#regions-and-tracks",
+      "keywords": "fixed box location lat lon"
+    },
+    "region-track": {
+      "path": "region.track.file",
+      "title": "Prescribed trajectory",
+      "topic": "centres",
+      "type": "Path",
+      "default": "No prescribed track",
+      "status": "Required if track selected",
+      "scope": "Shared geography",
+      "description": "Use a supplied one-dimensional NetCDF trajectory as the source of centres.",
+      "choices": [
+        [
+          "NetCDF path",
+          "Supply unique decoded times and finite geographic latitude/longitude coordinates."
+        ]
+      ],
+      "example": "region:\n  track:\n    file: ./data/track.nc",
+      "note": "The selected provider is exclusive with center and tracker. Required sample times need matching centres under the declared association rule; FrameIt does not interpolate a missing centre.",
+      "reference": "tracker/prescribed_track.html",
+      "next": [
+        "Prescribed-track method details",
+        "methods.html#prescribed_track"
+      ],
+      "related": [
+        "time-association",
+        "region-width",
+        "track-product"
+      ]
+    },
+    "tracker-method": {
+      "path": "region.tracker.method",
+      "title": "Calculated tracking method",
+      "topic": "centres",
+      "type": "Enumeration",
+      "default": "No calculated track",
+      "status": "Required if tracker selected",
+      "scope": "Atmospheric centres",
+      "description": "Select one of the calculated atmospheric tracking methods. Open a method to compare its inputs, assumptions and limitations.",
+      "choices": [
+        [
+          "pressure_wind",
+          "MSLP minimum refined using 10-m wind speed.",
+          "methods.html#pressure_wind"
+        ],
+        [
+          "pressure_centroid",
+          "Adaptive pressure-deficit centroid with vertical wind and height support.",
+          "methods.html#pressure_centroid"
+        ],
+        [
+          "mslp_centroid",
+          "Experimental: MSLP weighting with collocated Earth-relative 10-m winds.",
+          "methods.html#mslp_centroid"
+        ],
+        [
+          "mvc",
+          "Experimental: minimum pressure variance centre, using MSLP.",
+          "methods.html#mvc"
+        ],
+        [
+          "multifield_vortex",
+          "Experimental: seeded multi-field lower-tropospheric vortex tracking.",
+          "methods.html#multifield_vortex"
+        ],
+        [
+          "utrack",
+          "Beta: optional AROME model adapter with a trusted checkpoint.",
+          "methods.html#utrack"
+        ]
+      ],
+      "example": "region:\n  tracker:\n    method: pressure_wind",
+      "note": "Tracking methods have different model, input, coverage and scientific restrictions. Check the individual method record before choosing one.",
+      "reference": "reference/tracking.html",
+      "keywords": "storm cyclone track pressure wind method",
+      "related": [
+        "vortex-seed",
+        "tracker-incomplete",
+        "track-product"
+      ]
+    },
+    "vortex-profile": {
+      "path": "region.tracker.profile",
+      "title": "Multi-field vortex profile",
+      "topic": "centres",
+      "type": "Enumeration",
+      "default": "all_no_thick",
+      "status": "Experimental method",
+      "scope": "Multi-field vortex",
+      "description": "Select the admitted profile for the experimental native-grid multi-field adaptation.",
+      "choices": [
+        [
+          "all_no_thick",
+          "The currently supported profile combines pressure, relative vorticity, geopotential height and wind circulation."
+        ]
+      ],
+      "example": "region:\n  tracker:\n    method: multifield_vortex\n    profile: all_no_thick\n    seed:\n      latitude: -20.0\n      longitude: 60.0\n      motion_u_m_s: 0.0\n      motion_v_m_s: 0.0",
+      "note": "This is an experimental adaptation; it tracks one seeded disturbance and does not classify tropical stages or identify genesis.",
+      "reference": "tracker/multifield_vortex.html",
+      "next": [
+        "Multi-field vortex method details",
+        "methods.html#multifield_vortex"
+      ],
+      "related": [
+        "vortex-seed",
+        "vortex-support",
+        "tracker-incomplete"
+      ],
+      "keywords": "multifield vortex multi field marchok experimental"
+    },
+    "vortex-seed": {
+      "path": "region.tracker.seed",
+      "title": "Multi-field vortex seed",
+      "topic": "centres",
+      "type": "Mapping",
+      "default": "Required for multifield_vortex",
+      "status": "Experimental method",
+      "scope": "First selected time",
+      "description": "Supply the initial geographic position and eastward/northward motion explicitly.",
+      "choices": [
+        [
+          "latitude, longitude",
+          "Geographic degrees; the latitude is non-equatorial and nonpolar."
+        ],
+        [
+          "motion_u_m_s, motion_v_m_s",
+          "Finite, declared initial motion components in m/s."
+        ],
+        [
+          "time",
+          "Optional exact first selected timestamp."
+        ]
+      ],
+      "example": "region:\n  tracker:\n    method: multifield_vortex\n    seed:\n      latitude: -20.0\n      longitude: 60.0\n      motion_u_m_s: 0.0\n      motion_v_m_s: 0.0",
+      "note": "Zero motion here is an instructional example, not an estimate or default. The selected seed needs suitable domain coverage and fixes the hemisphere convention.",
+      "reference": "tracker/multifield_vortex.html",
+      "next": [
+        "Multi-field vortex method details",
+        "methods.html#multifield_vortex"
+      ],
+      "related": [
+        "vortex-profile",
+        "vortex-gravity",
+        "tracker-incomplete"
+      ],
+      "keywords": "multifield vortex multi field marchok initial motion seed"
+    },
+    "vortex-gravity": {
+      "path": "region.tracker.mnh_gravity_m_s2",
+      "title": "Meso-NH model gravity",
+      "topic": "centres",
+      "type": "Positive number",
+      "default": "Required for Meso-NH multi-field",
+      "status": "Experimental method",
+      "scope": "Multi-field vortex",
+      "description": "Declare the model's constant gravitational acceleration for converting geometric altitude to geopotential height.",
+      "choices": [
+        [
+          "> 0 m/s²",
+          "Use independently evidenced gravity for the simulation. It is unused for AROME."
+        ]
+      ],
+      "example": "region:\n  tracker:\n    method: multifield_vortex\n    mnh_gravity_m_s2: 9.80665",
+      "note": "The adapter uses H = z × g_model / g0. The example value is not a default; other gravity conventions need a qualified extension.",
+      "reference": "tracker/multifield_vortex.html",
+      "next": [
+        "Multi-field vortex method details",
+        "methods.html#multifield_vortex"
+      ],
+      "related": [
+        "vortex-seed",
+        "vortex-profile"
+      ]
+    },
+    "vortex-support": {
+      "path": "region.tracker.numerics.minimum_support",
+      "title": "Multi-field finite support",
+      "topic": "centres",
+      "type": "Number",
+      "default": "0.8",
+      "status": "Experimental method",
+      "scope": "Multi-field vortex",
+      "description": "Set the minimum finite Barnes-weight fraction and finite-node fraction for the applicable quality check.",
+      "choices": [
+        [
+          "0 < fraction ≤ 1",
+          "An explicit support threshold within the admitted range."
+        ]
+      ],
+      "example": "region:\n  tracker:\n    method: multifield_vortex\n    numerics:\n      minimum_support: 0.8",
+      "note": "This is a method-specific numerical support test, not a calibrated probability of centre accuracy. Missing circulation rings are not silently renormalized.",
+      "reference": "tracker/multifield_vortex.html",
+      "next": [
+        "Multi-field vortex method details",
+        "methods.html#multifield_vortex"
+      ],
+      "related": [
+        "vortex-seed",
+        "tracker-incomplete"
+      ]
+    },
+    "tracker-incomplete": {
+      "path": "region.tracker.on_incomplete",
+      "title": "Incomplete-track policy",
+      "topic": "centres",
+      "type": "Enumeration",
+      "default": "error",
+      "status": "Optional",
+      "scope": "Calculated tracking",
+      "description": "Choose how a requested track that stops early is handled.",
+      "choices": [
+        [
+          "error",
+          "Reject an incomplete track."
+        ],
+        [
+          "keep_prefix",
+          "Only admitted for multifield_vortex; retain the accepted prefix and record incomplete status."
+        ]
+      ],
+      "example": "region:\n  tracker:\n    method: multifield_vortex\n    on_incomplete: keep_prefix",
+      "note": "A run with an accepted prefix can exit zero while remaining incomplete. Inspect retained times and the termination reason before using the output.",
+      "reference": "tracker/multifield_vortex.html",
+      "next": [
+        "Check incomplete tracking warnings",
+        "troubleshooting.html#w1502"
+      ],
+      "related": [
+        "tracker-method",
+        "vortex-seed",
+        "track-product"
+      ]
+    },
+    "tracker-weights": {
+      "path": "region.tracker.weights_file",
+      "title": "UTrack checkpoint",
+      "topic": "centres",
+      "type": "Path",
+      "default": "Required for utrack",
+      "status": "Beta adapter",
+      "scope": "UTrack",
+      "description": "Supply the path to the separately obtained, trusted UTrack model checkpoint.",
+      "choices": [
+        [
+          "Checkpoint path",
+          "AROME NetCDF/GRIB with the required fields and optional torch/utrack dependencies."
+        ]
+      ],
+      "example": "region:\n  tracker:\n    method: utrack\n    weights_file: ./model_latest.ckpt",
+      "note": "Checking path and dependency availability does not load the checkpoint or prove detection. A missing detection fails the run.",
+      "reference": "tracker/utrack.html",
+      "next": [
+        "UTrack method details",
+        "methods.html#utrack"
+      ],
+      "related": [
+        "tracker-method",
+        "track-product"
+      ]
+    },
+    "time-association": {
+      "path": "region.sources_coupling_time_association",
+      "title": "Centre and source time association",
+      "topic": "centres",
+      "type": "Enumeration",
+      "default": "exact",
+      "status": "Optional",
+      "scope": "Operations requiring centres",
+      "description": "Declare how independently sampled sources use the shared centres.",
+      "choices": [
+        [
+          "exact",
+          "Every needed selected sample requires its matching centre."
+        ],
+        [
+          "common",
+          "Select common times and report excluded samples."
+        ],
+        [
+          "preceding_hour",
+          "Admitted AROME instantaneous / NEMO preceding-hour mean pairing, with evidenced interval bounds."
+        ]
+      ],
+      "example": "region:\n  sources_coupling_time_association: exact",
+      "note": "The policy does not resample clocks or fill missing times. Changing it alters sample selection; choose based on temporal support.",
+      "reference": "user_guide/configuration_file.html#regions-and-tracks",
+      "next": [
+        "Explore coupled clocks",
+        "guides.html#coupled-clocks"
+      ],
+      "related": [
+        "region-track",
+        "time-stride",
+        "time-cycle"
+      ]
+    },
+    "region-width": {
+      "path": "region.width_km",
+      "title": "Native crop width",
+      "topic": "centres",
+      "type": "Mapping",
+      "default": "No native crop",
+      "status": "Optional",
+      "scope": "Native region",
+      "description": "Set full crop widths along the native grid's x and y directions in kilometres.",
+      "choices": [
+        [
+          "x, y",
+          "Positive widths for the two native horizontal directions."
+        ]
+      ],
+      "example": "region:\n  width_km:\n    x: 400.0\n    y: 400.0",
+      "note": "These are full widths, not half-widths or radial limits. The polar radius and its required source support are independent.",
+      "reference": "user_guide/configuration_file.html#regions-and-tracks",
+      "keywords": "region crop box size domain width km"
+    },
+    "model-grid": {
+      "path": "products.model_grid",
+      "title": "Model-grid product",
+      "topic": "native",
+      "type": "true or mapping",
+      "default": "Requested when products is omitted",
+      "status": "Product selector",
+      "scope": "All selected sources",
+      "description": "Request native/model-grid field datasets, optionally restricting the exported fields by source.",
+      "choices": [
+        [
+          "true",
+          "Use the selected fields and declared results."
+        ],
+        [
+          "fields",
+          "Map source names to explicit field lists."
+        ]
+      ],
+      "example": "products:\n  model_grid: true",
+      "note": "If products is explicitly present, only requested products are exported. Native copies retain their grids and selected records.",
+      "reference": "user_guide/configuration_file.html#products-and-polar-sampling"
+    },
+    "polar-radius": {
+      "path": "products.polar.radius_km",
+      "title": "Polar outer radius",
+      "topic": "polar",
+      "type": "Positive number",
+      "default": "Required for polar",
+      "status": "Required if polar selected",
+      "scope": "Polar product",
+      "description": "Set the maximum radial distance from each selected centre in kilometres.",
+      "choices": [
+        [
+          "> 0 km",
+          "The exact outer radius is included."
+        ]
+      ],
+      "example": "products:\n  polar:\n    radius_km: 200.0",
+      "note": "The radius requires a centre provider, not a model-grid crop. It does not guarantee complete source coverage.",
+      "reference": "polar_projection/xESMF_proj.html#define-the-polar-grid-geometry",
+      "keywords": "range ring geometry distance radius"
+    },
+    "polar-step": {
+      "path": "products.polar.radial_step_km",
+      "title": "Radial spacing",
+      "topic": "polar",
+      "type": "Positive number",
+      "default": "Supported native spacing",
+      "status": "Optional",
+      "scope": "Polar product",
+      "description": "Choose the nominal spacing between polar sampling rings in kilometres.",
+      "choices": [
+        [
+          "> 0 km",
+          "The requested spacing cannot be finer than the admitted source spacing. Full validation reports that limit."
+        ]
+      ],
+      "example": "products:\n  polar:\n    radius_km: 200.0\n    radial_step_km: 5.0",
+      "note": "The exact outer ring is included, so the last radial interval may be shorter. Automatic shared-grid spacing uses the coarsest participating source.",
+      "reference": "polar_projection/xESMF_proj.html#define-the-polar-grid-geometry",
+      "keywords": "resolution rings radial grid"
+    },
+    "polar-shared": {
+      "path": "products.polar.shared_grid",
+      "title": "Shared polar target",
+      "topic": "polar",
+      "type": "Boolean",
+      "default": "false",
+      "status": "Optional",
+      "scope": "Participating polar sources",
+      "description": "Opt into common target coordinates across selected sources.",
+      "choices": [
+        [
+          "false",
+          "Use each source's independent target."
+        ],
+        [
+          "true",
+          "Use common radius/azimuth controls; automatic spacing uses the coarsest participating source."
+        ]
+      ],
+      "example": "products:\n  polar:\n    radius_km: 200.0\n    shared_grid: true",
+      "note": "Equal target coordinates do not make source clocks, vertical axes, masks or quantities equivalent.",
+      "reference": "user_guide/configuration_file.html#polar-geometry",
+      "related": [
+        "polar-radius",
+        "polar-step",
+        "time-association"
+      ]
+    },
+    "polar-policy": {
+      "path": "products.polar.missing_data_policy",
+      "title": "Missing-data policy",
+      "topic": "polar",
+      "type": "Enumeration",
+      "default": "strict",
+      "status": "Optional",
+      "scope": "Polar product",
+      "description": "Control whether a polar point can be estimated when a contributing source value is missing.",
+      "choices": [
+        [
+          "strict",
+          "Every contributing source value must be finite."
+        ],
+        [
+          "renormalize",
+          "Use finite contributors only when their interpolation-weight fraction meets the explicitly declared minimum."
+        ]
+      ],
+      "example": "products:\n  polar:\n    radius_km: 200.0\n    missing_data_policy: renormalize\n    min_valid_weight_fraction: 0.75",
+      "note": "Unmapped points and all-missing stencils stay missing. A valid-weight fraction measures interpolation support, not area coverage. Nearest-neighbour and explicit radial/tangential methods do not admit partial-stencil renormalization.",
+      "reference": "polar_projection/xESMF_proj.html#alignment-native-support-and-missing-data",
+      "keywords": "nan mask missing data values gaps support bilinear",
+      "related": [
+        "polar-support",
+        "polar-interpolation",
+        "polar-radius"
+      ]
+    },
+    "polar-support": {
+      "path": "products.polar.min_valid_weight_fraction",
+      "title": "Minimum valid-weight fraction",
+      "topic": "polar",
+      "type": "Number",
+      "default": "Required with renormalize",
+      "status": "Conditional",
+      "scope": "Polar product",
+      "description": "Set the interpolation-weight support required for renormalized polar estimates.",
+      "choices": [
+        [
+          "0 < fraction ≤ 1",
+          "A value of 1 requires complete contributing support; a lower value permits partial support where the method admits it."
+        ]
+      ],
+      "example": "products:\n  polar:\n    radius_km: 200.0\n    missing_data_policy: renormalize\n    min_valid_weight_fraction: 0.75",
+      "note": "The cutoff applies to valid interpolation weights, not the fraction of a grid cell's physical area. It is an explicit scientific choice, not an automatic fill.",
+      "reference": "polar_projection/xESMF_proj.html#alignment-native-support-and-missing-data",
+      "keywords": "threshold support weights nan mask",
+      "related": [
+        "polar-policy",
+        "polar-interpolation"
+      ]
+    },
+    "polar-interpolation": {
+      "path": "products.polar.field_options.<id>.<field>.interpolation",
+      "title": "Per-field interpolation",
+      "topic": "polar",
+      "type": "Enumeration",
+      "default": "Bilinear for numeric; nearest for known categories",
+      "status": "Optional",
+      "scope": "One polar field",
+      "description": "Choose the point interpolation method for a selected source field.",
+      "choices": [
+        [
+          "bilinear",
+          "Numeric point sampling within the admitted source geometry."
+        ],
+        [
+          "nearest",
+          "Select the nearest admitted sample; required for known categorical fields."
+        ]
+      ],
+      "example": "products:\n  polar:\n    radius_km: 200.0\n    fields:\n      atmosphere: [surface_type]\n    field_options:\n      atmosphere:\n        surface_type:\n          interpolation: nearest",
+      "note": "Choose nearest explicitly for unlabeled categorical codes. Bilinear point sampling is not conservative, and a failed bilinear operation does not silently fall back to nearest.",
+      "reference": "user_guide/configuration_file.html#interpolation-and-field-options",
+      "keywords": "regridding categorical nearest bilinear interpolation methods",
+      "related": [
+        "polar-policy",
+        "polar-support",
+        "polar-step"
+      ]
+    },
+    "track-product": {
+      "path": "products.track",
+      "title": "Export a trajectory",
+      "topic": "records",
+      "type": "true or empty mapping",
+      "default": "No public track export",
+      "status": "Opt-in",
+      "scope": "Track product",
+      "description": "Request a reusable public NetCDF trajectory of the selected centres.",
+      "choices": [
+        [
+          "true",
+          "Explicitly request the track product."
+        ],
+        [
+          "{}",
+          "An equivalent empty product declaration."
+        ]
+      ],
+      "example": "products:\n  model_grid: true\n  track: true",
+      "note": "A centre provider is required. Calculating centres does not automatically request public trajectory export; internal trajectory records are independent.",
+      "reference": "user_guide/configuration_file.html#products-and-polar-sampling",
+      "keywords": "track trajectory file status records"
+    },
+    "diagnostic-input": {
+      "path": "diagnostics.best_track.input.kind",
+      "title": "Diagnostic input representation",
+      "topic": "diagnostics",
+      "type": "Enumeration",
+      "default": "Required for best_track",
+      "status": "Experimental diagnostic",
+      "scope": "One atmospheric source",
+      "description": "Select the recorded native-grid product or admitted original files for the post-run best-track comparison.",
+      "choices": [
+        [
+          "model_grid",
+          "Recorded NetCDF or sharded Zarr v3 model-grid product."
+        ],
+        [
+          "original",
+          "Selected original NetCDF or admitted regular-grid GRIB records."
+        ]
+      ],
+      "example": "diagnostics:\n  best_track:\n    input:\n      kind: model_grid\n      source: atmosphere",
+      "note": "Both paths require the completed parent's saved centres and matching evidence. The original path cannot expand the parent inventory or alter its cycle or time selection. Polar products and original FA are not admitted.",
+      "reference": "diagnostics/index.html",
+      "related": [
+        "diagnostic-wind-policy",
+        "diagnostic-unavailable"
+      ]
+    },
+    "diagnostic-wind-policy": {
+      "path": "diagnostics.best_track.wind_time_policy",
+      "title": "Diagnostic wind time support",
+      "topic": "diagnostics",
+      "type": "Enumeration",
+      "default": "require_10min",
+      "status": "Experimental diagnostic",
+      "scope": "Best-track comparison",
+      "description": "Declare which temporal wind evidence may supply the comparison metrics.",
+      "choices": [
+        [
+          "require_10min",
+          "Require an admitted 600-second mean or compatible component-mean evidence."
+        ],
+        [
+          "native_proxy",
+          "Permit a known native statistic in companion proxy variables."
+        ]
+      ],
+      "example": "diagnostics:\n  best_track:\n    wind_time_policy: require_10min",
+      "note": "Cadence does not establish mean duration, and mean scalar speed differs from the magnitude of mean components. A native proxy does not become a strict RSMC wind estimate.",
+      "reference": "diagnostics/best_track.html",
+      "related": [
+        "diagnostic-input",
+        "diagnostic-unavailable"
+      ],
+      "keywords": "rsmc 600 seconds 10 minute mean sustained wind"
+    },
+    "diagnostic-unavailable": {
+      "path": "diagnostics.best_track.on_unavailable",
+      "title": "Unavailable diagnostic quantities",
+      "topic": "diagnostics",
+      "type": "Enumeration",
+      "default": "report",
+      "status": "Experimental diagnostic",
+      "scope": "Best-track comparison",
+      "description": "Choose how unavailable requested quantities are represented or rejected.",
+      "choices": [
+        [
+          "report",
+          "Retain results with unavailable quantities and their quality flags."
+        ],
+        [
+          "error",
+          "Require every requested metric at every saved time."
+        ]
+      ],
+      "example": "diagnostics:\n  best_track:\n    on_unavailable: report",
+      "note": "Reporting partial results preserves unavailable quantities as such. It does not infer missing wind, pressure, area or support.",
+      "reference": "diagnostics/best_track.html",
+      "next": [
+        "Troubleshoot unavailable quantities",
+        "troubleshooting.html#e2004"
+      ],
+      "related": [
+        "diagnostic-input",
+        "diagnostic-wind-policy"
+      ]
+    },
+    "diagnostic-memory": {
+      "path": "diagnostics.best_track.processing.working_memory_mib",
+      "title": "Diagnostic working-buffer budget",
+      "topic": "diagnostics",
+      "type": "Positive integer",
+      "default": "256 MiB",
+      "status": "Experimental diagnostic",
+      "scope": "Best-track attempt",
+      "description": "Set the budget for the diagnostic's working buffers.",
+      "choices": [
+        [
+          "Positive MiB",
+          "A positive integer budget for diagnostic processing."
+        ]
+      ],
+      "example": "diagnostics:\n  best_track:\n    processing:\n      working_memory_mib: 256",
+      "note": "This is not a process RSS ceiling. Full GRIB messages, Zarr storage units and backend overhead may require additional memory. The extraction RAM estimate does not bound a diagnostic.",
+      "reference": "task_guides/storage_and_resources.html",
+      "related": [
+        "diagnostic-input",
+        "cpu-budget"
+      ],
+      "keywords": "ram memory buffers diagnostic MiB"
+    },
+    "output-directory": {
+      "path": "output.directory",
+      "title": "Run output directory",
+      "topic": "storage",
+      "type": "Path",
+      "default": "./output",
+      "status": "Optional",
+      "scope": "Whole run",
+      "description": "Choose the root containing product datasets, logs, cache and run records.",
+      "choices": [
+        [
+          "Path",
+          "A directory relative to the YAML file, or an absolute output path."
+        ]
+      ],
+      "example": "output:\n  directory: ./results",
+      "note": "Use a fresh directory for each attempt. Existing outputs are protected by default, and output settings must not replace declared source data.",
+      "reference": "user_guide/configuration_file.html#output"
+    },
+    "output-format": {
+      "path": "output.format",
+      "title": "Field output format",
+      "topic": "storage",
+      "type": "Enumeration",
+      "default": "netcdf",
+      "status": "Optional",
+      "scope": "All field products",
+      "description": "Select the representation used for published field datasets.",
+      "choices": [
+        [
+          "netcdf",
+          "Ordinary .nc datasets readable with compatible NetCDF tools."
+        ],
+        [
+          "zarr",
+          "Sharded Zarr v3 stores requiring a compatible Zarr reader."
+        ]
+      ],
+      "example": "output:\n  directory: ./results\n  format: zarr",
+      "note": "Trajectories always use NetCDF. Format selection does not make unlike scientific schemas interchangeable or change the requested physical quantities.",
+      "reference": "user_guide/configuration_file.html#output",
+      "keywords": "netcdf nc zarr storage file export",
+      "related": [
+        "output-directory",
+        "writer-chunks",
+        "track-product"
+      ]
+    },
+    "output-overwrite": {
+      "path": "output.overwrite",
+      "title": "Output replacement",
+      "topic": "storage",
+      "type": "Boolean",
+      "default": "false",
+      "status": "Optional",
+      "scope": "Whole run",
+      "description": "Explicitly allow replacement of recognized FrameIt outputs when requested.",
+      "choices": [
+        [
+          "false",
+          "Protect existing outputs."
+        ],
+        [
+          "true",
+          "Request admitted replacement of previous outputs."
+        ]
+      ],
+      "example": "output:\n  directory: ./results\n  overwrite: false",
+      "note": "Replacement never authorizes replacing source data or concurrent writers. A fresh run directory keeps attempts distinct.",
+      "reference": "user_guide/configuration_file.html#output",
+      "next": [
+        "Troubleshoot output replacement",
+        "troubleshooting.html#e1802"
+      ],
+      "related": [
+        "output-directory",
+        "output-format"
+      ]
+    },
+    "writer-chunks": {
+      "path": "output.writer.chunks",
+      "title": "Storage chunk sizes",
+      "topic": "storage",
+      "type": "Dimension mapping",
+      "default": "Writer-selected layout",
+      "status": "Optional",
+      "scope": "Output arrays",
+      "description": "Set storage chunk lengths using exported dimension names and element counts.",
+      "choices": [
+        [
+          "dimension: count",
+          "A positive integer for an applicable output dimension."
+        ]
+      ],
+      "example": "output:\n  writer:\n    chunks:\n      time: 1",
+      "note": "Storage chunks are distinct from reader and computation chunks. A specified dimension must match an applicable product. Layout estimates are not process memory limits.",
+      "reference": "user_guide/configuration_file.html#output",
+      "keywords": "performance memory chunking compression io",
+      "related": [
+        "output-format",
+        "cpu-budget"
+      ]
+    },
+    "cpu-budget": {
+      "path": "resources.cpus",
+      "title": "CPU budget",
+      "topic": "storage",
+      "type": "Positive integer",
+      "default": "Detected allocation/affinity",
+      "status": "Optional",
+      "scope": "Whole run",
+      "description": "Limit the CPU resources available to FrameIt's execution.",
+      "choices": [
+        [
+          "1, 2, …",
+          "A positive allocation within the detected CPU limit."
+        ]
+      ],
+      "example": "resources:\n  cpus: 4",
+      "note": "Requests above the detected limit fail. The budget governs execution resources; it does not select a different scientific method.",
+      "reference": "user_guide/configuration_file.html#resources-and-metadata",
+      "keywords": "parallel threads workers hpc performance memory"
+    }
+  },
+  "methods": {
+    "fixed_box": {
+      "title": "Fixed geographical centre",
+      "selector": "region.center",
+      "maturity": "Centre provider",
+      "formats": [
+        "arome/netcdf",
+        "arome/grib",
+        "mesonh/netcdf",
+        "arome/fa",
+        "nemo/netcdf",
+        "croco/netcdf"
+      ],
+      "summary": "Use one specified geographic location at every required sample time.",
+      "inputs": "Latitude and longitude in geographic degrees.",
+      "centre": "Stationary geographic centre",
+      "details": [
+        [
+          "Applicability",
+          "Admitted source geometries and a valid centre for operations that use it."
+        ],
+        [
+          "Note",
+          "A full-domain native copy does not need a centre. A fixed centre does not itself request a trajectory export."
+        ]
+      ],
+      "keys": [
+        "region-center",
+        "region-width",
+        "track-product"
+      ],
+      "guide": "guides.html#fixed-region",
+      "source": "tracker/fixed_box.html"
+    },
+    "prescribed_track": {
+      "title": "Prescribed track",
+      "selector": "region.track.file",
+      "maturity": "Centre provider",
+      "formats": [
+        "arome/netcdf",
+        "arome/grib",
+        "mesonh/netcdf",
+        "arome/fa",
+        "nemo/netcdf",
+        "croco/netcdf"
+      ],
+      "summary": "Use existing geographic positions rather than calculating atmospheric centres.",
+      "inputs": "One-dimensional NetCDF trajectory, unique decoded times and finite coordinates.",
+      "centre": "Supplied geographic positions",
+      "details": [
+        [
+          "Time association",
+          "Exact centre times by default. Other admitted pairing policies must be explicit."
+        ],
+        [
+          "Limits",
+          "Missing required centres fail. FrameIt does not silently interpolate a trajectory."
+        ]
+      ],
+      "keys": [
+        "region-track",
+        "time-association",
+        "track-product"
+      ],
+      "guide": "guides.html#moving-region",
+      "source": "tracker/prescribed_track.html"
+    },
+    "pressure_wind": {
+      "title": "Pressure–wind tracker",
+      "selector": "pressure_wind",
+      "maturity": "Implemented",
+      "formats": [
+        "arome/netcdf",
+        "arome/grib",
+        "mesonh/netcdf"
+      ],
+      "summary": "Find a mean sea-level pressure minimum, then refine it to a nearby 10-m wind-speed minimum.",
+      "inputs": "MSLP and prepared Earth-relative 10 m U/V.",
+      "centre": "Native grid point",
+      "details": [
+        [
+          "Defaults",
+          "Full MSLP search width 200 km; full wind-refinement width 100 km."
+        ],
+        [
+          "First guess",
+          "Optional first-time circular search; subsequent searches use the previous centre."
+        ],
+        [
+          "Limits",
+          "Grid-relative winds must be independently prepared. An all-missing local search can use full-domain support as documented, so check whether the intended disturbance was retained."
+        ]
+      ],
+      "keys": [
+        "tracker-method",
+        "wind-pairs",
+        "region-width"
+      ],
+      "guide": "guides.html#calculate-track",
+      "source": "tracker/pressure_wind_tracker.html"
+    },
+    "pressure_centroid": {
+      "title": "Adaptive pressure centroid",
+      "selector": "pressure_centroid",
+      "maturity": "Implemented",
+      "formats": [
+        "arome/netcdf",
+        "arome/grib",
+        "mesonh/netcdf"
+      ],
+      "summary": "Use an adaptive pressure-deficit centroid and an iterative motion calculation.",
+      "inputs": "MSLP, surface winds, vertical U/V and physical height/pressure support; at least two increasing times.",
+      "centre": "Calculated geographic centre",
+      "details": [
+        [
+          "Method",
+          "Environmental pressure on a 500-km ring and an adaptive integration region based on the wind structure."
+        ],
+        [
+          "Geometry and fields",
+          "AROME isobaric support or admitted Meso-NH native pressure and altitude brackets, prepared physical east/north winds."
+        ],
+        [
+          "Limits",
+          "Full required ring support; no vertical extrapolation. The selected centre association must retain at least two increasing times."
+        ]
+      ],
+      "figure": [
+        "pressure-centroid-method.svg",
+        540,
+        510,
+        "Environmental pressure sampled on a 500-km ring and pressure-deficit weighting in an adaptive region",
+        "Method schematic: the environmental reference ring and centroid integration region serve different purposes."
+      ],
+      "keys": [
+        "tracker-method",
+        "wind-pairs",
+        "time-association"
+      ],
+      "guide": "guides.html#calculate-track",
+      "source": "tracker/pressure_centroid.html"
+    },
+    "mslp_centroid": {
+      "title": "MSLP centroid",
+      "selector": "mslp_centroid",
+      "maturity": "Experimental",
+      "formats": [
+        "arome/netcdf",
+        "mesonh/netcdf"
+      ],
+      "summary": "Weight native positions by mean sea-level pressure deficit using adaptive wind support.",
+      "inputs": "Instantaneous MSLP and collocated Earth-relative 10 m winds.",
+      "centre": "Calculated geographic centre",
+      "details": [
+        [
+          "Method",
+          "Environmental pressure on a 500-km ring; R80 from the rising crossing of the positive wind maximum; signed pressure-deficit weighting."
+        ],
+        [
+          "Distinction",
+          "Uses Earth-relative 10 m winds without subtracting translation, unlike the adaptive 2-km storm-relative method."
+        ],
+        [
+          "Limits",
+          "Stationary regional structured grid and full required finite rings. Terrain-sensitive pressure reduction and unresolved convergence matter."
+        ]
+      ],
+      "keys": [
+        "tracker-method",
+        "wind-pairs"
+      ],
+      "guide": "guides.html#calculate-track",
+      "source": "tracker/surface_pressure.html#mslp-centroid"
+    },
+    "mvc": {
+      "title": "Minimum pressure variance centre",
+      "selector": "mvc",
+      "maturity": "Experimental",
+      "formats": [
+        "arome/netcdf",
+        "mesonh/netcdf"
+      ],
+      "summary": "Find the position about which pressure has the smallest azimuthal variance.",
+      "inputs": "Instantaneous MSLP with finite required support.",
+      "centre": "Calculated geographic centre",
+      "details": [
+        [
+          "Method",
+          "Average population pressure variance over 36 rings, sampled every 5°."
+        ],
+        [
+          "Numerics",
+          "Default outer radius 90 km; positive radius no greater than 500 km. Refine candidate spacing to at most 250 m."
+        ],
+        [
+          "Limits",
+          "Required rings must be fully supported. Numerical search spacing is not location uncertainty; independent minima are not linked between times."
+        ]
+      ],
+      "keys": [
+        "tracker-method"
+      ],
+      "guide": "guides.html#calculate-track",
+      "source": "tracker/surface_pressure.html#minimum-pressure-variance-centre-mvc"
+    },
+    "multifield_vortex": {
+      "title": "Multi-field vortex tracker",
+      "selector": "multifield_vortex",
+      "maturity": "Experimental",
+      "formats": [
+        "arome/netcdf",
+        "arome/grib",
+        "mesonh/netcdf"
+      ],
+      "summary": "Follow one seeded lower-tropospheric mass/circulation disturbance using multiple centre estimates and quality checks.",
+      "inputs": "MSLP, 10 m winds, wind and height/pressure support at required levels, explicit initial position and motion.",
+      "centre": "Combined geographic centre",
+      "details": [
+        [
+          "Method",
+          "Native-grid adaptation of Marchok's ALL_NO_THICK profile. Nine estimates use MSLP, surface/850/700-hPa relative vorticity and circulation, and 850/700-hPa geopotential height."
+        ],
+        [
+          "AROME inputs",
+          "prmsl, u10/v10, U/V at 850, 700 and 500 hPa, and geopotential at 850 and 700 hPa. Every required field/level/time combination must exist."
+        ],
+        [
+          "Meso-NH inputs",
+          "Native absolute pressure, physical altitude, a declared wind pair, MSLP, UM10/VM10 and explicit model gravity. Required pressure surfaces need valid brackets; no extrapolation."
+        ],
+        [
+          "Defaults",
+          "Analysis spacing 25 km; refinement 2.5 km; maximum 20 iterations per parameter; minimum finite support 0.8 and 16 finite samples."
+        ],
+        [
+          "Applicability",
+          "Explicit seed and motion; stationary regional structured grid; required stencils and steering coverage. Structural and continuity checks may reject fixes."
+        ],
+        [
+          "Qualification",
+          "Experimental implementation. Landfall applicability and independent scientific qualification remain open; no tropical-stage classification or genesis identification."
+        ]
+      ],
+      "figure": [
+        "multifield-method.svg",
+        540,
+        530,
+        "Pressure, vorticity, height and circulation estimates feeding a combined centre and quality checks",
+        "Method schematic. Rejected estimates or fixes do not become invented positions."
+      ],
+      "keys": [
+        "vortex-profile",
+        "vortex-seed",
+        "vortex-gravity",
+        "vortex-support",
+        "tracker-incomplete"
+      ],
+      "guide": "troubleshooting.html#w1502",
+      "guideLabel": "Early termination and incomplete tracks →",
+      "source": "tracker/multifield_vortex.html"
+    },
+    "utrack": {
+      "title": "UTrack (AI) adapter",
+      "selector": "utrack",
+      "maturity": "Beta",
+      "formats": [
+        "arome/netcdf",
+        "arome/grib"
+      ],
+      "summary": "Use an optional U-Net model to detect the cyclone wind structure in admitted AROME inputs.",
+      "inputs": "Earth-relative u10/v10, signed absolute vorticity at exactly 850 hPa, trusted checkpoint and optional packages.",
+      "centre": "Native indices from first detection",
+      "details": [
+        [
+          "Dependencies",
+          "torch and utrack, with a separately supplied compatible trusted checkpoint."
+        ],
+        [
+          "Defaults",
+          "CPU inference (use_gpu: false); batch size 16."
+        ],
+        [
+          "Limits",
+          "AROME NetCDF/GRIB only. Missing detection fails the run. Checking the checkpoint path and packages does not establish detection or scientific validity."
+        ]
+      ],
+      "keys": [
+        "tracker-weights",
+        "tracker-method",
+        "track-product"
+      ],
+      "guide": "troubleshooting.html#e1502",
+      "guideLabel": "Troubleshoot tracker inputs →",
+      "source": "tracker/utrack.html"
+    }
+  },
+  "guides": {
+    "fixed-region": {
+      "title": "Extract a fixed geographical region",
+      "area": "centres",
+      "description": "Select a stationary centre and crop the native model grid.",
+      "steps": [
+        "Use the stationary instructional atmosphere.",
+        "Declare a fixed geographic centre and full crop widths.",
+        "Read the exported native-grid fields and coordinates."
+      ],
+      "command": "frameit run fixed-region.yaml",
+      "note": "A crop retains native points; it does not create a new grid or require a public track export.",
+      "keys": [
+        "region-center",
+        "region-width",
+        "model-grid"
+      ],
+      "figure": [
+        "tutorial-fixed-region.svg",
+        345.6,
+        259.2,
+        "Native-grid crop from the stationary instructional atmosphere",
+        "Instructional extraction result; select for a full-size view."
+      ],
+      "source": "task_guides/fixed_region.html"
+    },
+    "forecast-archive": {
+      "title": "Build a request from a forecast archive",
+      "area": "selection",
+      "description": "Resolve competing forecast cycles and select valid sample times.",
+      "steps": [
+        "Inspect the archive's reference times and valid times.",
+        "Choose the exact intended cycle and field selection.",
+        "Validate and inspect the retained records."
+      ],
+      "command": "frameit inspect forecast-archive.yaml --cli\nframeit validate forecast-archive.yaml",
+      "note": "Equal valid timestamps do not make different forecast cycles interchangeable.",
+      "keys": [
+        "source-files",
+        "time-cycle",
+        "time-stride"
+      ],
+      "source": "task_guides/forecast_archive.html"
+    },
+    "field-selection": {
+      "title": "Select fields and vertical levels",
+      "area": "selection",
+      "description": "Choose existing pressure and height samples, with independent vertical groups.",
+      "steps": [
+        "Inspect the actual field names, groups and coordinate units.",
+        "Select existing 850 and 700 hPa labels and the requested height positions.",
+        "Open the output and check selected axes, order and units."
+      ],
+      "command": "frameit run field-selection.yaml",
+      "note": "Level selection is not vertical interpolation; an unavailable label must not be silently replaced.",
+      "keys": [
+        "variables-2d",
+        "level-values",
+        "level-units"
+      ],
+      "figure": [
+        "tutorial-field-selection.svg",
+        345.6,
+        259.2,
+        "Exported analytical temperature at the selected 850 hPa input level",
+        "Instructional output at 850 hPa. Other selected levels remain in the dataset."
+      ],
+      "source": "task_guides/field_selection.html"
+    },
+    "moving-region": {
+      "title": "Follow a moving region",
+      "area": "centres",
+      "description": "Use an existing trajectory to crop around known positions.",
+      "steps": [
+        "Inspect the prescribed track and input times.",
+        "Associate required centres with source samples.",
+        "Extract native fields and check the exported geometry."
+      ],
+      "command": "frameit run moving-region.yaml",
+      "note": "Missing required centres do not become interpolated or guessed positions.",
+      "keys": [
+        "region-track",
+        "region-width",
+        "time-association",
+        "track-product"
+      ],
+      "figure": [
+        "tutorial-moving-region.svg",
+        345.6,
+        259.2,
+        "Instructional moving-region result from a prescribed trajectory",
+        "Instructional moving crop; select for the full-size figure."
+      ],
+      "source": "task_guides/moving_region.html"
+    },
+    "calculate-track": {
+      "title": "Calculate and check a cyclone track",
+      "area": "centres",
+      "description": "Calculate native pressure–wind centres for a synthetic vortex and compare them with known positions.",
+      "steps": [
+        "Inspect MSLP and 10-m wind inputs.",
+        "Validate the pressure–wind request and the selected crop.",
+        "Check each calculated centre and the pressure product against the instructional definitions."
+      ],
+      "command": "frameit validate calculate-track.yaml\nframeit run calculate-track.yaml",
+      "note": "This tutorial uses pressure_wind, not the adaptive or experimental methods. Tracking support is independent of output crop width.",
+      "keys": [
+        "tracker-method",
+        "region-width",
+        "track-product"
+      ],
+      "figure": [
+        "tutorial-calculate-track.svg",
+        360,
+        259.2,
+        "Three calculated centres compared with three known instructional positions",
+        "Calculated crosses and known circles; the known track was not used to calculate the centres."
+      ],
+      "next": [
+        "Compare tracking methods →",
+        "methods.html"
+      ],
+      "source": "task_guides/calculate_track.html"
+    },
+    "scalars-and-vectors": {
+      "title": "Choose scalar and vector representations",
+      "area": "products",
+      "description": "Distinguish stored samples from explicitly collocated or rotated vectors.",
+      "steps": [
+        "Inspect the field definitions and sampling positions.",
+        "Declare evidenced wind-pair directions and any requested transform.",
+        "Compare native and prepared representations and their metadata."
+      ],
+      "command": "frameit inspect staggered-winds-earth.yaml\nframeit run staggered-winds-native.yaml\nframeit run staggered-winds-earth.yaml",
+      "note": "Changing sample locations, rotating vector basis and subtracting centre motion are different operations.",
+      "keys": [
+        "wind-pairs",
+        "source-transforms",
+        "polar-interpolation"
+      ],
+      "figure": [
+        "tutorial-scalars-and-vectors.svg",
+        345.6,
+        259.2,
+        "Instructional scalar and vector representation result",
+        "Instructional output; inspect component directions and sample locations independently."
+      ],
+      "source": "task_guides/scalars_and_vectors.html"
+    },
+    "polar-sampling": {
+      "title": "Sample a polar grid",
+      "area": "products",
+      "description": "Sample an eastward wind component on concentric rings around a fixed centre.",
+      "steps": [
+        "Request the native and polar products with a declared centre and radius.",
+        "Use admitted native spacing and explicit interpolation or missing-data options where needed.",
+        "Read coverage and quality flags before interpreting rings or statistics."
+      ],
+      "command": "frameit run polar-sampling.yaml",
+      "note": "A polar sample location does not turn eastward wind into radial wind. Bilinear point sampling is not an area-budget calculation.",
+      "keys": [
+        "polar-radius",
+        "polar-step",
+        "polar-policy",
+        "polar-interpolation"
+      ],
+      "figure": [
+        "tutorial-polar-sampling.svg",
+        360,
+        288,
+        "Circular plot of eastward wind, with north at the top, clockwise azimuth and radius in kilometres",
+        "First instructional output time. The circular display retains the eastward component."
+      ],
+      "next": [
+        "Check polar spacing and support →",
+        "troubleshooting.html#e1601"
+      ],
+      "source": "task_guides/polar_sampling.html"
+    },
+    "coupled-inputs": {
+      "title": "Process coupled sources",
+      "area": "coupled",
+      "description": "Select atmosphere and ocean fields while preserving their independent representations.",
+      "steps": [
+        "Declare each source, its files and physical field selection.",
+        "Associate centres only where requested operations need them.",
+        "Read each source's products independently, checking its grid, clock and units."
+      ],
+      "command": "frameit run coupled-inputs.yaml",
+      "note": "Shared centres or common polar targets do not imply equivalent masks, variables, vertical axes or time support.",
+      "keys": [
+        "source-model",
+        "time-association",
+        "polar-shared"
+      ],
+      "figure": [
+        "tutorial-coupled-inputs.svg",
+        691.2,
+        403.2,
+        "Instructional coupled atmosphere and ocean output products",
+        "Instructional coupled example; each source retains its own field meaning and native support."
+      ],
+      "source": "task_guides/coupled_inputs.html"
+    },
+    "coupled-clocks": {
+      "title": "Pair atmosphere and ocean samples on different clocks",
+      "area": "coupled",
+      "description": "Pair AROME snapshots with evidenced preceding-hour NEMO means.",
+      "steps": [
+        "Inspect the sample labels and interval bounds.",
+        "Apply the explicitly admitted preceding-hour association.",
+        "Check omitted pairings and the preserved sample times and centre_time coordinates."
+      ],
+      "command": "frameit inspect coupled-clocks.yaml --cli\nframeit validate coupled-clocks.yaml\nframeit run coupled-clocks.yaml",
+      "note": "The fixture has no mean ending at 07:00. The whole 07:00 pair is omitted; no gap is filled.",
+      "keys": [
+        "time-association",
+        "time-stride",
+        "region-track"
+      ],
+      "figure": [
+        "tutorial-coupled-clocks.svg",
+        460.8,
+        230.4,
+        "Illustration of paired atmospheric and ocean samples and an omitted hour",
+        "Instructional clock pairing; labels and averaging intervals retain their meaning."
+      ],
+      "next": [
+        "Resolve time-association errors →",
+        "troubleshooting.html#e1404"
+      ],
+      "source": "task_guides/coupled_clocks.html"
+    },
+    "storage-and-resources": {
+      "title": "Choose storage and resource limits",
+      "area": "resources",
+      "description": "Select NetCDF or sharded Zarr layout and estimate execution memory for a small task.",
+      "steps": [
+        "Use compatible readers and the exported dimension names for storage settings.",
+        "Set the intended CPU budget and run input-aware validation.",
+        "Review memory estimates and check a representative pilot before scaling."
+      ],
+      "command": "frameit validate storage-and-resources.yaml --cli",
+      "note": "The RAM recommendation is a modelled estimate, not measured runtime peak or a memory limit.",
+      "keys": [
+        "output-format",
+        "writer-chunks",
+        "cpu-budget",
+        "diagnostic-memory"
+      ],
+      "figure": [
+        "tutorial-validate-ram.svg",
+        1092,
+        684.4,
+        "Validate Overview showing the RAM estimate and recommended allocation for the instructional fixture",
+        "Instructional validation report. The RAM section appears after the workload has been bound."
+      ],
+      "source": "task_guides/storage_and_resources.html"
+    },
+    "analytical-event": {
+      "title": "Process a small prescribed event",
+      "area": "centres",
+      "description": "Work with an instructional translating event and its known analytical fields.",
+      "steps": [
+        "Use the provided translating fixture and prescribed positions.",
+        "Choose the documented moving request and products.",
+        "Check output fields and geometry against the instructional definitions."
+      ],
+      "command": "frameit run analytic-moving.yaml",
+      "note": "The prescribed event is a teaching construction, not a balanced simulation or producer qualification.",
+      "keys": [
+        "region-track",
+        "region-width",
+        "polar-radius"
+      ],
+      "source": "task_guides/analytical_event.html"
+    },
+    "best-track-comparison": {
+      "title": "Compare a model track with RSMC La Réunion",
+      "area": "diagnostics",
+      "description": "Request the experimental best-track comparison using saved centres from a completed extraction.",
+      "steps": [
+        "Select the completed parent and the actual original or model-grid input fields.",
+        "Declare the diagnostic, search controls, physical evidence and wind-time policy.",
+        "Check admission, run the diagnostic and read its independent NetCDF, CSV products and flags."
+      ],
+      "command": "frameit run-diag frameit.yaml --check --json\nframeit run-diag frameit.yaml",
+      "note": "This optional method is experimental. Successful execution is not observational equivalence or forecast-skill validation.",
+      "keys": [
+        "diagnostic-input",
+        "diagnostic-wind-policy",
+        "diagnostic-unavailable"
+      ],
+      "next": [
+        "Read the diagnostic method record →",
+        "diagnostics.html#best-track"
+      ],
+      "source": "task_guides/best_track_comparison.html"
+    },
+    "hpc": {
+      "title": "Run on HPC and Slurm",
+      "area": "resources",
+      "description": "Choose bounded resources, site-specific environment setup and a representative pilot.",
+      "steps": [
+        "Use the approved site environment and make the checkout available on compute nodes.",
+        "Run a small one-task, one-node pilot using the declared configuration.",
+        "Inspect the saved inventory, scheduler result and resource observations before increasing scale."
+      ],
+      "command": "",
+      "note": "Independent cases can use separate jobs. Arbitrarily splitting time is not equivalent for trackers that depend on previous centres.",
+      "keys": [
+        "cpu-budget",
+        "writer-chunks",
+        "output-directory"
+      ],
+      "next": [
+        "Resolve execution resources →",
+        "troubleshooting.html#e1702"
+      ],
+      "source": "getting_started/hpc.html"
+    }
+  },
+  "outputs": {
+    "run-status": {
+      "title": "Run completion and product inventory",
+      "file": "run-status.yaml",
+      "kind": "Run record",
+      "format": "YAML",
+      "when": "Initialized extraction attempt",
+      "topic": "records",
+      "description": "Start here after execution. This record distinguishes requested work, complete publications and unresolved steps.",
+      "fields": [
+        [
+          "state",
+          "Record field",
+          "—",
+          "completed, incomplete, running, failed or interrupted. Check process exit as well as the recorded state."
+        ],
+        [
+          "products",
+          "List",
+          "—",
+          "Observed complete publications, relative paths and recorded size_bytes."
+        ],
+        [
+          "planned_products",
+          "List",
+          "—",
+          "Intended publications; this does not establish file existence."
+        ],
+        [
+          "pending",
+          "List",
+          "—",
+          "Processing, publication or cleanup still unresolved."
+        ],
+        [
+          "records",
+          "List",
+          "—",
+          "Separate reusable records, including trajectory path and checksum when centres exist."
+        ],
+        [
+          "run_attempt_id / run_context",
+          "Record fields",
+          "—",
+          "Attempt identity and authored/effective request fingerprints."
+        ],
+        [
+          "tracking_complete / tracking_termination_reason",
+          "Record fields",
+          "—",
+          "Distinguish an accepted shortened track from full requested-time coverage."
+        ],
+        [
+          "time_alignment / layouts",
+          "Record mappings",
+          "—",
+          "Time exclusions and reader/product layout information when recorded."
+        ],
+        [
+          "error.code",
+          "Error record",
+          "—",
+          "A specific operational error code when available."
+        ]
+      ],
+      "note": "File presence, byte size and a completed status do not prove scientifically valid data. updated_at is a checkpoint, not a liveness check.",
+      "reader": "frameit status ./results",
+      "keys": [
+        "output-directory",
+        "run-name",
+        "tracker-incomplete"
+      ],
+      "related": [
+        [
+          "Effective settings",
+          "outputs.html#resolved-config"
+        ],
+        [
+          "Run provenance",
+          "outputs.html#run-provenance"
+        ],
+        [
+          "Troubleshoot outputs",
+          "troubleshooting.html?area=outputs"
+        ]
+      ],
+      "source": "user_guide/output_files.html#completion-provenance-and-ordinary-readers"
+    },
+    "run-request": {
+      "title": "Captured request",
+      "file": "run-request.yaml",
+      "kind": "Run record",
+      "format": "YAML",
+      "when": "Captured before processing",
+      "topic": "records",
+      "description": "Portable record of parsed authored values, execution overrides and their path bases.",
+      "fields": [
+        [
+          "authored_configuration",
+          "Mapping",
+          "—",
+          "Parsed authored YAML; runtime-only callers can have no authored request."
+        ],
+        [
+          "request_path / request_kind",
+          "Record fields",
+          "—",
+          "Recorded request origin and representation."
+        ],
+        [
+          "path_bases",
+          "Mapping",
+          "—",
+          "Configuration directory and launch directory distinguish relative YAML and CLI paths."
+        ],
+        [
+          "overrides",
+          "Record field",
+          "—",
+          "Captured operational overrides."
+        ],
+        [
+          "run_context",
+          "Mapping",
+          "—",
+          "Authored and effective scientific request projections, their versions and SHA-256 fingerprints."
+        ]
+      ],
+      "note": "This envelope is not a runnable configuration. It does not retain YAML comments or certify source data bytes.",
+      "keys": [
+        "schema-version",
+        "run-name",
+        "output-directory"
+      ],
+      "related": [
+        [
+          "Effective configuration",
+          "outputs.html#resolved-config"
+        ]
+      ],
+      "source": "user_guide/output_files.html#completion-provenance-and-ordinary-readers"
+    },
+    "resolved-config": {
+      "title": "Effective configuration",
+      "file": "resolved-config.yaml",
+      "kind": "Run record",
+      "format": "YAML",
+      "when": "Resolved extraction request",
+      "topic": "records",
+      "description": "The effective schema-version-3 controls, including resolved defaults and accepted overrides.",
+      "fields": [
+        [
+          "schema_version",
+          "Key",
+          "3",
+          "Version of the effective configuration structure."
+        ],
+        [
+          "sources / region / products",
+          "Mappings",
+          "—",
+          "Effective source selections, centre/region choices and requested products."
+        ],
+        [
+          "output / resources",
+          "Mappings",
+          "—",
+          "Effective output format, layout and resource controls."
+        ]
+      ],
+      "note": "Use status for completion and provenance for facts learned during processing. Effective settings alone establish neither.",
+      "reader": "import yaml\n\nwith open('results/resolved-config.yaml', encoding='utf-8') as stream:\n    config = yaml.safe_load(stream)\nprint(config['schema_version'])",
+      "keys": [
+        "schema-version",
+        "model-grid",
+        "output-format",
+        "cpu-budget"
+      ],
+      "related": [
+        [
+          "Browse YAML keys",
+          "yaml.html"
+        ],
+        [
+          "Run status",
+          "outputs.html#run-status"
+        ]
+      ],
+      "source": "user_guide/output_files.html#completion-provenance-and-ordinary-readers"
+    },
+    "run-provenance": {
+      "title": "Processing and input provenance",
+      "file": "run-provenance.yaml",
+      "kind": "Run record",
+      "format": "YAML",
+      "when": "Facts recorded during execution",
+      "topic": "records",
+      "description": "Record selected inputs, scientific conventions, transformations, code identity and execution facts as they become known.",
+      "fields": [
+        [
+          "run_context",
+          "Mapping",
+          "—",
+          "Projection versions and scientific request fingerprints. The full authored and effective projections are in run-request.yaml."
+        ],
+        [
+          "sources.<id>",
+          "Per-source mapping",
+          "—",
+          "Geometry, declared operations, time association and source-specific evidence."
+        ],
+        [
+          "binding.<id>.files",
+          "List of paths",
+          "—",
+          "Selected input paths for the bound request. Metadata-catalogue providers refer to positions in this list."
+        ],
+        [
+          "sources.<id>.frozen_inventory.files",
+          "Conditional list of mappings",
+          "—",
+          "Frozen selected paths, aliases and recorded input identities. Paths and header fingerprints are not payload checksums."
+        ],
+        [
+          "sources.<id>.metadata_catalogue",
+          "Conditional list of mappings",
+          "—",
+          "Applied metadata evidence, catalogue version, content fingerprint and supporting record IDs."
+        ],
+        [
+          "runtime.frameit_version / runtime.code_revision / runtime.code_dirty / runtime.installed_packages",
+          "Runtime fields",
+          "—",
+          "FrameIt and dependency identities, with revision and dirty state when available. An environment-supplied revision is an unverified claim."
+        ],
+        [
+          "execution_options",
+          "Mapping",
+          "—",
+          "Effective execution controls and recorded sources of settings."
+        ],
+        [
+          "sources.<id>.fa_decoder.payload_reads",
+          "Conditional mapping",
+          "—",
+          "Actual native FA payload reads when this backend is used."
+        ]
+      ],
+      "note": "Unknown facts remain explicit. The provenance record distinguishes source support and actual export operations; a geometry fingerprint cannot certify unchecked values.",
+      "keys": [
+        "source-files",
+        "wind-pairs",
+        "source-transforms",
+        "time-association"
+      ],
+      "related": [
+        [
+          "Model-grid metadata",
+          "outputs.html#model-grid"
+        ],
+        [
+          "Run status",
+          "outputs.html#run-status"
+        ]
+      ],
+      "source": "user_guide/output_files.html#completion-provenance-and-ordinary-readers"
+    },
+    "saved-trajectory": {
+      "title": "Saved centres for reuse",
+      "file": "records/trajectory.nc",
+      "kind": "Internal record",
+      "format": "NetCDF",
+      "when": "When actual centres exist, including --no-export",
+      "topic": "centres",
+      "description": "Lossless geographical record of the centres actually used. It is separate from the optional public track and is used by post-run diagnostics.",
+      "fields": [
+        [
+          "time",
+          "time",
+          "Decoded CF time",
+          "Actual saved centre times, with calendar."
+        ],
+        [
+          "latitude",
+          "time",
+          "degrees_north",
+          "Continuous geographical centre latitude; float64."
+        ],
+        [
+          "longitude",
+          "time",
+          "degrees_east",
+          "Continuous geographical centre longitude; float64."
+        ],
+        [
+          "centre_origin",
+          "Attribute",
+          "—",
+          "Fixed, prescribed or calculated origin."
+        ],
+        [
+          "run_attempt_id / record_version",
+          "Attributes",
+          "—",
+          "Link to the run attempt and record contract."
+        ]
+      ],
+      "note": "The record path and SHA-256 are listed under status records, rather than products. A full-domain run without centres has no trajectory.",
+      "keys": [
+        "region-center",
+        "region-track",
+        "tracker-method",
+        "track-product"
+      ],
+      "related": [
+        [
+          "Public track",
+          "outputs.html#track"
+        ],
+        [
+          "Post-run diagnostics",
+          "diagnostics.html"
+        ]
+      ],
+      "source": "user_guide/output_files.html#completion-provenance-and-ordinary-readers"
+    },
+    "model-grid": {
+      "title": "Native model-grid fields",
+      "file": "products/<run>.<source>.model_grid.nc / .zarr",
+      "kind": "Field dataset",
+      "format": "NetCDF or sharded Zarr v3",
+      "when": "Default field product, or explicitly selected",
+      "topic": "native",
+      "description": "One requested source per dataset. Actual native quantities, sampling points, units and masks are preserved unless a declared transform changes them.",
+      "fields": [
+        [
+          "<field> / <group>.<field>",
+          "time + own vertical/spatial axes",
+          "Declared field units",
+          "Selected source fields keep their names; grouped fields keep the group prefix. Derived fields use their declared aliases."
+        ],
+        [
+          "time / step / forecast_reference_time",
+          "Sample axis when applicable",
+          "CF time / duration",
+          "Native sample time, GRIB lead duration (step, standard_name=forecast_period) and reference cycle. NetCDF may retain source-specific names; preserve the cycle and actual interval bounds."
+        ],
+        [
+          "center_time",
+          "time, when associated",
+          "CF time",
+          "Separate centre association, not a replacement for the source clock."
+        ],
+        [
+          "y, x / latitude, longitude",
+          "Horizontal axes and geography",
+          "Local indices / degrees",
+          "Atmospheric or SURFEX centre-grid locations. Geographic coordinates may include time."
+        ],
+        [
+          "x_u, y_v / latitude_u, longitude_u, latitude_v, longitude_v",
+          "Native staggered grids",
+          "Local indices / degrees",
+          "Meso-NH and admitted CROCO face representations preserve their own spatial axes and geography."
+        ],
+        [
+          "y_t, x_t / latitude_t, longitude_t",
+          "NEMO T grid",
+          "Local indices / degrees",
+          "NEMO native tracer-grid locations."
+        ],
+        [
+          "y_rho, x_rho / latitude_rho, longitude_rho",
+          "CROCO rho grid",
+          "Local indices / degrees",
+          "CROCO centre-grid locations. Owned support views can have qualified axes."
+        ],
+        [
+          "pressure / height_above_ground",
+          "Selected vertical axes",
+          "Coordinate units",
+          "Actual pressure labels or above-ground height; selecting a label does not interpolate a new level."
+        ],
+        [
+          "level / level_w",
+          "Native vertical axes",
+          "Declared model labels",
+          "Mass and interface axes remain independent, including selected singleton levels."
+        ],
+        [
+          "deptht, depthu, depthv, depthw / s_rho, s_w",
+          "Ocean vertical axes",
+          "Native depth units / dimensionless sigma",
+          "Ocean depth and sigma semantics, with retained formula support when present."
+        ],
+        [
+          "<native-dimension>_source_coordinate / <native-dimension>_source_native_index",
+          "Axis auxiliaries",
+          "Native units / zero-based index",
+          "Original source labels and positions. Qualified views may use qualified exported prefixes."
+        ],
+        [
+          "frameit_output_coordinates_json",
+          "Dataset attribute",
+          "JSON",
+          "Original grid identity, exported coordinate names and dependent support views."
+        ],
+        [
+          "frameit_method / frameit_preparation / frameit_sampling / frameit_basis",
+          "Conditional field attributes",
+          "—",
+          "Declared transforms and scientific representation; native does not imply Earth-relative."
+        ],
+        [
+          "Conventions / product_type / source_id / frameit_version",
+          "Dataset attributes",
+          "—",
+          "CF-1.8, product identification and version metadata."
+        ]
+      ],
+      "note": "Native axes are not universal physical distances. Equal array shapes, matching formats or names do not establish equivalent grids or vector bases; preserve missing values and inspect each field.",
+      "reader": "import xarray as xr\n\n# Use the actual product path listed in run-status.yaml.\nwith xr.open_dataset('results/products/scalar.atmosphere.model_grid.nc', engine='netcdf4') as ds:\n    print(ds.sizes, ds.coords)\n    print(ds['instructional_scalar'].attrs)\n\n# Sharded Zarr v3 requires compatible readers.\nwith xr.open_zarr('results/products/scalar.atmosphere.model_grid.zarr', consolidated=False) as ds:\n    print(ds.sizes, ds.coords)",
+      "keys": [
+        "model-grid",
+        "source-transforms",
+        "wind-pairs",
+        "level-values",
+        "output-format",
+        "writer-chunks"
+      ],
+      "related": [
+        [
+          "Grid and vector preparation references",
+          "methods.html#grid-references"
+        ],
+        [
+          "Scalar and vector guide",
+          "guides.html#scalars-and-vectors"
+        ]
+      ],
+      "source": "user_guide/output_files.html#model-grid-coordinate-names"
+    },
+    "polar": {
+      "title": "Polar point samples and quality",
+      "file": "products/<run>.<source>.polar.nc / .zarr",
+      "kind": "Field dataset",
+      "format": "NetCDF or sharded Zarr v3",
+      "when": "Explicit polar product with required centres",
+      "topic": "polar",
+      "description": "One source's requested fields on concentric target rings. Target radii and source support are independent of model-grid crop width.",
+      "fields": [
+        [
+          "time",
+          "time",
+          "CF time",
+          "Native source sample clock."
+        ],
+        [
+          "radius",
+          "radius",
+          "km",
+          "Distance from associated centre, not an area-cell coordinate."
+        ],
+        [
+          "azimuth / azimuth_degrees",
+          "azimuth",
+          "rad / degrees",
+          "Launch direction clockwise from north, endpoint-exclusive for full rings."
+        ],
+        [
+          "latitude / longitude",
+          "time, radius, azimuth",
+          "degrees_north / degrees_east",
+          "Actual target geographic locations."
+        ],
+        [
+          "center_latitude / center_longitude / center_time",
+          "time",
+          "Degrees / CF time",
+          "Associated continuous centre location and clock."
+        ],
+        [
+          "radial_bearing",
+          "time, radius, azimuth",
+          "rad",
+          "Terminal-forward local geodesic bearing; undefined at the origin."
+        ],
+        [
+          "<field>",
+          "time, retained field axes, radius, azimuth",
+          "Field units",
+          "Requested point values, retaining field-specific validity. Derived aliases are user choices."
+        ],
+        [
+          "<field>_geometry_mapped",
+          "time, radius, azimuth",
+          "1",
+          "Field geometry mapping indicator, independent of finite source values."
+        ],
+        [
+          "geometry_mapped",
+          "time, radius, azimuth",
+          "1",
+          "Intersection of selected field geometry indicators, not a shared source mask."
+        ],
+        [
+          "<field>_support_fraction",
+          "Same as field",
+          "1",
+          "Valid interpolation-weight fraction. It does not measure area coverage."
+        ],
+        [
+          "<field>_interpolation_status",
+          "Same as field",
+          "CF flags",
+          "0 valid; 1 unmapped geometry; 2 missing source data; 3 insufficient valid-weight support; 4 undefined vector origin."
+        ],
+        [
+          "<field>_valid",
+          "Same as field",
+          "1",
+          "Valid sampled value indicator, 1 only for status 0."
+        ],
+        [
+          "<field>_ring_coverage",
+          "Same as field, without azimuth",
+          "1",
+          "Fraction of valid launch-angle samples."
+        ],
+        [
+          "<field>_full_ring_valid",
+          "Same as field, without azimuth",
+          "1",
+          "Complete-ring mean/Fourier eligibility."
+        ],
+        [
+          "frameit_role / ancillary_variables",
+          "Field attributes",
+          "—",
+          "Interpolation quality arrays are labeled separately from physical quantities."
+        ]
+      ],
+      "note": "Bilinear interpolation is point sampling, not conservation. Experimental radial/tangential vectors use terminal-forward bearing, Earth-relative winds and joint strict support. Radial is positive outward; tangential is positive clockwise in both hemispheres. Neither subtracts storm translation. Both directions are undefined at zero radius.",
+      "reader": "import xarray as xr\n\n# Choose actual filenames and field names from the run.\nwith xr.open_dataset('results/products/polar-scalar.atmosphere.polar.nc') as ds:\n    print(ds.sizes, ds.coords)\n    print([name for name in ds.data_vars if ds[name].attrs.get('frameit_role') == 'interpolation_quality'])",
+      "keys": [
+        "polar-radius",
+        "polar-step",
+        "polar-policy",
+        "polar-support",
+        "polar-interpolation",
+        "polar-shared"
+      ],
+      "related": [
+        [
+          "Polar method research",
+          "methods.html#polar-references"
+        ],
+        [
+          "Polar sampling guide",
+          "guides.html#polar-sampling"
+        ],
+        [
+          "Resolve spacing problems",
+          "troubleshooting.html#e1601"
+        ]
+      ],
+      "source": "polar_projection/xESMF_proj.html#coverage-and-validity-outputs"
+    },
+    "track": {
+      "title": "Public geographical trajectory",
+      "file": "products/<run>.track.nc",
+      "kind": "Trajectory",
+      "format": "NetCDF",
+      "when": "Explicit products.track: true",
+      "topic": "centres",
+      "description": "Fixed, prescribed or calculated positions with the selected method's available diagnostics. This file remains NetCDF even when fields use Zarr.",
+      "fields": [
+        [
+          "time / latitude / longitude",
+          "time",
+          "CF time / geographical degrees",
+          "Accepted geographical centre positions. Do not use native indices to reuse a track on another grid."
+        ],
+        [
+          "heading_deg / dist / speed",
+          "time",
+          "degrees / km / m s-1",
+          "Forward step kinematics when available. The final timestamp repeats the preceding step; a single-time automatic track has NaN kinematics."
+        ],
+        [
+          "cx / cy / grid_center_offset_m",
+          "time, method-dependent",
+          "Native indices / m",
+          "Native extraction mapping and continuous-centre offset when included. Indices are not a universal coordinate system."
+        ],
+        [
+          "r80_km / environment_hpa / iterations",
+          "time, centroid methods",
+          "km / hPa / count",
+          "R80 tangential-wind radius, 500-km ring environmental pressure and centroid iterations."
+        ],
+        [
+          "radius_km",
+          "time, centroid methods or MVC",
+          "km",
+          "Pressure integration radius (twice R80) for centroid methods; outer pressure-variance sampling radius for MVC."
+        ],
+        [
+          "motion_residual_m / motion_outer_iterations / translation_u / translation_v",
+          "time, adaptive centroid",
+          "m / count / m s-1",
+          "Adaptive pressure centroid motion solver facts; solver translation is distinct from generic forward speed."
+        ],
+        [
+          "pressure_variance / refinement_spacing_m",
+          "time, MVC",
+          "Pa² / m",
+          "Pressure-variance objective and final numerical search spacing, not position uncertainty."
+        ],
+        [
+          "attempt_time / parameter",
+          "Method-specific axes",
+          "CF time / labels",
+          "Multi-field tracker attempts, including final rejected attempt, and nine estimate labels."
+        ],
+        [
+          "parameter_lon / parameter_lat / parameter_status / parameter_weight",
+          "attempt_time, parameter",
+          "Degrees / flags / 1",
+          "Individual native-grid estimates, status flags and composite weights."
+        ],
+        [
+          "quality_status / accepted_parameter_count",
+          "attempt_time",
+          "Flags / count",
+          "Composite quality and accepted-estimate count."
+        ],
+        [
+          "guess_lon / guess_lat / steering_u / steering_v",
+          "attempt_time",
+          "Degrees / m s-1",
+          "Multi-field first guesses and steering; no next-position estimate is needed at the final requested time."
+        ],
+        [
+          "parameter_spread_km / exclusion_limit_km / pressure_rise_333km_pa / vt850_mean / mslp_rv850_separation_km / checked_translation_speed",
+          "attempt_time",
+          "Method-specific",
+          "Recorded screening diagnostics. Spread and search spacing are not calibrated uncertainty."
+        ],
+        [
+          "tracking_complete / tracking_requested_time_count / tracking_termination_reason",
+          "Conditional attributes",
+          "—",
+          "Distinguish accepted prefix from complete requested-time coverage."
+        ]
+      ],
+      "note": "Which diagnostics exist depends on the method and request. A shortened track accepted by keep_prefix still marks the run incomplete.",
+      "keys": [
+        "track-product",
+        "tracker-method",
+        "region-track",
+        "tracker-incomplete"
+      ],
+      "related": [
+        [
+          "All tracking methods and papers",
+          "methods.html"
+        ],
+        [
+          "Multi-field method",
+          "methods.html#multifield_vortex"
+        ],
+        [
+          "Internal saved centres",
+          "outputs.html#saved-trajectory"
+        ]
+      ],
+      "source": "user_guide/output_files.html#simu-track-nc"
+    },
+    "diagnostic-status": {
+      "title": "Diagnostic completion and inventory",
+      "file": "diagnostics-status.yaml",
+      "kind": "Diagnostic record",
+      "format": "YAML",
+      "when": "Initialized child attempt under diagnostics/",
+      "topic": "diagnostics",
+      "description": "The independent diagnostic attempt's completion record. Parent extraction records remain separate.",
+      "fields": [
+        [
+          "state / products",
+          "Record fields",
+          "—",
+          "Recorded child state and actual published files; a completed receipt commits the child."
+        ],
+        [
+          "diagnostic_attempt_id / parent_attempt_id",
+          "Record fields",
+          "—",
+          "Link child execution to its parent."
+        ],
+        [
+          "scientific_summary",
+          "Conditional mapping",
+          "—",
+          "Summary of diagnostic availability and limitations when processing finishes."
+        ]
+      ],
+      "note": "Admission with --check creates no child and does not establish metric availability.",
+      "reader": "frameit status <attempt-directory>",
+      "keys": [
+        "diagnostic-input",
+        "diagnostic-unavailable"
+      ],
+      "related": [
+        [
+          "Diagnostic provenance",
+          "outputs.html#diagnostic-records"
+        ],
+        [
+          "Diagnostic NetCDF",
+          "outputs.html#best-track"
+        ]
+      ],
+      "source": "diagnostics/index.html"
+    },
+    "diagnostic-records": {
+      "title": "Diagnostic request, settings and provenance",
+      "file": "diagnostics-request.yaml / diagnostics-resolved.yaml / diagnostics-provenance.yaml",
+      "kind": "Diagnostic record",
+      "format": "YAML",
+      "when": "Independent diagnostic child attempt",
+      "topic": "diagnostics",
+      "description": "Three child records retain authored diagnostics, resolved controls and actual evidence without altering the parent's scientific request.",
+      "fields": [
+        [
+          "diagnostics / configuration_directory",
+          "Request mapping / path",
+          "—",
+          "Authored diagnostic block and separate top-level configuration path base."
+        ],
+        [
+          "best_track",
+          "Resolved mapping",
+          "—",
+          "Effective diagnostic selection and parameters."
+        ],
+        [
+          "attempt / parent / identity_scheme",
+          "Provenance fields",
+          "—",
+          "Attempt identity and scheme used to check the parent."
+        ],
+        [
+          "parent_records / plan / execution",
+          "Provenance mappings",
+          "—",
+          "Recorded parent identities, admitted inputs, methods and runtime facts."
+        ],
+        [
+          "scientific_summary / warnings",
+          "Provenance fields",
+          "—",
+          "Observed availability, limitations and reported warnings."
+        ]
+      ],
+      "note": "Use the diagnostic's own inventory and quality flags. The record does not turn a model comparison into an official best track.",
+      "keys": [
+        "diagnostic-input",
+        "diagnostic-wind-policy",
+        "diagnostic-unavailable",
+        "diagnostic-memory"
+      ],
+      "related": [
+        [
+          "Diagnostic method and papers",
+          "diagnostics.html#best-track"
+        ]
+      ],
+      "source": "diagnostics/index.html"
+    },
+    "best-track": {
+      "title": "Canonical model best-track comparison",
+      "file": "best_track/model_best_track.nc",
+      "kind": "Diagnostic dataset",
+      "format": "NetCDF",
+      "when": "Experimental best_track child execution",
+      "topic": "diagnostics",
+      "description": "Model-derived estimates in float64 SI units at every saved centre time, with evidence, bounds and quality flags.",
+      "fields": [
+        [
+          "time / latitude / longitude",
+          "time",
+          "CF UTC time / geographical degrees",
+          "All saved centre times and positions."
+        ],
+        [
+          "threshold / threshold_knots",
+          "threshold (4)",
+          "m s-1 / knot",
+          "Inclusive wind thresholds at 28, 34, 48 and 64 knots."
+        ],
+        [
+          "quadrant",
+          "quadrant (4)",
+          "CF flags",
+          "Clockwise half-open sectors ne, se, so, no from geographic north."
+        ],
+        [
+          "maximum_wind",
+          "time",
+          "m s-1",
+          "Qualified greatest 10 m wind speed in declared core disc."
+        ],
+        [
+          "central_pressure",
+          "time",
+          "Pa",
+          "Qualified minimum MSLP in pressure disc."
+        ],
+        [
+          "gust",
+          "time",
+          "m s-1",
+          "Qualified optional producer gust; absent evidence leaves it unavailable."
+        ],
+        [
+          "rmw",
+          "time",
+          "m",
+          "Midpoint of unique interior peak of physical-area-weighted radial means."
+        ],
+        [
+          "wind_radius",
+          "time, threshold, quadrant",
+          "m",
+          "Farthest qualifying native sample in each sector."
+        ],
+        [
+          "<metric>_observed / <metric>_bound",
+          "Same as metric",
+          "Metric units",
+          "Restricted estimate and retained bound, separate from qualified values.",
+          [
+            "maximum_wind_observed",
+            "central_pressure_observed",
+            "gust_observed",
+            "rmw_observed",
+            "wind_radius_observed",
+            "maximum_wind_bound",
+            "central_pressure_bound",
+            "gust_bound",
+            "rmw_bound",
+            "wind_radius_bound"
+          ]
+        ],
+        [
+          "maximum_wind_native_proxy / rmw_native_proxy / wind_radius_native_proxy",
+          "Same as metric",
+          "Metric units",
+          "Native-statistic alternatives, separate from qualified comparisons."
+        ],
+        [
+          "<metric>_support / <metric>_comparability / <metric>_bound_kind / <metric>_availability",
+          "Same as metric",
+          "CF flags",
+          "Support, definition comparability and bound direction; read flag_meanings. Availability: 0 unavailable, 1 available (possibly a native proxy, with the qualified value still NaN), 2 ambiguous peak when no value is available.",
+          [
+            "maximum_wind_support",
+            "central_pressure_support",
+            "gust_support",
+            "rmw_support",
+            "wind_radius_support",
+            "maximum_wind_comparability",
+            "central_pressure_comparability",
+            "gust_comparability",
+            "rmw_comparability",
+            "wind_radius_comparability",
+            "maximum_wind_bound_kind",
+            "central_pressure_bound_kind",
+            "gust_bound_kind",
+            "rmw_bound_kind",
+            "wind_radius_bound_kind",
+            "maximum_wind_availability",
+            "central_pressure_availability",
+            "gust_availability",
+            "rmw_availability",
+            "wind_radius_availability"
+          ]
+        ],
+        [
+          "<metric>_reasons",
+          "Same as metric",
+          "CF flag masks",
+          "Reasons such as missing support, unresolved temporal semantics, ambiguous peak or below-export-resolution.",
+          [
+            "maximum_wind_reasons",
+            "central_pressure_reasons",
+            "gust_reasons",
+            "rmw_reasons",
+            "wind_radius_reasons"
+          ]
+        ],
+        [
+          "<metric>_valid_samples",
+          "Same as metric",
+          "Count",
+          "Number of admitted samples.",
+          [
+            "maximum_wind_valid_samples",
+            "central_pressure_valid_samples",
+            "gust_valid_samples",
+            "rmw_valid_samples",
+            "wind_radius_valid_samples"
+          ]
+        ],
+        [
+          "rmw_peak_candidate_intervals",
+          "time",
+          "JSON pairs of m",
+          "Recorded candidate annulus edges."
+        ],
+        [
+          "parent_attempt_id / diagnostic_attempt_id / method_maturity",
+          "Dataset attributes",
+          "—",
+          "Identity and explicit method maturity."
+        ]
+      ],
+      "note": "Incomplete spatial coverage can yield bounds without resolved values. Only complete support with no exceedance gives a physical zero wind radius. Native proxies are not strict RSMC values.",
+      "reader": "import xarray as xr\n\n# Run from the completed diagnostic attempt directory.\nwith xr.open_dataset('best_track/model_best_track.nc') as ds:\n    print(ds['wind_radius'].dims, ds['wind_radius'].attrs)\n    print(ds['wind_radius_support'].attrs)",
+      "keys": [
+        "diagnostic-input",
+        "diagnostic-wind-policy",
+        "diagnostic-unavailable",
+        "diagnostic-memory"
+      ],
+      "related": [
+        [
+          "Best-track method and papers",
+          "diagnostics.html#best-track"
+        ],
+        [
+          "Agency CSV projection",
+          "outputs.html#rsmc-csv"
+        ],
+        [
+          "Comparison CSV",
+          "outputs.html#comparison-csv"
+        ]
+      ],
+      "source": "diagnostics/best_track.html#output-and-method-evidence"
+    },
+    "rsmc-csv": {
+      "title": "RSMC-compatible model projection",
+      "file": "best_track/rsmc_comparison.csv",
+      "kind": "Diagnostic table",
+      "format": "Semicolon-separated CSV",
+      "when": "Experimental best_track child execution",
+      "topic": "diagnostics",
+      "description": "Exactly 29 RSMC profile columns, with model estimates only at exact 00, 06, 12 and 18 UTC times.",
+      "fields": [
+        [
+          "idswi / nom_cyc / dat",
+          "CSV columns",
+          "Identifier / name / UTC",
+          "Reference identity and exact synoptic date. Identity fields remain blank without a selected reference."
+        ],
+        [
+          "lat / lon",
+          "CSV columns",
+          "Geographical degrees",
+          "Saved model centre location, with longitude normalized to [-180, 180)."
+        ],
+        [
+          "ventmax / rafale / pression",
+          "CSV columns",
+          "knot / knot / hPa",
+          "Rounded eligible wind, gust and pressure values."
+        ],
+        [
+          "rayon_ventmax",
+          "CSV column",
+          "Nautical mile",
+          "Rounded eligible model RMW."
+        ],
+        [
+          "extension_<threshold>kt_<quadrant>",
+          "16 CSV columns",
+          "Nautical mile",
+          "Four thresholds (28/34/48/64) × ne/se/so/no.",
+          [
+            "extension_28kt_ne",
+            "extension_28kt_se",
+            "extension_28kt_so",
+            "extension_28kt_no",
+            "extension_34kt_ne",
+            "extension_34kt_se",
+            "extension_34kt_so",
+            "extension_34kt_no",
+            "extension_48kt_ne",
+            "extension_48kt_se",
+            "extension_48kt_so",
+            "extension_48kt_no",
+            "extension_64kt_ne",
+            "extension_64kt_se",
+            "extension_64kt_so",
+            "extension_64kt_no"
+          ]
+        ],
+        [
+          "typa / precision / t / ci",
+          "CSV columns",
+          "Agency-only",
+          "Classification, position uncertainty and Dvorak fields are not estimated by this method."
+        ]
+      ],
+      "note": "Missing or unqualified entries are blank. A positive radius smaller than half a nautical mile is blank with a quality reason in NetCDF, not rounded to a physical zero.",
+      "reader": "import pandas as pd\n\ncsv = pd.read_csv('best_track/rsmc_comparison.csv', sep=';')",
+      "keys": [
+        "diagnostic-wind-policy",
+        "diagnostic-unavailable"
+      ],
+      "related": [
+        [
+          "Canonical NetCDF and quality flags",
+          "outputs.html#best-track"
+        ]
+      ],
+      "source": "diagnostics/best_track.html#output-and-method-evidence"
+    },
+    "comparison-csv": {
+      "title": "Model–observation comparison",
+      "file": "best_track/comparison.csv",
+      "kind": "Diagnostic table",
+      "format": "Semicolon-separated CSV",
+      "when": "Explicit local RSMC reference selected",
+      "topic": "diagnostics",
+      "description": "Exact-time matching of the model's qualified values against the selected reference, retaining matched and unmatched synoptic times.",
+      "fields": [
+        [
+          "idswi / dat / match_status",
+          "CSV columns",
+          "Identifier / UTC / status",
+          "Reference identity and matching outcome."
+        ],
+        [
+          "model_lat / model_lon / observed_lat / observed_lon",
+          "CSV columns",
+          "Geographical degrees",
+          "Separate model and observed positions."
+        ],
+        [
+          "track_separation_km / position_independence",
+          "CSV columns",
+          "km / label",
+          "WGS84 track separation and evidence about the origin of model positions."
+        ],
+        [
+          "model_<metric> / observed_<metric> / difference_<metric>",
+          "CSV columns",
+          "RSMC profile units",
+          "Unrounded eligible scientific comparisons; difference is model minus observed.",
+          [
+            "model_ventmax",
+            "model_rafale",
+            "model_pression",
+            "model_rayon_ventmax",
+            "model_extension_28kt_ne",
+            "model_extension_28kt_se",
+            "model_extension_28kt_so",
+            "model_extension_28kt_no",
+            "model_extension_34kt_ne",
+            "model_extension_34kt_se",
+            "model_extension_34kt_so",
+            "model_extension_34kt_no",
+            "model_extension_48kt_ne",
+            "model_extension_48kt_se",
+            "model_extension_48kt_so",
+            "model_extension_48kt_no",
+            "model_extension_64kt_ne",
+            "model_extension_64kt_se",
+            "model_extension_64kt_so",
+            "model_extension_64kt_no",
+            "observed_ventmax",
+            "observed_rafale",
+            "observed_pression",
+            "observed_rayon_ventmax",
+            "observed_extension_28kt_ne",
+            "observed_extension_28kt_se",
+            "observed_extension_28kt_so",
+            "observed_extension_28kt_no",
+            "observed_extension_34kt_ne",
+            "observed_extension_34kt_se",
+            "observed_extension_34kt_so",
+            "observed_extension_34kt_no",
+            "observed_extension_48kt_ne",
+            "observed_extension_48kt_se",
+            "observed_extension_48kt_so",
+            "observed_extension_48kt_no",
+            "observed_extension_64kt_ne",
+            "observed_extension_64kt_se",
+            "observed_extension_64kt_so",
+            "observed_extension_64kt_no",
+            "difference_ventmax",
+            "difference_rafale",
+            "difference_pression",
+            "difference_rayon_ventmax",
+            "difference_extension_28kt_ne",
+            "difference_extension_28kt_se",
+            "difference_extension_28kt_so",
+            "difference_extension_28kt_no",
+            "difference_extension_34kt_ne",
+            "difference_extension_34kt_se",
+            "difference_extension_34kt_so",
+            "difference_extension_34kt_no",
+            "difference_extension_48kt_ne",
+            "difference_extension_48kt_se",
+            "difference_extension_48kt_so",
+            "difference_extension_48kt_no",
+            "difference_extension_64kt_ne",
+            "difference_extension_64kt_se",
+            "difference_extension_64kt_so",
+            "difference_extension_64kt_no"
+          ]
+        ],
+        [
+          "eligible_<metric> / reason_<metric>",
+          "CSV columns",
+          "Flag / reason",
+          "Comparison eligibility and why it may be absent.",
+          [
+            "eligible_ventmax",
+            "eligible_rafale",
+            "eligible_pression",
+            "eligible_rayon_ventmax",
+            "eligible_extension_28kt_ne",
+            "eligible_extension_28kt_se",
+            "eligible_extension_28kt_so",
+            "eligible_extension_28kt_no",
+            "eligible_extension_34kt_ne",
+            "eligible_extension_34kt_se",
+            "eligible_extension_34kt_so",
+            "eligible_extension_34kt_no",
+            "eligible_extension_48kt_ne",
+            "eligible_extension_48kt_se",
+            "eligible_extension_48kt_so",
+            "eligible_extension_48kt_no",
+            "eligible_extension_64kt_ne",
+            "eligible_extension_64kt_se",
+            "eligible_extension_64kt_so",
+            "eligible_extension_64kt_no",
+            "reason_ventmax",
+            "reason_rafale",
+            "reason_pression",
+            "reason_rayon_ventmax",
+            "reason_extension_28kt_ne",
+            "reason_extension_28kt_se",
+            "reason_extension_28kt_so",
+            "reason_extension_28kt_no",
+            "reason_extension_34kt_ne",
+            "reason_extension_34kt_se",
+            "reason_extension_34kt_so",
+            "reason_extension_34kt_no",
+            "reason_extension_48kt_ne",
+            "reason_extension_48kt_se",
+            "reason_extension_48kt_so",
+            "reason_extension_48kt_no",
+            "reason_extension_64kt_ne",
+            "reason_extension_64kt_se",
+            "reason_extension_64kt_so",
+            "reason_extension_64kt_no"
+          ]
+        ],
+        [
+          "rmw_methods",
+          "CSV column",
+          "—",
+          "Model annular-mean estimate and observed agency analysis remain distinct."
+        ]
+      ],
+      "note": "Fixed or prescribed positions are not independent forecasts. Matching timestamps and successful comparison do not establish forecast skill.",
+      "keys": [
+        "diagnostic-wind-policy",
+        "diagnostic-unavailable"
+      ],
+      "related": [
+        [
+          "Method and agency evidence",
+          "diagnostics.html#best-track"
+        ],
+        [
+          "Canonical NetCDF",
+          "outputs.html#best-track"
+        ]
+      ],
+      "source": "diagnostics/best_track.html#output-and-method-evidence"
+    }
+  },
+  "researchPapers": {
+    "nguyen": [
+      "Nguyen, Molinari & Thomas (2014)",
+      "Evaluation of Tropical Cyclone Center Identification Methods in Numerical Models",
+      "10.1175/MWR-D-14-00044.1"
+    ],
+    "ashcroft": [
+      "Ashcroft et al. (2021)",
+      "The impact of weak environmental steering flow on tropical cyclone track predictability",
+      "10.1002/qj.4171"
+    ],
+    "yang": [
+      "Yang, Wu & Xie (2020)",
+      "Comparisons of Four Methods for Tropical Cyclone Center Detection in a High-Resolution Simulation",
+      "10.2151/jmsj.2020-020"
+    ],
+    "tsujino": [
+      "Tsujino et al. (2021)",
+      "Intensification and Maintenance of a Double Warm-Core Structure in Typhoon Lan (2017) Simulated by a Cloud-Resolving Model",
+      "10.1175/JAS-D-20-0049.1"
+    ],
+    "marchok": [
+      "Marchok (2021)",
+      "Important factors in the tracking of tropical cyclones in operational models",
+      "10.1175/JAMC-D-20-0175.1"
+    ],
+    "raynaud": [
+      "Raynaud et al. (2024)",
+      "A Convolutional Neural Network for Tropical Cyclone Wind Structure Identification in Kilometer-Scale Forecasts",
+      "10.1175/AIES-D-23-0059.1"
+    ],
+    "bousquet": [
+      "Bousquet et al. (2020)",
+      "An evaluation of tropical cyclone forecast in the Southwest Indian Ocean basin with AROME-Indian Ocean convection-permitting numerical weather predicting system",
+      "10.1002/asl.950"
+    ],
+    "knaff": [
+      "Knaff et al. (2016)",
+      "Using Routinely Available Information to Estimate Tropical Cyclone Wind Structure",
+      "10.1175/MWR-D-15-0267.1"
+    ],
+    "gao": [
+      "Gao et al. (2021)",
+      "On the Sensitivity of Hurricane Intensity and Structure to Horizontal Tracer Advection Schemes in FV3",
+      "10.1175/JAS-D-20-0331.1"
+    ],
+    "ullrich": [
+      "Ullrich & Taylor (2015)",
+      "Arbitrary-Order Conservative and Consistent Remapping and a Theory of Linear Maps: Part I",
+      "10.1175/MWR-D-14-00343.1"
+    ],
+    "fischer": [
+      "Fischer et al. (2022)",
+      "An Analysis of Tropical Cyclone Vortex and Convective Characteristics in Relation to Storm Intensity Using a Novel Airborne Doppler Radar Database",
+      "10.1175/MWR-D-21-0223.1"
+    ],
+    "karney": [
+      "Karney (2013)",
+      "Algorithms for geodesics",
+      "10.1007/s00190-012-0578-z"
+    ],
+    "ryglicki": [
+      "Ryglicki & Hodyss (2016)",
+      "A Deeper Analysis of Center-Finding Techniques for Tropical Cyclones in Mesoscale Models. Part I: Low-Wavenumber Analysis",
+      "10.1175/JAMC-D-15-0125.1"
+    ],
+    "zhao": [
+      "Zhao et al. (2019)",
+      "Potential Uncertainties in the Analysis of Low-Wavenumber Asymmetries Caused by Aliasing Center in Tropical Cyclones",
+      "10.3390/atmos10060300"
+    ],
+    "arakawa": [
+      "Arakawa & Lamb (1977)",
+      "Computational Design of the Basic Dynamical Processes of the UCLA General Circulation Model",
+      "10.1016/B978-0-12-460817-7.50009-4"
+    ],
+    "snyder": [
+      "Snyder (1987)",
+      "Map projections: A working manual",
+      "10.3133/pp1395"
+    ]
+  },
+  "researchGroups": {
+    "fixed_box": {
+      "note": "Declared geographical centre and native-index lookup. No method-specific research paper is cited.",
+      "papers": []
+    },
+    "prescribed_track": {
+      "note": "Supplied geographical trajectory with explicit time association. No method-specific research paper is cited.",
+      "papers": []
+    },
+    "pressure_wind": {
+      "note": "FrameIt-defined sequential pressure and wind-minimum heuristic. Its current method record does not identify a published research basis.",
+      "papers": []
+    },
+    "pressure_centroid": {
+      "note": "Independent implementation of the adaptive pressure-deficit centroid. Full-domain real Meso-NH qualification and independent scientific review of its native-grid extension remain outstanding.",
+      "papers": [
+        [
+          "nguyen",
+          "Primary method reference: adaptive centroid and storm-motion treatment."
+        ]
+      ]
+    },
+    "mslp_centroid": {
+      "note": "FrameIt uses Earth-relative 10 m winds without subtracting translation; the cited study does not specify the wind height. Analytical checks do not establish accuracy for weak, asymmetric or landfalling storms.",
+      "papers": [
+        [
+          "ashcroft",
+          "Primary pressure-weighting reference, section 2.3."
+        ]
+      ]
+    },
+    "mvc": {
+      "note": "The search is applied to MSLP with FrameIt's declared radii and refinement. Accuracy for weak, asymmetric or landfalling storms and equivalence with model-height MVC centres remain unestablished.",
+      "papers": [
+        [
+          "yang",
+          "Primary variance-search reference, section 3; evaluated on height slices."
+        ],
+        [
+          "tsujino",
+          "Related use of an MSLP variance criterion, section 3a, with different radii."
+        ]
+      ]
+    },
+    "multifield_vortex": {
+      "note": "Experimental native-grid adaptation of ALL_NO_THICK. Independent NOAA-executable and representative landfall comparisons remain open.",
+      "papers": [
+        [
+          "marchok",
+          "Primary reference for the nine estimates and operational tracking approach."
+        ]
+      ]
+    },
+    "utrack": {
+      "note": "The paper describes the model; FrameIt's executable adapter is beta and requires separately supplied trusted weights. Generalisation beyond the model's training conditions is unestablished.",
+      "papers": [
+        [
+          "raynaud",
+          "Primary model and training/evaluation publication."
+        ]
+      ]
+    },
+    "polar": {
+      "note": "These references support sampling geometry, linear-map reasoning and coverage/sensitivity choices. Bilinear point sampling is not conservative. Publication and community-use evidence for stable promotion of the experimental public radial/tangential binding remains unresolved.",
+      "papers": [
+        [
+          "karney",
+          "Geodesic geometry and local forward bearings."
+        ],
+        [
+          "ullrich",
+          "Sparse linear-map interpretation, section 2a; not a claim that FrameIt's bilinear method is conservative."
+        ],
+        [
+          "fischer",
+          "Example of explicit coverage screening, section 3b; study-specific thresholds are not FrameIt defaults."
+        ],
+        [
+          "ryglicki",
+          "Centre-displacement and low-wavenumber sensitivity."
+        ],
+        [
+          "zhao",
+          "Phase-sensitive asymmetry analysis, equations 2 and 4."
+        ]
+      ]
+    },
+    "grid": {
+      "note": "Native sampling is preserved by default. The grid chapter and USGS technical manual support source conventions, not validation of FrameIt's collocation, rotation or projection adaptations.",
+      "papers": [
+        [
+          "arakawa",
+          "C-grid convention cited by the Meso-NH grid documentation."
+        ],
+        [
+          "snyder",
+          "Technical map-projection reference for FA geometry."
+        ]
+      ]
+    },
+    "best_track": {
+      "note": "The Météo-France RSMC La Réunion specification defines the comparison profile. The papers supply scientific context; the experimental finite-disc and area-weighted annular estimators are FrameIt adaptations.",
+      "papers": [
+        [
+          "bousquet",
+          "Use of intensity and structure in SW Indian Ocean AROME evaluation."
+        ],
+        [
+          "knaff",
+          "Scientific context for quadrant wind extent, not the finite-disc implementation."
+        ],
+        [
+          "gao",
+          "Radial-binned azimuthal-mean wind; FrameIt retains Earth-relative winds and native cell-area weighting."
+        ]
+      ]
+    }
+  },
+  "guideAreas": {
+    "selection": "Inputs & selection",
+    "centres": "Regions & tracking",
+    "products": "Products & vectors",
+    "coupled": "Coupled sources",
+    "resources": "Storage & resources",
+    "diagnostics": "Post-run diagnostics"
+  },
+  "landingEntries": [
+    {
+      "kind": "Page",
+      "title": "FrameIt",
+      "detail": "Regional extraction and tracking for atmospheric and ocean model data.",
+      "href": "index.html"
+    },
+    {
+      "kind": "Page",
+      "title": "Getting started",
+      "detail": "Installation, first run and quick start.",
+      "href": "getting-started.html"
+    },
+    {
+      "kind": "Page",
+      "title": "Task guides",
+      "detail": "Worked tasks grouped by scientific objective.",
+      "href": "guides.html"
+    },
+    {
+      "kind": "Page",
+      "title": "Diagnostics",
+      "detail": "Optional post-run diagnostics, prerequisites and method evidence.",
+      "href": "diagnostics.html"
+    },
+    {
+      "kind": "Page",
+      "title": "Reference atlas",
+      "detail": "Scientific choices and configuration concepts.",
+      "href": "atlas.html"
+    },
+    {
+      "kind": "Page",
+      "title": "YAML anatomy",
+      "detail": "Configuration keys, defaults and accepted values.",
+      "href": "yaml.html"
+    },
+    {
+      "kind": "Page",
+      "title": "Method explorer",
+      "detail": "Centre providers, trackers and scientific references.",
+      "href": "methods.html"
+    },
+    {
+      "kind": "Page",
+      "title": "Output explorer",
+      "detail": "Output files, variables, dimensions, metadata and quality flags.",
+      "href": "outputs.html"
+    },
+    {
+      "kind": "Page",
+      "title": "Troubleshooting",
+      "detail": "Error codes, warnings and symptoms.",
+      "href": "troubleshooting.html"
+    },
+    {
+      "kind": "Method",
+      "title": "Best-track comparison · best_track",
+      "exact": "best_track",
+      "detail": "Experimental RSMC La Réunion model comparison using saved centres.",
+      "href": "diagnostics.html#best-track"
+    },
+    {
+      "kind": "Method",
+      "title": "Polar point sampling and derived wind components",
+      "detail": "Bilinear and nearest sampling, radial bearing, coverage and research evidence.",
+      "href": "methods.html#polar-references"
+    },
+    {
+      "kind": "Method",
+      "title": "Native grid and vector preparation",
+      "detail": "Collocation, basis rotation, C grids and map projections.",
+      "href": "methods.html#grid-references"
+    }
+  ],
+  "commands": [
+    {
+      "kind": "Command",
+      "title": "frameit --help",
+      "detail": "Command and option help.",
+      "href": "getting-started.html#installation"
+    },
+    {
+      "kind": "Command",
+      "title": "frameit info",
+      "detail": "Inspect version, imported package and environment.",
+      "href": "getting-started.html#installation"
+    },
+    {
+      "kind": "Command",
+      "title": "frameit init",
+      "detail": "Create a starter configuration.",
+      "href": "getting-started.html#quick-start"
+    },
+    {
+      "kind": "Command",
+      "title": "frameit inspect",
+      "detail": "Inventory actual inputs and metadata.",
+      "href": "getting-started.html#quick-start"
+    },
+    {
+      "kind": "Command",
+      "title": "frameit validate",
+      "detail": "Bind and validate the scientific request.",
+      "href": "getting-started.html#quick-start"
+    },
+    {
+      "kind": "Command",
+      "title": "frameit validate --schema-only",
+      "detail": "Check structure without opening datasets.",
+      "href": "getting-started.html#first-run"
+    },
+    {
+      "kind": "Command",
+      "title": "frameit config show --effective",
+      "detail": "Review the resolved configuration before execution.",
+      "href": "outputs.html#resolved-config"
+    },
+    {
+      "kind": "Command",
+      "title": "frameit capabilities",
+      "detail": "Discover admitted models, formats and methods.",
+      "href": "methods.html"
+    },
+    {
+      "kind": "Command",
+      "title": "frameit run",
+      "detail": "Execute the declared extraction.",
+      "href": "getting-started.html#quick-start"
+    },
+    {
+      "kind": "Command",
+      "title": "frameit status",
+      "detail": "Inspect recorded completion and published products.",
+      "href": "outputs.html#run-status"
+    },
+    {
+      "kind": "Command",
+      "title": "frameit generate-tests-fixtures",
+      "detail": "Generate instructional datasets.",
+      "href": "guides.html#fixtures"
+    },
+    {
+      "kind": "Command",
+      "title": "frameit run-diag",
+      "detail": "Execute optional diagnostics in a child attempt.",
+      "href": "diagnostics.html#best-track"
+    },
+    {
+      "kind": "Command",
+      "title": "frameit run-diag --check --json",
+      "detail": "Check diagnostic admission without creating a child.",
+      "href": "diagnostics.html#best-track"
+    }
+  ],
+  "issueHints": {
+    "e1001": {
+      "keys": [],
+      "next": [
+        "Installation guide →",
+        "getting-started.html#installation"
+      ]
+    },
+    "e1102": {
+      "keys": [
+        "schema-version"
+      ],
+      "next": [
+        "Explore YAML anatomy →",
+        "yaml.html"
+      ]
+    },
+    "e1103": {
+      "keys": [
+        "source-files"
+      ],
+      "next": [
+        "Explore YAML anatomy →",
+        "yaml.html"
+      ],
+      "aliases": [
+        "duplicate key"
+      ]
+    },
+    "e1105": {
+      "keys": [
+        "schema-version",
+        "tracker-method"
+      ],
+      "next": [
+        "Explore YAML anatomy →",
+        "yaml.html"
+      ]
+    },
+    "e1201": {
+      "keys": [
+        "source-files",
+        "source-format"
+      ],
+      "next": [
+        "Forecast archive guide →",
+        "guides.html#forecast-archive"
+      ],
+      "aliases": [
+        "missing files",
+        "file not found",
+        "no matching input files"
+      ]
+    },
+    "e1303": {
+      "keys": [
+        "level-values",
+        "level-units"
+      ],
+      "next": [
+        "Field and level guide →",
+        "guides.html#field-selection"
+      ]
+    },
+    "e1306": {
+      "keys": [
+        "wind-pairs",
+        "source-transforms"
+      ],
+      "next": [
+        "Scalar and vector guide →",
+        "guides.html#scalars-and-vectors"
+      ]
+    },
+    "e1404": {
+      "keys": [
+        "time-association",
+        "region-track",
+        "time-cycle"
+      ],
+      "next": [
+        "Coupled clocks guide →",
+        "guides.html#coupled-clocks"
+      ]
+    },
+    "e1502": {
+      "keys": [
+        "tracker-method",
+        "tracker-weights"
+      ],
+      "next": [
+        "Method explorer →",
+        "methods.html"
+      ]
+    },
+    "e1504": {
+      "keys": [],
+      "next": [
+        "Method explorer →",
+        "methods.html"
+      ],
+      "aliases": [
+        "incomplete track",
+        "track stopped early"
+      ]
+    },
+    "e1601": {
+      "keys": [
+        "polar-step",
+        "polar-shared",
+        "polar-radius"
+      ],
+      "next": [
+        "Polar sampling guide →",
+        "guides.html#polar-sampling"
+      ],
+      "aliases": [
+        "radial spacing"
+      ]
+    },
+    "e1702": {
+      "keys": [
+        "cpu-budget",
+        "writer-chunks",
+        "time-stride"
+      ],
+      "next": [
+        "Storage and resource guide →",
+        "guides.html#storage-and-resources"
+      ],
+      "aliases": [
+        "out of memory"
+      ]
+    },
+    "e1801": {
+      "keys": [
+        "output-directory",
+        "output-overwrite"
+      ],
+      "next": [
+        "Run records in the atlas →",
+        "atlas.html?topic=records#topic-panel"
+      ],
+      "aliases": [
+        "run lock"
+      ]
+    },
+    "e1802": {
+      "keys": [
+        "output-directory",
+        "output-overwrite"
+      ],
+      "next": [
+        "Output settings →",
+        "yaml.html#output-directory"
+      ]
+    },
+    "e2002": {
+      "keys": [
+        "diagnostic-input",
+        "track-product"
+      ],
+      "next": [
+        "Diagnostic prerequisites →",
+        "diagnostics.html#best-track"
+      ]
+    },
+    "e2004": {
+      "keys": [
+        "diagnostic-unavailable",
+        "diagnostic-wind-policy"
+      ],
+      "next": [
+        "Best-track method →",
+        "diagnostics.html#best-track"
+      ]
+    },
+    "w1501": {
+      "keys": [],
+      "next": [
+        "Method explorer →",
+        "methods.html"
+      ],
+      "aliases": [
+        "incomplete track",
+        "shortened track"
+      ]
+    },
+    "w1502": {
+      "keys": [
+        "vortex-seed",
+        "vortex-support",
+        "tracker-incomplete"
+      ],
+      "next": [
+        "Multi-field method details →",
+        "methods.html#multifield_vortex"
+      ],
+      "aliases": [
+        "incomplete track",
+        "shortened track",
+        "vortex track stopped early"
+      ]
+    },
+    "no-product": {
+      "keys": [
+        "run-name",
+        "output-format",
+        "track-product"
+      ],
+      "next": [
+        "Run records in the atlas →",
+        "atlas.html?topic=records#topic-panel"
+      ]
+    },
+    "missing-polar": {
+      "keys": [
+        "polar-policy",
+        "polar-support",
+        "polar-interpolation"
+      ],
+      "next": [
+        "Polar coverage exercise →",
+        "guides.html#polar-sampling"
+      ]
+    }
+  }
+}
