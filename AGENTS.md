@@ -179,6 +179,9 @@ do not create, maintain or require checks in those environments. If `frameit_env
 is unavailable, report the blocker rather than silently using another runtime.
 This instruction does not itself change package metadata or CI configuration.
 
+Agents MUST allow at least one hour (3,600,000 ms) before timing out the full
+test suite. Shorter targeted test runs may use proportionate timeouts.
+
 Use the project's existing tools and conventions. Add or update the smallest tests that exercise the changed behavior; a documentation-only edit does not require an unrelated scientific benchmark.
 
 For applicable code changes, cover:
