@@ -22,14 +22,64 @@ You now have an input file and ``frameit.yaml``. The input has two times and a
 physical meaning. It uses the AROME NetCDF layout, but is **not an AROME producer
 file or a physical simulation**.
 
-Inspect the input:
+Inspect the input
+-----------------
+
+In an interactive terminal, open the Inspect terminal user interface (TUI):
 
 .. code-block:: bash
 
    frameit inspect frameit.yaml
 
-Check the reported field names, units, times and coordinates. For this file,
-the field to extract is ``instructional_scalar``.
+Inspect reads metadata from one file per source. Use it to discover field names,
+units, times and coordinates before selecting fields in YAML. The numbered
+outlines in these compact terminal screenshots highlight what to check. A
+wide terminal can show several Inspect panes together. Select a screenshot
+for a full-size view.
+
+.. figure:: ../_static/figures/first-run-inspect-fields.svg
+   :figname: first-run-inspect-fields
+   :target: ../_static/figures/first-run-inspect-fields.svg
+   :width: 100%
+   :alt: Inspect field table with numbered outlines around the sample scope (one of one files) and the one requested field, with units 1.
+
+   Inspect's field table for the generated input.
+
+1. **Source and sample.** Check that the source is ``atmosphere`` (AROME /
+   NetCDF) and that the sample is ``first-run.nc``. Here, one of one files is
+   inspected; for a larger archive, the sample represents only one file.
+2. **Variables.** The single field is ``instructional_scalar`` (its name is
+   shortened in the table). Units ``1`` mean dimensionless. **Requested** means
+   the field is already selected in the YAML. Press ``/`` to search by name,
+   units or native group, then Enter or Esc to return to the table.
+
+Press ``2`` to focus the field table, then Enter (or press ``3``) to view the
+selected field's details.
+
+.. figure:: ../_static/figures/first-run-inspect-field.svg
+   :figname: first-run-inspect-field
+   :target: ../_static/figures/first-run-inspect-field.svg
+   :width: 100%
+   :alt: Inspect Field view with numbered outlines around the full field name, units and dimensions, and the YAML selector 2d containing instructional_scalar.
+
+   Field details and the available YAML selector.
+
+3. **Field metadata.** Check the full name, units and dimensions
+   (``valid_time``, ``latitude``, ``longitude``). ``Unknown`` and
+   ``Not reported`` indicate metadata that the sample report does not supply.
+4. **YAML selector.** The offered ``2d`` selection belongs under
+   ``sources.atmosphere.variables``. Press ``c`` to copy an offered selector to
+   the terminal clipboard, or copy the visible YAML. The starter already
+   contains this selection.
+
+Press Esc to return to the table. Use ``1`` to switch sources when there is
+more than one. Press ``4`` to open the source tabs and choose **Time** to see
+the two timestamps or **Coordinates** to check the reported latitude and
+longitude. Press ``?`` for help and ``q`` to quit when idle. Inspect leaves
+the YAML unchanged.
+
+For the full source inventory in a text report, use ``frameit inspect --cli``.
+See :ref:`inspect-sample` for the other explorer controls.
 
 Read the configuration
 -----------------------
@@ -79,20 +129,70 @@ Check before running
 .. code-block:: bash
 
    frameit validate --schema-only
+
+The schema-only check examines YAML keys, types and declared choices without
+opening data. Expect **Schema checks passed** in the terminal view. Press ``q``
+to quit, then run the input-aware check:
+
+.. code-block:: bash
+
    frameit validate
+
+Without a filename, these commands read ``frameit.yaml``. Full validation opens
+the Validate TUI in an interactive terminal. Press ``1`` for **Overview**.
+
+.. figure:: ../_static/figures/first-run-validate-overview.svg
+   :figname: first-run-validate-overview
+   :target: ../_static/figures/first-run-validate-overview.svg
+   :width: 100%
+   :alt: Validate Overview with numbered outlines around the passed metadata preflight, selected input, two times, fixed 4 by 4 km crop, planned model-grid output and advisory RAM estimate.
+
+   Overview after changing the run name and output directory.
+
+1. **Status.** Expect **Validation passed** with **Metadata preflight**.
+   Validation checks input metadata, units, coordinates, required fields and
+   needed static support.
+2. **Processing summary.** Confirm one file, one model-grid output field, two
+   times, a fixed centre with a 4×4 km crop and one planned model-grid product.
+3. **RAM estimate.** The recommended allocation includes headroom over the
+   estimated peak RSS. The estimate is advisory, not a runtime measurement.
+   See :ref:`estimate-run-ram` for resource planning.
+
+Press ``2`` for **Findings**, select the **During run** entry and press Enter.
+
+.. figure:: ../_static/figures/first-run-validate-findings.svg
+   :figname: first-run-validate-findings
+   :target: ../_static/figures/first-run-validate-findings.svg
+   :width: 100%
+   :alt: Validate Findings with a numbered outline around the During run entry explaining that selected payload decoding, value and mask checks, calculation, publication and cleanup require execution.
+
+   Findings for the successful preflight, showing the deferred execution checks.
+
+4. **Deferred checks.** There are no validation errors for this example.
+   **During run** identifies checks and operations that require execution,
+   including reading the selected field values. A successful preflight does
+   not establish scientific validity.
+
+If an error or warning appears, select the finding and press Enter to read its
+message and available repair. Use its code or symptom in
+:doc:`../troubleshooting`. Save corrections to the YAML and press ``r`` to
+revalidate.
+
+Press ``3`` for **Details**. Use Tab to focus **Processing plan** and Enter to
+expand it. Check that the planned product lists ``instructional_scalar`` and
+the destination ends in ``results/products/first-run.atmosphere.model_grid.nc``.
+**Effective configuration** shows the resolved settings. Press ``q`` to leave
+Validate when idle.
+
+For a text report without the TUI, use ``frameit validate --cli``. You can also
+show the effective configuration, setting origins and plan as text:
+
+.. code-block:: bash
+
    frameit config show frameit.yaml --effective
 
-Without a filename, these commands read ``frameit.yaml``.
-
-* ``--schema-only`` checks YAML keys, types and declared choices. It opens no data.
-* ``validate`` also checks input metadata, units, coordinates and required fields.
-* ``config show --effective`` shows settings and planned products without writing them.
-
-Check that the preview selects the intended work. Validation reads metadata and
-needed coordinate/static-support arrays; requested field values are read during
-execution.
-
-If a check fails, use the code or symptom in :doc:`../troubleshooting`.
+These checks show the intended work without writing the data products. See
+:doc:`../user_guide/configuration_file` for the full validation report controls.
 
 .. figure:: ../_static/figures/processing-products.svg
    :width: 440px
