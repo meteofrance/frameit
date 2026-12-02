@@ -1323,9 +1323,10 @@ def _regional_dataset(dataset, grid_id, conf, source, centres, *, regional_reads
     native = [record["source_time"] for record in associations]
     target = [record["coupling_time"] for record in associations]
     track = centres.sel(time=target).assign_coords(time=native)
-    track = _mapped_track(track, geometry, settings,
-                          retain_native_indices=_matches_surface_tracker_grid(
-                              source, grid_id, settings))
+    if _matches_surface_tracker_grid(source, grid_id, settings):
+        track = _mapped_track(track, geometry, settings, retain_native_indices=True)
+    else:
+        track = _mapped_track(track, geometry, settings)
     source["region"]["grids"].setdefault(grid_id, {}).update(
         _region_facts(track, geometry, settings), centres="checked")
     dataset = dataset.sel(time=native)

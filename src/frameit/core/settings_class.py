@@ -104,7 +104,6 @@ class SimulationConfig:
     pressure_centroid_r80_max_km: float = 250.0
     pressure_centroid_dr_km: float = 2.5
     pressure_centroid_dtheta: float = 5.0
-    mvc_radius_km: float = 90.0
     multifield_vortex: dict[str, Any] = field(default_factory=dict)
 
     # Variables requested by the user
@@ -179,6 +178,9 @@ class SimulationConfig:
     # Methods are selected explicitly, never inferred per variable.
     polar_interpolation_method: str = "bilinear"
     log_level: str | None = None
+
+    # Append runtime fields to preserve the existing positional constructor.
+    mvc_radius_km: float = 90.0
 
     # -----------------------
     # Properties
