@@ -1,0 +1,23 @@
+# Paths are relative to this YAML. Adapt the inspected fields and geometry.
+schema_version: 3
+run:
+  name: arome-mvc
+sources:
+  atmosphere:
+    model: arome
+    files: "./data/*.nc"
+    format: netcdf
+    variables:
+      # Verify mean sea-level pressure and its units (Pa/hPa).
+      2d: [prmsl]
+region:
+  tracker:
+    method: mvc
+  # Illustrative full widths in km, independent of tracker sampling radii.
+  width_km: {x: 500, y: 500}
+products:
+  # Polar sampling and additional diagnostics are disabled.
+  model_grid: true
+output:
+  directory: ./output
+  overwrite: false

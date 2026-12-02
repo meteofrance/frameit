@@ -20,15 +20,19 @@ from frameit.testing.numerical.test_mnh_surfex_support import surfex_scene
 from frameit.testing.numerical.test_pressure_centroid_mnh import native_vortex
 
 
-def generated_centroid_document(directory):
+def generated_centroid_document(directory, method="pressure_centroid"):
     """Keep generated SEA/ocean selections; request the track read by this test."""
     path = write_template("mesonh", directory / "frameit.yaml", coupling="croco",
-                          tracking="pressure_centroid")
+                          tracking=method)
     raw = yaml.safe_load(path.read_text())
     ocean = vector_scene()
     ocean.to_netcdf(directory / "ocean.nc", engine="h5netcdf")
     atmosphere, _ = native_vortex()
     atmosphere = atmosphere.assign_coords(time=ocean.time.values)
+    if method == "mvc":
+        atmosphere = atmosphere[["MSLP"]]
+    elif method == "mslp_centroid":
+        atmosphere = atmosphere[["MSLP", "UM10", "VM10"]]
     for axis in ("ni", "nj"):
         atmosphere[axis].attrs["c_grid_dynamic_range"] = f"1:{atmosphere.sizes[axis]}"
     for name, value, comment in (("SST", 300., "SST (K)"),
@@ -47,8 +51,9 @@ def generated_centroid_document(directory):
     return raw
 
 
-def test_generated_mesonh_croco_centroid_runs(tmp_path):
-    raw = generated_centroid_document(tmp_path)
+@pytest.mark.parametrize("method", ["pressure_centroid", "mslp_centroid", "mvc"])
+def test_generated_mesonh_croco_centroid_runs(tmp_path, method):
+    raw = generated_centroid_document(tmp_path, method)
     result = execute_simulation(SimulationConfig.from_mapping_with_model_preset(raw))
     assert result.ok, result
     track = next(p["path"] for p in result.products if p["role"] == "track")

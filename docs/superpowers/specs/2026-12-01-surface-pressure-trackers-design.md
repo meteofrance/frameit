@@ -34,6 +34,12 @@ their meanings.
   positions and their native extraction indices. These methods assume the
   selected domain contains the intended dominant pressure minimum.
   Initial integration is limited to regional AROME and Meso-NH NetCDF.
+- Expose both methods through `frameit init <model> --tracking`, including
+  the existing AROME+NEMO and Meso-NH+CROCO compositions. Reuse the starter
+  generator, with model-specific NetCDF pressure-only templates for standalone
+  runs. The centroid adds an explicit Earth-relative 10-m wind-pair declaration
+  and the 500-km ring requirement; MVC exposes its 90-km outer radius and does
+  not need wind metadata. Retain existing coupled output selections.
 - Check positions and method diagnostics against analytic cases, exercise
   normal config/run/export entry points, and reopen both real-data tracks
   with an ordinary reader. The two BATSIRAI times check execution and

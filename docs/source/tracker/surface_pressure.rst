@@ -117,26 +117,25 @@ timestamp with these sampling settings.
 Run and interpret a track
 -------------------------
 
-For example, a track-only Meso-NH run uses:
+Generate a commented starter for either method:
 
-.. code-block:: yaml
+.. code-block:: bash
 
-   schema_version: 3
-   sources:
-     atmosphere:
-       model: mesonh
-       files: ./data/*dg.nc
-       # Verify the source actually supplies eastward/northward 10-m winds.
-       wind_pairs: [{u: UM10, v: VM10, basis: earth}]
-   region:
-     tracker: {method: mslp_centroid}
-   products: {track: true}
-   output: {directory: ./mslp-centroid}
+   frameit init mesonh --tracking mslp_centroid --output mslp-centroid.yaml
+   frameit init mesonh --tracking mvc --output mvc.yaml
 
-Set the paths, then run ``frameit validate request.yaml`` and
-``frameit run request.yaml``. For MVC, use ``tracker: {method: mvc, radius_km: 90}``
-and a separate output directory. Wind fields and ``wind_pairs`` are unnecessary
-for MVC.
+Use ``arome`` instead of ``mesonh`` for AROME NetCDF. These starters select an
+MSLP crop; the centroid includes a wind-pair declaration and MVC exposes
+``radius_km: 90``. Set the source paths, verify the declarations and use a
+separate output directory for each method. For a track-only run, replace the
+``products`` section with ``products: {track: true}``.
+
+.. code-block:: bash
+
+   frameit validate mslp-centroid.yaml
+   frameit run mslp-centroid.yaml
+
+Run the same commands with ``mvc.yaml`` for MVC.
 
 The track carries continuous ``longitude`` and ``latitude``, nearest physical
 native indices ``cx`` and ``cy``, and ``grid_center_offset_m``. Cartesian

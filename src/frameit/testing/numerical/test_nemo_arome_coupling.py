@@ -42,6 +42,10 @@ def generated_tracker_document(directory, method):
                "latitude": ("latitude", lat[:, 0], {"units": "degrees_north"}),
                "longitude": ("longitude", lon[0], {"units": "degrees_east"}),
                "isobaric": ("isobaric", [900., 700.], {"units": "hPa"})})
+    if method == "mvc":
+        atmosphere = atmosphere[["prmsl"]]
+    elif method == "mslp_centroid":
+        atmosphere = atmosphere[["prmsl", "u10", "v10"]]
     atmosphere.to_netcdf(directory / "atmosphere.nc", engine="h5netcdf")
     for name, source in raw["sources"].items():
         source["files"] = str(directory / f"{name}.nc")
@@ -53,7 +57,7 @@ def generated_tracker_document(directory, method):
     return raw
 
 
-@pytest.mark.parametrize("method", ["pressure_wind", "pressure_centroid"])
+@pytest.mark.parametrize("method", ["pressure_wind", "pressure_centroid", "mslp_centroid", "mvc"])
 def test_generated_arome_nemo_tracker_runs(tmp_path, method):
     raw = generated_tracker_document(tmp_path, method)
     result = execute_simulation(SimulationConfig.from_mapping_with_model_preset(raw))

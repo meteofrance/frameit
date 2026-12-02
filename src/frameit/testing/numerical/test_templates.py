@@ -183,6 +183,59 @@ def test_every_advertised_command_is_minimal_and_commented(tmp_path, monkeypatch
         assert raw["run"]["name"] == workflow
 
 
+@pytest.mark.parametrize("method", ["mslp_centroid", "mvc"])
+@pytest.mark.parametrize("model,coupling", [
+    ("arome", None), ("mesonh", None), ("arome", "nemo"), ("mesonh", "croco"),
+])
+def test_surface_pressure_starters(tmp_path, method, model, coupling):
+    path = tmp_path / "frameit.yaml"
+    args = ["init", model, "--tracking", method, "--output", str(path)]
+    if coupling:
+        args += ["--coupling", coupling]
+    with pytest.raises(SystemExit) as result:
+        main(args)
+    assert result.value.code == 0
+    text = path.read_text()
+    raw = yaml.safe_load(text)
+    resolve_schema(raw, base_dir=tmp_path)
+
+    source = raw["sources"]["atmosphere"]
+    assert source["model"] == model and source["format"] == "netcdf"
+    pressure = "prmsl" if model == "arome" else "MSLP"
+    if coupling:
+        assert raw["region"]["sources_coupling_time_association"] == "common"
+        assert source["files"] == f"./data/{model}/{'*.nc' if model == 'arome' else '*diag.nc'}"
+        assert raw["sources"]["ocean"]["model"] == coupling
+        if model == "mesonh":
+            assert source["variables"] == {"2d": ["SST", "SSS"]}
+            assert source["interpretation"] == "mesonh_surfex_sea"
+            assert raw["sources"]["ocean"]["variables"] == {
+                "3d": ["temp", "salt"], "levels": {"indices": [0]}}
+        else:
+            assert source["variables"] == {"2d": [pressure]}
+            assert raw["sources"]["ocean"]["variables"] == {
+                "3d": ["votemper"], "levels": {"indices": [0]}}
+    else:
+        assert set(raw["sources"]) == {"atmosphere"}
+        assert source["files"] == "./data/*.nc"
+        assert source["variables"] == {"2d": [pressure]}
+    if method == "mslp_centroid":
+        u, v = ("u10", "v10") if model == "arome" else ("UM10", "VM10")
+        assert raw["region"]["tracker"] == {"method": method}
+        assert source["wind_pairs"] == [{"u": u, "v": v, "basis": "earth"}]
+        assert "500-km" in text and "10-m" in text
+    else:
+        assert raw["region"]["tracker"] == {"method": method, "radius_km": 90.}
+        assert "wind_pairs" not in source
+    assert "transforms" not in source
+    assert "experimental" in text.lower()
+    assert "instantaneous" in text.lower()
+    assert raw["products"] == {"model_grid": True}
+    assert raw["output"] == {"directory": "./output", "overwrite": False}
+    suffix = f"-{coupling}" if coupling else ""
+    assert raw["run"]["name"] == f"{model}{suffix}-{method.replace('_', '-')}"
+
+
 @pytest.mark.parametrize("named,composed", [
     ("arome-pressure-wind", {"name": "arome"}),
     ("mesonh-pressure-wind", {"name": "mesonh"}),
@@ -204,6 +257,8 @@ def test_named_and_composed_are_the_same_request(tmp_path, named, composed):
     ("arome", {"coupling": "croco"}), ("mesonh", {"coupling": "nemo"}),
     ("nemo", {"coupling": "arome"}), ("croco", {"coupling": "mesonh"}),
     ("nemo", {"tracking": "pressure_wind"}), ("croco", {"tracking": "pressure_centroid"}),
+    *((model, {"tracking": method}) for model in ("nemo", "croco")
+      for method in ("mslp_centroid", "mvc")),
     ("arome-nemo", {"tracking": "pressure_centroid"}),
     ("arome", {"coupling": "nemo", "tracking": "multifield_vortex"}),
     ("mesonh", {"coupling": "croco", "tracking": "utrack"}),
@@ -257,6 +312,8 @@ def test_no_full_starter_but_complete_inspection(tmp_path, capsys):
     ("arome", "nemo", "pressure_wind"),
     ("arome", "nemo", "pressure_centroid"),
     ("mesonh", "croco", "pressure_centroid"),
+    ("arome", None, "mvc"),
+    ("mesonh", "croco", "mslp_centroid"),
 ])
 def test_generation_does_not_import_optional_stacks(tmp_path, name, coupling, tracking):
     subprocess.run([sys.executable, "-c", """

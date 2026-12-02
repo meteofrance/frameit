@@ -1,0 +1,24 @@
+# Paths are relative to this YAML. Adapt the inspected fields and geometry.
+schema_version: 3
+run:
+  name: mesonh-mvc
+sources:
+  atmosphere:
+    model: mesonh
+    files: "./data/*.nc"
+    format: netcdf
+    # Exclude the exact 000 timeseries filename via sources.atmosphere.exclude when needed.
+    variables:
+      # Verify mean sea-level pressure and its units (Pa/hPa).
+      2d: [MSLP]
+region:
+  tracker:
+    method: mvc
+  # Illustrative full widths in km, independent of tracker sampling radii.
+  width_km: {x: 500, y: 500}
+products:
+  # Polar sampling and additional diagnostics are disabled.
+  model_grid: true
+output:
+  directory: ./output
+  overwrite: false

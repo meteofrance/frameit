@@ -2043,6 +2043,7 @@ def write_template(name, path, *, tracking=None, coupling=None, force=False):
 
     from frameit.utils.atomic import atomic_output
 
+    surface_methods = {"mslp_centroid", "mvc"}
     if not isinstance(name, str):
         raise tag_error(ValueError("Template selector must be a model or named workflow"), "E1107")
     if name in TEMPLATES:
@@ -2059,15 +2060,18 @@ def write_template(name, path, *, tracking=None, coupling=None, force=False):
                 ), "E1107")
             tracking = tracking or "fixed_box"
             allowed = {"fixed_box", "prescribed_track", "pressure_wind", "pressure_centroid"}
+            allowed |= surface_methods
             resource = f"{name}-{coupling}"
         else:
             atmospheric = name in {"arome", "mesonh"}
             tracking = tracking or ("pressure_wind" if atmospheric else "fixed_box")
             allowed = {"fixed_box", "prescribed_track"}
             if atmospheric:
-                allowed |= {"pressure_wind", "pressure_centroid"}
+                allowed |= {"pressure_wind", "pressure_centroid"} | surface_methods
             resource = (f"{name}-fixed-scalar" if atmospheric and tracking in {
                 "fixed_box", "prescribed_track"} else name)
+            if atmospheric and tracking in surface_methods:
+                resource = f"{name}-surface-pressure"
         if tracking not in allowed:
             raise tag_error(ValueError(
                 f"Unsupported starter tracking selection: {name}/{coupling}/{tracking}"
@@ -2104,16 +2108,32 @@ def write_template(name, path, *, tracking=None, coupling=None, force=False):
         if coupling:
             guidance += "# Requires at least two exact common times across sources.\n"
         text = text.replace("region:\n", guidance + "region:\n", 1)
-    if coupling and method in {"pressure_wind", "pressure_centroid"}:
+    if method == "mslp_centroid":
+        guidance = ("# Experimental surface centroid: instantaneous MSLP and Earth-relative "
+                    "10-m winds.\n"
+                    "# Keep complete 500-km reference-ring support on the original grid.\n")
+        text = text.replace("region:\n", guidance + "region:\n", 1)
+    elif method == "mvc":
+        text = text.replace("region:\n",
+                            "# Experimental MVC: instantaneous MSLP with complete pressure rings.\n"
+                            "region:\n", 1)
+        radius = TRACKER_DEFAULTS["mvc"]["radius_km"]
+        text = text.replace("    method: mvc\n",
+                            "    method: mvc\n"
+                            "    # Outer pressure-variance ring radius in km.\n"
+                            f"    radius_km: {radius}\n", 1)
+    if method == "mslp_centroid" or (coupling and method in {"pressure_wind", "pressure_centroid"}):
         u, v = ("u10", "v10") if name == "arome" else ("UM10", "VM10")
         declarations = ("    # Atmospheric tracker winds, independent of ocean sampling.\n"
-                        "    # Verify the actual source wind basis and velocity/pressure units.\n"
-                        "    # earth: u positive eastward, v positive northward.\n"
-                        "    wind_pairs:\n"
-                        f"      - {{u: {u}, v: {v}, basis: earth}}\n")
+                        if coupling else "    # Collocated 10-m wind components for R80.\n")
+        declarations += (
+            "    # Verify the actual source wind basis and velocity/pressure units.\n"
+            "    # earth: u positive eastward, v positive northward.\n"
+            "    wind_pairs:\n"
+            f"      - {{u: {u}, v: {v}, basis: earth}}\n")
         if method == "pressure_centroid":
             declarations += f"      - {pair}\n"
-        # Both coupled resources put the atmosphere first; leave ocean inputs untouched.
+        # Atmospheric resources put this source first; leave any ocean inputs untouched.
         text = text.replace("    format: netcdf\n", "    format: netcdf\n" + declarations, 1)
         text = text.replace("target, winds, currents", "target, currents")
     if coupling and name == "mesonh" and method == "pressure_wind":

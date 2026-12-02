@@ -190,12 +190,14 @@ def _build_parser() -> argparse.ArgumentParser:
     pin = sub.add_parser(
         "init", help="Create a minimal commented v3 starter", allow_abbrev=False,
         epilog="Named workflows reject composition flags. Coupling: arome+nemo or mesonh+croco; "
-               "both support fixed_box (default), prescribed_track, pressure_wind and pressure_centroid.")
+               "both support fixed_box (default), prescribed_track, pressure_wind, "
+               "pressure_centroid, mslp_centroid and mvc. The latter two require NetCDF.")
     pin.add_argument("name", choices=("arome", "mesonh", "nemo", "croco", *TEMPLATES))
     pin.add_argument("--output", type=Path, default=Path("frameit.yaml"))
     pin.add_argument(
         "--tracking", default=None,
-        choices=("pressure_wind", "fixed_box", "prescribed_track", "pressure_centroid"),
+        choices=("pressure_wind", "fixed_box", "prescribed_track", "pressure_centroid",
+                 "mslp_centroid", "mvc"),
     )
     pin.add_argument("--coupling", choices=("nemo", "croco"), default=None)
     pin.add_argument("--force", action="store_true", help="Replace only the selected configuration file")

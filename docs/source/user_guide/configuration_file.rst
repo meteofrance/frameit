@@ -277,9 +277,12 @@ file. It refuses an existing file unless ``--force`` is supplied.
 Use a model selector to compose ``--tracking`` and ``--coupling``. A named
 starter rejects those flags. Coupling starters support AROME+NEMO or
 Meso-NH+CROCO, with fixed geometry by default. They also accept
-``prescribed_track``, ``pressure_wind`` and ``pressure_centroid``. Inspect
-the files and replace instructional paths, positions and scientific declarations
-before running a starter.
+``prescribed_track``, ``pressure_wind``, ``pressure_centroid``,
+``mslp_centroid`` and ``mvc``. The last two are experimental surface trackers
+for atmospheric NetCDF, with the same selectors available for standalone
+AROME and Meso-NH. See :doc:`../tracker/surface_pressure` for their input
+requirements and starter commands. Inspect the files and replace instructional
+paths, positions and scientific declarations before running a starter.
 
 Identity and input
 ------------------
