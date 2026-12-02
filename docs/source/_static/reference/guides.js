@@ -74,7 +74,7 @@ function showGuides() {
         prompt.hidden = Boolean(id);
         if (!id) return;
         const guide = guides[id];
-        put("guide-topic", guideAreas[guide.area] + " / Task outline");
+        put("guide-topic", guideAreas[guide.area] + " / Tutorial overview");
         put("guide-title", guide.title);
         put("guide-description", guide.description);
         document.getElementById("guide-figure").replaceChildren(...(guide.figure ? [scientificFigure(guide.figure)] : []));
@@ -114,7 +114,7 @@ function showGuides() {
         if (selected && !matching.includes(selected)) selectGuide(null);
         put("guide-prompt-title", browsing ? "Select a task" : "Choose a category");
         put("guide-prompt-text", browsing
-            ? "Open a task to see its steps, example command and related settings. Select it again to close the detail."
+            ? "Open a task for an overview and a link to the full tutorial. Select it again to close the detail."
             : "The wheel groups the worked tasks by scientific objective. Search above to find a task across the categories.");
         const url = new URL(location.href);
         if (activeArea) url.searchParams.set("area", activeArea);

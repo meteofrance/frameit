@@ -42,6 +42,15 @@
         await waitFor(() => !frame.contentDocument.getElementById("explorer")?.hidden);
         return frame.contentDocument;
     }
+    function checkTutorialLink(overview, link, outline, target) {
+        assert(link?.href === new URL(target, root).href, "Full tutorial points to the wrong article");
+        overview.scrollIntoView({block: "start"});
+        const box = link.getBoundingClientRect();
+        assert(box.top >= 0 && box.bottom <= frame.contentWindow.innerHeight &&
+            box.width >= 24 && box.height >= 24 &&
+            box.bottom <= outline.getBoundingClientRect().top,
+            "Full tutorial link is not visible before the outline");
+    }
     try {
         let doc = await load("yaml.html?q=unrelated#polar-policy");
         assert(!doc.getElementById("polar-policy").hidden &&
@@ -57,6 +66,19 @@
         assert(!panel.hidden, "Outside click closed the selected issue");
         doc.getElementById("e1201").click();
         assert(panel.hidden, "Reselecting an issue did not close it");
+
+        doc = await load("getting-started.html#first-run");
+        const firstRun = doc.getElementById("first-run");
+        checkTutorialLink(firstRun, firstRun.querySelector('a[href="getting_started/first_run.html"]'),
+            firstRun.querySelector(".step-list"), "getting_started/first_run.html");
+        for (const [id, target] of [
+            ["fixed-region", "task_guides/fixed_region.html"],
+            ["hpc", "getting_started/hpc.html"],
+        ]) {
+            doc = await load(`guides.html#${id}`);
+            checkTutorialLink(doc.getElementById("guide-panel"), doc.getElementById("guide-full-reference"),
+                doc.getElementById("guide-steps"), target);
+        }
     } finally {
         frame.remove();
     }

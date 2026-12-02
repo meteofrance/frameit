@@ -338,6 +338,13 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; background: var(--code-sur
 
 .button-link { text-decoration: underline; text-underline-offset: .18em; color: white; }
 .button-link:hover { color: white; }
+.full-tutorial-link {
+    background: var(--amber-wash);
+    color: var(--navy);
+    border-color: var(--amber);
+    border-inline-start-width: .25rem;
+}
+.full-tutorial-link:hover { background: var(--amber); color: var(--white); border-color: var(--amber); }
 .home-page { padding-block-start: clamp(1.3rem, 3.2vw, 2.6rem); }
 .home-hero {
     display: grid;
@@ -693,6 +700,7 @@ select { font: inherit; font-size: 1rem; color: var(--navy); background: white; 
 }
 @media (forced-colors: active) {
     .scan-start { border-inline-start-color: Highlight; }
+    .full-tutorial-link { border-color: LinkText; }
     .site-links a[aria-current] { outline: 2px solid Highlight; outline-offset: -2px; }
     .guide-icon { color: LinkText; }
 }

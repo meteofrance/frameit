@@ -2,7 +2,7 @@
 {% block body %}
         <div class="page-intro">
             <h1 id="main-title" tabindex="-1">What do you want to do?</h1>
-            <p>Choose a scientific task to explore its inputs, processing steps and output checks.</p>
+            <p>Choose a scientific task for an overview of its inputs, processing steps and output checks. Open the full tutorial for the detailed instructions.</p>
         </div>
         <details class="content-detail" id="fixtures" open>
             <summary id="fixtures-title">Prepare the tutorial fixtures</summary>
@@ -46,7 +46,10 @@ cd tutorial-data</code></pre><a class="text-link" href="task_guides/generate_fix
             </div>
             <article class="panel topic-panel selection-detail" id="guide-panel" aria-labelledby="guide-title" hidden>
                 <p class="eyebrow" id="guide-topic"></p>
-                <h2 id="guide-title" tabindex="-1"></h2>
+                <div class="topic-heading">
+                    <h2 id="guide-title" tabindex="-1"></h2>
+                    <a class="primary button-link full-tutorial-link" id="guide-full-reference" href="task_guides/index.html">Read full tutorial →</a>
+                </div>
                 <p class="topic-description" id="guide-description"></p>
                 <h3>What you will do</h3>
                 <ol class="guide-step-list" id="guide-steps"></ol>
@@ -55,7 +58,7 @@ cd tutorial-data</code></pre><a class="text-link" href="task_guides/generate_fix
                 <div id="guide-figure"></div>
                 <h3>Related configuration</h3>
                 <ul class="key-preview-list" id="guide-keys" role="list"></ul>
-                <div class="panel-actions"><a class="primary button-link" id="guide-full-reference" href="task_guides/index.html">Read full tutorial →</a><a class="secondary" href="atlas.html">Reference atlas</a><a class="text-link" id="guide-next" href="yaml.html">Explore the relevant settings →</a></div>
+                <div class="panel-actions"><a class="secondary" href="atlas.html">Reference atlas</a><a class="text-link" id="guide-next" href="yaml.html">Explore the relevant settings →</a></div>
             </article>
             </div>
         </div>
