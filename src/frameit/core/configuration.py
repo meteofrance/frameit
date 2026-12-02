@@ -53,6 +53,8 @@ TRACKER_DEFAULTS = {
         "sampling": {"r80_max_distance_km": 250., "radial_step_km": 2.5,
                      "azimuth_step_deg": 5.},
     },
+    "mslp_centroid": {},
+    "mvc": {"radius_km": 90.},
     "utrack": {"use_gpu": False, "batch_size": 16},
     "multifield_vortex": {
         "profile": "all_no_thick",
@@ -122,7 +124,7 @@ V3_CHOICES = {
 }
 V3_LIMITS = {
     "latitude": 90, "longitude": 180, "compression_level": 9,
-    "azimuth_count": 3, "weight_zero_tolerance": 1e-6,
+    "azimuth_count": 3, "weight_zero_tolerance": 1e-6, "mvc_radius_km": 500,
 }
 COMPRESSION_DEFAULTS = {"level": 1, "coordinates": False}
 
@@ -245,6 +247,8 @@ def configuration_schema():
         elif method == "utrack":
             properties["weights_file"] = text
             required.append("weights_file")
+        elif method == "mvc":
+            properties["radius_km"]["maximum"] = V3_LIMITS["mvc_radius_km"]
         elif method == "multifield_vortex":
             properties.update(
                 seed=obj({**center["properties"], "time": text,
@@ -360,6 +364,11 @@ def capabilities():
     tracking["pressure_centroid"]["inputs"] += [
         "at least two selected times", "MSLP, 10-m U/V and vertical U/V/height",
         "AROME isobaric support or Meso-NH native pressure/ASL brackets"]
+    for method in ("mslp_centroid", "mvc"):
+        tracking[method].update(
+            maturity="experimental_surface_implementation", formats=["netcdf"],
+            inputs=["MSLP"] if method == "mvc" else ["MSLP and collocated Earth-relative 10-m U/V"],
+            limits=["Stationary regional structured grids with complete required sampling rings."])
     tracking["multifield_vortex"]["inputs"] += [
         "explicit seed/motion", "pressure-level or Meso-NH native multi-field support"]
     tracking["utrack"].update(
@@ -1252,6 +1261,8 @@ def _region(raw, base):
     optional = {
         "pressure_wind": {"initial_guess"},
         "pressure_centroid": set(),
+        "mslp_centroid": set(),
+        "mvc": set(),
         "utrack": {"weights_file"},
         "multifield_vortex": {"seed", "mnh_gravity_m_s2"},
     }
@@ -1303,7 +1314,13 @@ def _region(raw, base):
                                        "region.tracker.weights_file")
         _boolean(tracker["use_gpu"], "region.tracker.use_gpu")
         _positive(tracker["batch_size"], "region.tracker.batch_size", integer=True)
-    else:
+    elif method == "mvc":
+        radius = tracker["radius_km"]
+        _positive(radius, "region.tracker.radius_km")
+        maximum = V3_LIMITS["mvc_radius_km"]
+        if radius > maximum:
+            raise ValueError(f"region.tracker.radius_km must not exceed {maximum} km")
+    elif method == "multifield_vortex":
         _choice(tracker["profile"], {"all_no_thick"}, "region.tracker.profile")
         seed = _keys(tracker.get("seed"), {
             "latitude", "longitude", "time", "motion_u_m_s", "motion_v_m_s",
@@ -1871,6 +1888,7 @@ def _runtime_from_resolved(conf, requests, origins, *, base_dir=None):
         "pressure_centroid_r80_max_km": pc["sampling"]["r80_max_distance_km"],
         "pressure_centroid_dr_km": pc["sampling"]["radial_step_km"],
         "pressure_centroid_dtheta": pc["sampling"]["azimuth_step_deg"],
+        "mvc_radius_km": tracker.get("radius_km", TRACKER_DEFAULTS["mvc"]["radius_km"]),
         "multifield_vortex": ({**tracker, "seed": {"time": None, **tracker["seed"]},
                               "mnh_gravity_m_s2": tracker.get("mnh_gravity_m_s2"),
                               "on_track_loss":

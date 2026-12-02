@@ -759,7 +759,8 @@ def _prepare_v3_sources(conf, *, check_output=True, execution_options=None, reso
 
         name = types["atmosphere"]
         try:
-            plans[name]["tracker_support"] = resolve_tracker_support(children[name], plans[name])
+            plans[name]["tracker_support"] = resolve_tracker_support(
+                children[name], plans[name], resources=resources)
         except ValueError as exc:
             plans[name]["tracker_support_pending"] = str(exc)
     _prepare_v3_regions(conf, children, plans)
@@ -1082,6 +1083,8 @@ def run_native_sources(runner, *, benchmark=False):
         if progress is not None:
             progress.update("preparing tracking inputs", source=name)
         consumer = consumers[name]
+        support = plans[name]["tracker_support"]
+        surface_tracker = support["method"] in {"mslp_centroid", "mvc"}
         # Field-specific initial-gap views cannot supply required tracker inputs.
         gaps = {gap["field"] for gap in plans[name].get("allowed_gaps", [])}
         groups = {}
@@ -1090,6 +1093,11 @@ def run_native_sources(runner, *, benchmark=False):
                 if key[1] in gaps:
                     continue
                 key = (key[0], "surface")
+            if surface_tracker:
+                fields = [field for field in support["inputs"] if field in value]
+                if not fields:
+                    continue
+                value = value[fields]
             groups.setdefault(key, []).append(value)
         internal = {key: xr.merge(values, join="exact", compat="identical",
                                   combine_attrs="override") for key, values in groups.items()}
@@ -1108,8 +1116,9 @@ def run_native_sources(runner, *, benchmark=False):
         prepared = ({grid: normalize_winds(ds, consumer.conf,
                          "isobaric" if "isobaric" in ds.dims else "surface")
                      for grid, ds in internal.items()}
-                    if consumer.conf.tracking_method == "wind_pressure"
-                    or consumer.conf.atm_model == "AROME" else internal)
+                    if not surface_tracker and (
+                        consumer.conf.tracking_method == "wind_pressure"
+                        or consumer.conf.atm_model == "AROME") else internal)
         with runner.timer.section("tracking"):
             from frameit.tracking.tracker_core import make_tracking_dataset
 
@@ -1272,6 +1281,36 @@ def run_native_sources(runner, *, benchmark=False):
     return RunResult(ok=True, n_files=len(files), output_dir=runner.output_dir, files=files)
 
 
+def _matches_surface_tracker_grid(source, grid_id, settings):
+    """The tracker's native indices are reusable only on its matching grid."""
+    reference_id = source.get("tracker_support", {}).get("reference_grid_id")
+    if reference_id is None:
+        return False
+    if reference_id == grid_id:
+        return True
+    from frameit.core.preflight import _metadata_json
+
+    reference = source["native_grids"][reference_id]
+    candidate = (source["native_grids"].get(grid_id)
+                 or source["representation_grids"][grid_id])
+    axes = (settings.name_lat_dim, settings.name_lon_dim)
+    if any(reference["dimensions"].get(dim) != candidate["dimensions"].get(dim) for dim in axes):
+        return False
+    if (_metadata_json(reference.get("grid_mapping"))
+            != _metadata_json(candidate.get("grid_mapping"))):
+        return False
+    for name in set(axes) | {settings.name_latitude, settings.name_longitude}:
+        left, right = (grid["coordinates"].get(name) for grid in (reference, candidate))
+        if left is None and right is None and name in axes:
+            continue
+        if (left is None or right is None
+                or left["dimensions"] != right["dimensions"]
+                or _metadata_json(left["attributes"]) != _metadata_json(right["attributes"])
+                or not np.array_equal(left["values"], right["values"])):
+            return False
+    return True
+
+
 def _regional_dataset(dataset, grid_id, conf, source, centres, *, regional_reads=None):
     from functools import partial
 
@@ -1284,7 +1323,9 @@ def _regional_dataset(dataset, grid_id, conf, source, centres, *, regional_reads
     native = [record["source_time"] for record in associations]
     target = [record["coupling_time"] for record in associations]
     track = centres.sel(time=target).assign_coords(time=native)
-    track = _mapped_track(track, geometry, settings)
+    track = _mapped_track(track, geometry, settings,
+                          retain_native_indices=_matches_surface_tracker_grid(
+                              source, grid_id, settings))
     source["region"]["grids"].setdefault(grid_id, {}).update(
         _region_facts(track, geometry, settings), centres="checked")
     dataset = dataset.sel(time=native)
@@ -1375,7 +1416,7 @@ def _regional_dataset(dataset, grid_id, conf, source, centres, *, regional_reads
     return dataset.assign_coords(time=sample_clock)
 
 
-def _mapped_track(track, source, conf):
+def _mapped_track(track, source, conf, *, retain_native_indices=False):
     from frameit.tracking.geographic import (
         locate_track,
         uses_native_fa_lookup,
@@ -1401,6 +1442,8 @@ def _mapped_track(track, source, conf):
                 "A coupled geographic centre is outside a selected source grid; "
                 "no edge-point substitution or spatial time skipping is permitted"
             ), "E1501")
+    if retain_native_indices:
+        return track
     geography = xr.Dataset({conf.name_latitude: lat, conf.name_longitude: lon})
     return locate_track(track, geography, axes=(conf.name_lat_dim, conf.name_lon_dim),
                         lat_name=conf.name_latitude, lon_name=conf.name_longitude)

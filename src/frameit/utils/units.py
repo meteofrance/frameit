@@ -74,6 +74,35 @@ def unit_metadata(da, quantity, **options):
     return convert_units(probe, quantity, **options).attrs
 
 
+def validity_limits(field, *, packed=False):
+    """Validate CF validity metadata before comparing decoded scientific values."""
+    attrs = field.attrs
+    keys = attrs.keys() & {"valid_min", "valid_max", "valid_range"}
+    if not keys:
+        return None, None
+    packing = {"scale_factor", "add_offset", "_Unsigned"}
+    if packed or packing & (attrs.keys() | field.encoding.keys()):
+        raise ValueError(f"{field.name!r}: packed validity limits have no admitted interpretation")
+
+    def bounds(key, shape):
+        value = np.asarray(attrs[key])
+        if value.shape != shape or value.dtype.kind not in "iuf" or not np.isfinite(value).all():
+            raise ValueError(f"{field.name!r}: invalid numeric {key} metadata")
+        return value
+
+    if "valid_range" in keys:
+        if len(keys) > 1:
+            raise ValueError(f"{field.name!r}: use either valid_range or valid_min/valid_max")
+        lower, upper = map(float, bounds("valid_range", (2,)))
+    else:
+        lower, upper = (
+            float(bounds(key, ())) if key in keys else None for key in ("valid_min", "valid_max")
+        )
+    if lower is not None and upper is not None and lower > upper:
+        raise ValueError(f"{field.name!r}: validity range minimum exceeds its maximum")
+    return lower, upper
+
+
 def normalize_geography(ds, conf):
     """Supported model adapters use degrees when geographic units are absent."""
     out = ds.copy(deep=False)

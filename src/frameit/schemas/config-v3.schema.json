@@ -866,6 +866,8 @@
       "enum": [
         "pressure_wind",
         "pressure_centroid",
+        "mslp_centroid",
+        "mvc",
         "utrack",
         "multifield_vortex"
       ]
@@ -1578,6 +1580,42 @@
                     }
                   },
                   "additionalProperties": false
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "method"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "method": {
+                  "const": "mslp_centroid"
+                },
+                "on_incomplete": {
+                  "const": "error"
+                }
+              },
+              "additionalProperties": false,
+              "required": [
+                "method"
+              ]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "method": {
+                  "const": "mvc"
+                },
+                "on_incomplete": {
+                  "const": "error"
+                },
+                "radius_km": {
+                  "type": "number",
+                  "exclusiveMinimum": 0,
+                  "default": 90.0,
+                  "maximum": 500
                 }
               },
               "additionalProperties": false,

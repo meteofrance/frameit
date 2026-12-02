@@ -25,8 +25,7 @@ Find the detailed contract
 * ``region.center`` and ``region.track``:
   :doc:`../tracker/fixed_box` and :doc:`../tracker/prescribed_track`.
 * ``region.tracker.method`` and method-specific settings:
-  :doc:`../tracker/pressure_wind_tracker`, :doc:`../tracker/pressure_centroid`,
-  :doc:`../tracker/multifield_vortex` and :doc:`../tracker/utrack`.
+  :doc:`tracking`.
 * ``region.width_km``, source ``time`` and ``variables.2d/3d/levels``:
   :doc:`../task_guides/fixed_region` and :doc:`../task_guides/field_selection`.
 * Source ``wind_pairs``, ``transforms`` and ``derived``:

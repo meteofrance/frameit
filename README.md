@@ -74,6 +74,8 @@ Set `output.format: zarr` for `.zarr` stores instead of `.nc` files. See
 
 - **Extraction and tracking:** fixed boxes, prescribed tracks, pressure-wind and
   adaptive pressure-centroid tracking (AROME isobaric and Meso-NH native levels).
+  For AROME and Meso-NH NetCDF, experimental surface options are
+  [`mslp_centroid` and `mvc`](docs/source/tracker/surface_pressure.rst).
   The seeded multi-field vortex tracker is experimental, with scientific
   qualification pending. The optional [UTrack tracker](https://meteofrance.github.io/frameit/tracker/utrack.html)
   supports AROME NetCDF and GRIB with a trusted checkpoint and 850 hPa vorticity.

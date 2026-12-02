@@ -1721,7 +1721,7 @@ def bind_source(conf, name, *, representations=None, required_inputs=(), resourc
 
         source.pop("tracker_support", None)
         try:
-            source["tracker_support"] = resolve_tracker_support(conf, source)
+            source["tracker_support"] = resolve_tracker_support(conf, source, resources=resources)
         except ValueError as exc:
             if catalogue_advice is not None:
                 catalogue_advice.after_tracker(name, blocked=True)

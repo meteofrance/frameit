@@ -15,7 +15,7 @@ from frameit.diagnostics.contracts import DiagnosticPlan, diagnostic_error
 from frameit.diagnostics.geometry import PERIMETER_BYTES
 from frameit.io.loader import DatasetResources
 from frameit.utils.output_paths import OutputPaths
-from frameit.utils.units import UNITS, unit_key
+from frameit.utils.units import UNITS, unit_key, validity_limits
 
 UTC_CALENDARS = {"standard", "gregorian", "proleptic_gregorian"}
 _ORIGINAL_NETCDF_SPHERES = {"mesonh": (6371229.0, "Meso-NH default (INI_CST.XRADIUS)")}
@@ -656,31 +656,10 @@ def _decode_unit(da):
 
 
 def _validity_limits(field, file):
-    attrs = field.attrs
-    keys = attrs.keys() & {"valid_min", "valid_max", "valid_range"}
-    if not keys:
-        return None, None
-    packing = {"scale_factor", "add_offset", "_Unsigned"}
-    if field.name in file.packed_validity or packing & (attrs.keys() | field.encoding.keys()):
-        raise _error(f"{field.name!r}: packed validity limits have no admitted interpretation")
-
-    def bounds(key, shape):
-        value = np.asarray(attrs[key])
-        if value.shape != shape or value.dtype.kind not in "iuf" or not np.isfinite(value).all():
-            raise _error(f"{field.name!r}: invalid numeric {key} metadata")
-        return value
-
-    if "valid_range" in keys:
-        if len(keys) > 1:
-            raise _error(f"{field.name!r}: use either valid_range or valid_min/valid_max")
-        lower, upper = map(float, bounds("valid_range", (2,)))
-    else:
-        lower, upper = (
-            float(bounds(key, ())) if key in keys else None for key in ("valid_min", "valid_max")
-        )
-    if lower is not None and upper is not None and lower > upper:
-        raise _error(f"{field.name!r}: validity range minimum exceeds its maximum")
-    return lower, upper
+    try:
+        return validity_limits(field, packed=field.name in file.packed_validity)
+    except ValueError as exc:
+        raise _error(str(exc)) from exc
 
 
 def _bind_field(ds, file, role, selector, sample, attrs, evidence, wind_pairs, *, original_model):

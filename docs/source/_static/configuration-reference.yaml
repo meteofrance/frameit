@@ -96,6 +96,9 @@ region:
     # convergence: {max_iterations: 15, tolerance_m: 250.0}
     # motion: {max_iterations: 50, solver: aitken, relaxation: 0.25, tolerance_m: 250.0}
     # sampling: {r80_max_distance_km: 250.0, radial_step_km: 2.5, azimuth_step_deg: 5.0}
+    # Experimental NetCDF surface methods: mslp_centroid or mvc.
+    # mslp_centroid uses MSLP and Earth-relative 10-m winds.
+    # mvc uses MSLP only; radius_km: 90.0 sets the outer variance ring.
     # Alternative experimental method: multifield_vortex:
     # profile: all_no_thick
     # seed: {latitude: -20.0, longitude: 60.0, time: "2026-01-01T00:00:00",

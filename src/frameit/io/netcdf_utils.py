@@ -590,6 +590,11 @@ def _selected_netcdf(files, binding, source, resources, *, engine, chunks, regio
                 elif name in binding.get("interpretation", {}).get("fields", []):
                     dataset = prepared.reset_coords(
                         [field for field in descriptors if field in prepared.coords])
+                elif (tracker_support.get("method") in {"mslp_centroid", "mvc"}
+                      and name in tracker_support["inputs"]):
+                    # Header validation may attach a height on a separate support view.
+                    # The tracker still needs the effective metadata on its native values.
+                    dataset[name].attrs = dict(prepared[name].attrs)
                 vertical = record["vertical"]
                 if vertical is not None:
                     vertical_dims.add(vertical["dimension"])

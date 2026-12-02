@@ -413,7 +413,7 @@ def _utrack_checkpoint(conf):
             "check region.tracker.weights_file"), "E1502")
 
 
-def _utrack_horizontal_identity(source, record):
+def _tracker_horizontal_identity(source, record, method):
     from frameit.core.preflight import _metadata_id
 
     grid = source["native_grids"][record["grid_id"]]
@@ -421,8 +421,8 @@ def _utrack_horizontal_identity(source, record):
         return grid["grib_grid_section"]
     dims = set(grid["dimensions"]) - {"isobaric"}
     if len(dims) != 2:
-        raise ValueError("UTrack requires a two-dimensional horizontal grid")
-    return _metadata_id("utrack_grid_", {
+        raise ValueError(f"{method} requires a two-dimensional horizontal grid")
+    return _metadata_id("tracker_grid_", {
         "dimensions": {dim: grid["dimensions"][dim] for dim in dims},
         "coordinates": {name: coord for name, coord in grid["coordinates"].items()
                         if coord["dimensions"] and set(coord["dimensions"]) <= dims},
@@ -451,7 +451,7 @@ def _utrack_vertical_label(name, attrs):
                                               "height_above_mean_sea_level", "surface_altitude"})
 
 
-def resolve_tracker_support(conf, source):
+def resolve_tracker_support(conf, source, *, resources=None):
     """Resolve existing method inputs from the closed selected metadata pool."""
     from frameit.io.grib_utils import GRIB_PRESSURE_UNITS
     from frameit.processing.requests import _field_axis
@@ -463,6 +463,15 @@ def resolve_tracker_support(conf, source):
 
     method = conf.tracking_method
     utrack = method == "utrack"
+    if method in {"mslp_centroid", "mvc"}:
+        from frameit.io.loader import DatasetResources
+
+        from .surface_pressure_inputs import resolve_surface_tracker_support
+
+        if resources is not None:
+            return resolve_surface_tracker_support(conf, source, resources)
+        with DatasetResources() as owned:
+            return resolve_surface_tracker_support(conf, source, owned)
     if utrack:
         require_utrack_source(source["model"], source["format"])
         _utrack_checkpoint(conf)
@@ -624,7 +633,8 @@ def resolve_tracker_support(conf, source):
                                     or convert_units(xr.DataArray(
                                         coord["values"], attrs=meta), "distance").item() != 10.):
                                 raise ValueError(f"UTrack {name} requires 10 m above-ground wind")
-            horizontal.update(_utrack_horizontal_identity(source, r) for r in gridded_records.values())
+            horizontal.update(_tracker_horizontal_identity(source, r, "UTrack")
+                              for r in gridded_records.values())
         inputs[name] = selector
     if utrack and len(horizontal) != 1:
         raise ValueError("UTrack winds and vorticity must share the same horizontal grid")

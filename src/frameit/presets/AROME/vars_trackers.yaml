@@ -20,6 +20,13 @@ requested_variables_by_method:
     surface:
       variables: ["u10", "v10", "prmsl"]
 
+  mslp_centroid:
+    surface:
+      variables: ["prmsl", "u10", "v10"]
+  mvc:
+    surface:
+      variables: ["prmsl"]
+
   other_method:
     isobaric:
       variables: ["u", "v", "z", "pv"]
@@ -45,6 +52,5 @@ requested_variables_by_method:
       level_selection: "values"                # ou "values" "indices"; "all"
       level_values:  [850]         # if level_selection = "values" 
       level_indices: []  
-
 
 
