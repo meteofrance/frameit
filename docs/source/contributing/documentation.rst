@@ -60,6 +60,12 @@ of scientific validity or human scientific approval.
 Write troubleshooting entries in very simple English. Cover one problem
 in one context. Name the exact file, setting or command to check, what
 to do next, and how to tell the fix worked. Cut filler and vague advice.
+Each code or symptom must be understandable when opened directly or in the
+interactive issue detail. Include the request or run directory argument
+in check commands, name the relevant report/record fields, and link the
+specific method or configuration contract. Preserve the distinction between
+errors, warnings, deferred checks and recorded completion states.
+Keep existing code and symptom anchors when revising headings.
 When adding a code, test the message and add its help entry and code-index
 link in the same change. Never reuse a code for a different cause.
 

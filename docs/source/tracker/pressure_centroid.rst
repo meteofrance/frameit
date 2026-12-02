@@ -1,52 +1,66 @@
 Adaptive pressure centroid
 ==========================
 
-Select ``region.tracker.method: pressure_centroid`` to use the adaptive pressure-deficit
-centroid of Nguyen, Molinari and Thomas (2014), DOI
-``10.1175/MWR-D-14-00044.1``. The numerical choices and coupled motion solver
-are specified below. This is an independent implementation, not a bitwise
-reproduction of the authors' analysis code.
+Select ``region.tracker.method: pressure_centroid`` to calculate a continuous
+centre from the pressure deficit at 2,000 m. FrameIt implements the adaptive
+centroid of `Nguyen, Molinari and Thomas (2014)
+<https://doi.org/10.1175/MWR-D-14-00044.1>`_ with the numerical choices and
+motion solver specified below. It is an independent implementation, not a
+bitwise reproduction of the authors' analysis code.
 
-Use this method only with at least two increasing times and valid input coverage
-of the full 500-km environmental-pressure ring. The extraction box does not limit
-tracking reads. See `Configuration defaults`_ for controls and
-`Inputs and supported grids`_ for the required fields.
-For coupled runs, at least two times must remain in the tracker's actual centre
-association; two atmospheric input times alone are insufficient.
+Use this method with at least two strictly increasing associated centre times,
+valid support for the full 500-km environmental-pressure ring and the winds
+needed to determine the integration radius. The extraction box does not limit
+tracking reads. For coupled runs, two atmospheric input times alone are
+insufficient if the selected association retains fewer than two.
+
+Choose `AROME pressure-level inputs`_ or `Meso-NH native-level inputs`_.
+The Meso-NH extension has synthetic numerical checks; full-domain real-MNH
+and mountainous-mask qualification remain open. See `Configuration defaults`_
+and `Method`_ for the settings and equations.
 
 .. figure:: ../_static/figures/pressure-centroid-method.svg
    :target: ../_static/figures/pressure-centroid-method.svg
    :width: 540px
    :alt: Schematic showing environmental pressure sampled on a 500-km ring, pressure-deficit weighting inside a smaller region, and an updated centre with adaptive integration radius.
 
-   Method schematic, not a computed cyclone result. The environmental reference
-   ring and adaptive integration region have different purposes and sizes.
+   Method schematic, not a computed cyclone result. Pressure sampled at
+   2,000 m on the full 500-km ring defines the environmental reference. The
+   wind structure determines the adaptive integration radius, twice R80.
 
-Inputs and supported grids
---------------------------
+.. _inputs-and-supported-grids:
 
-The AROME preset requests MSLP, 10-m winds, and U, V and geopotential at all
-available isobaric levels. At least two strictly increasing valid times are
-required. The grid must be stationary, uniformly spaced latitude/longitude;
-descending axes and longitude wrapping are supported. Winds must have
-eastward/northward components (Earth-relative: U positive eastward, V positive
-northward), with no storm velocity subtracted from the supplied winds; see
-:ref:`wind-component-directions`. They are normalized to metres per second.
-Pressure inputs normalize to Pa while exported ``environment_hpa`` remains hPa.
+AROME pressure-level inputs
+---------------------------
 
-U and V are interpolated linearly in geopotential height to 2,000 m;
-pressure is interpolated logarithmically. Geopotential is divided by
-9.80665 m s-2. There is no vertical extrapolation. An exact endpoint uses
-the endpoint value without requiring a finite zero-weight neighbour.
+Use AROME NetCDF or GRIB with a stationary, uniformly spaced
+latitude/longitude grid. Descending axes and longitude wrapping are supported.
+Provide these fields, whether or not they are selected for export:
+
+* MSLP ``prmsl`` and 10-m winds ``u10`` and ``v10`` for the initial search.
+* ``u``, ``v`` and geopotential ``z`` on matching available ``isobaric`` levels.
+  At least two distinct pressure levels are required.
+
+Winds must have eastward/northward components with no storm velocity subtracted
+from the supplied winds, and are normalized to metres per second. See
+:ref:`wind-component-directions` for the convention. Pressure inputs normalize
+to Pa; exported ``environment_hpa`` uses hPa.
+
+Geopotential divided by :math:`g_0=9.80665\,\mathrm{m\,s^{-2}}` gives
+geopotential height. U and V are interpolated linearly in geopotential height to
+2,000 m; pressure is interpolated logarithmically. There is no vertical
+extrapolation. An exact endpoint uses its value without requiring a finite
+zero-weight neighbour.
 
 Meso-NH native-level inputs
 --------------------------------------------------
 
 ``model: mesonh`` supports NetCDF native-level inputs on a stationary regional
 structured grid, including projected grids with two-dimensional geographic
-coordinates. The existing grid-spacing support limits still apply (see
-:doc:`/user_guide/configuration_file`). Native ``ni``, ``nj`` and ``level``
-coordinates and at least two increasing times are required.
+coordinates. The grid-spacing support limits still apply; see
+:doc:`/user_guide/configuration_file`. Native ``ni``, ``nj`` and ``level``
+coordinates and at least two increasing times are required. Representative real
+DIAG files, projections and mountainous masks still need qualification.
 
 The tracker needs these quantities even when they are not exported:
 
@@ -104,8 +118,10 @@ Pressure and winds are interpolated to **2,000 m altitude above mean sea level**
 using linear wind and log-pressure interpolation. Finite height columns must
 be strictly monotone. Missing heights invalidate the column; nonpositive
 absolute pressure is an error. Missing brackets remain missing: no vertical
-extrapolation or substitution of sea-level pressure is performed. Required
-reference-ring/R80/integration samples must remain valid.
+extrapolation or substitution of sea-level pressure is performed. Every
+reference-ring and R80 sample must be finite. The integration itself uses finite
+native pressure points, with the minimum count and deficit requirement specified
+in `Method`_.
 
 MNH geometric altitude and AROME geopotential height are distinct definitions,
 recorded in track metadata; numerical equivalence is not assumed.
@@ -142,51 +158,36 @@ your MNH/SURFEX version when they are absent. Do not change the simulated surfac
 physics just to satisfy the tracker. These recipes are version-specific; other
 MNH versions need their corresponding documentation.
 
-Missing-input errors list the missing quantities, affected file/times and the
-MNH preparation settings above. Check regenerated inputs with:
+Missing-input errors list the missing quantities, affected files/times and the
+MNH preparation settings above. Generate a request for the regenerated inputs:
 
 .. code-block:: bash
 
    frameit init mesonh --tracking pressure_centroid --output mnh.yaml
+
+Edit the source paths, wind declarations, requested products and output
+directory in ``mnh.yaml`` before checking:
+
+.. code-block:: bash
+
    frameit validate mnh.yaml
    frameit config show mnh.yaml --effective
 
-Edit the generated paths before validation. A complete example is
-``example/config_file/conf_pressure_centroid_mnh.yml``.
-
-Method
-------
-
-Initial guesses follow sequential 100-km MSLP search windows and 50-km
-wind-minimum refinement windows, converted to index half-widths using the
-resolved native grid spacing. The 2-km pressure minimum is searched within
-100 km in index space around each MSLP minimum.
-
-Each evaluation first converges a 100-km pressure-deficit centroid. Environmental
-pressure is the bilinearly sampled mean over 180 bearings on a 500-km WGS84
-ring. AROME native-cell weights are positive pressure deficits multiplied by
-cos(latitude). MNH uses positive pressure deficits multiplied by nodal areas:
-each native quadrilateral distributes one quarter of its WGS84 polygon area
-to each mass-point vertex. This is a nodal quadrature, not a conservative
-regridding claim. MNH horizontal sampling inverts the bilinear mapping within
-native quadrilaterals in unwrapped geographic coordinates; cell connectivity is
-retained and extrapolation is disabled. Cell edges are represented as straight
-segments in those coordinates, an approximation to the native map projection.
-Folded, concave or degenerate cells are rejected. Regional grids must span less
-than 180 degrees longitude and exclude the poles. Integration and centre updates
-use exact WGS84 geodesics.
-The inner solver allows 40 steps with a 100-m tolerance, requires 16 finite
-cells, and rejects steps exceeding 200 km.
-
-The adaptive integration radius is twice the innermost rising crossing of
-80 percent of the maximum azimuthal-mean cyclonic tangential wind. Winds
-are storm-motion-relative and use the terminal-forward geodesic basis.
-Motion uses central time differences and one-sided endpoint differences.
-The outer solver couples motion and centres across the entire time sequence.
-Convergence always uses the full, unrelaxed displacement residual.
+The repository example ``example/config_file/conf_pressure_centroid_mnh.yml``
+includes a model-grid crop and public track.
 
 Configuration defaults
 ----------------------
+
+For AROME, generate a starter with:
+
+.. code-block:: bash
+
+   frameit init arome --tracking pressure_centroid --output arome-centroid.yaml
+
+Edit its source format, paths, wind declarations, products and output directory.
+The tracking inputs are selected independently of the exported levels.
+The following controls apply to both model representations:
 
 .. code-block:: yaml
 
@@ -204,24 +205,117 @@ Configuration defaults
          radial_step_km: 2.5
          azimuth_step_deg: 5
 
+``convergence`` controls the adaptive-radius iterations; ``motion`` controls
+the coupled solution across all times. ``sampling`` controls the R80 wind
+profile, not the 500-km pressure reference ring. Select
+``products.track: true`` to publish the reusable track with diagnostics.
+
+Use the same validation and effective-configuration checks shown for Meso-NH.
+The repository example ``example/config_file/conf_pressure_centroid.yml``
+also requests polar output; select only the products needed for your analysis.
+
+Method
+------
+
+Initial positions
+~~~~~~~~~~~~~~~~~
+
+Find the global MSLP minimum at the first time. At later times, search around
+the previous surface wind-refined position. The MSLP search and wind-minimum
+refinement use fixed physical half-widths of 100 and 50 km respectively,
+rounded up to native index half-widths using the resolved grid spacing.
+At each time, the initial centroid position is the minimum pressure at
+2,000 m in a 100-km index half-width around the MSLP minimum. A search window
+without a finite candidate fails.
+
+Pressure reference and centroid displacement
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+At each candidate centre, bilinearly sample pressure at 2,000 m on a
+500-km WGS84 ring at 180 bearings, 2° apart. Their arithmetic mean is
+:math:`P_{500}`. A nonfinite ring sample invalidates this evaluation.
+For finite native pressure points :math:`i` within the current integration
+radius, use
+
+.. math::
+
+   w_i=A_i\max(P_{500}-p_i,0).
+
+Here :math:`p_i` is pressure at 2,000 m in Pa. The weight factor :math:`A_i`
+is :math:`\cos\phi_i` on the regular AROME grid, where :math:`\phi_i`
+is latitude. For Meso-NH it is nodal area: each native quadrilateral assigns
+one quarter of its WGS84 polygon area to each mass-point vertex. This is
+nodal quadrature and does not imply conservative regridding.
+
+Let :math:`d_i` be WGS84 distance in metres from the current centre to point
+:math:`i`, and :math:`\alpha_i` its initial bearing clockwise from north.
+The weighted eastward and northward displacement is
+
+.. math::
+
+   (\Delta E,\Delta N)=
+   \frac{\sum_i w_i d_i(\sin\alpha_i,\cos\alpha_i)}{\sum_i w_i}.
+
+Update the centre along the WGS84 geodesic in this displacement direction.
+There must be at least 16 finite native pressure points and a positive total
+pressure deficit. Nonfinite interior pressure points are omitted from this
+sum. This finite-subset integration is distinct from the complete pressure-ring
+and R80 sample requirements. The sensitivity of centres to masks and terrain
+remains unqualified on representative real inputs.
+
+Each centroid calculation allows 40 steps, accepts a displacement below
+100 m and rejects a step exceeding 200 km. First converge this calculation
+with a fixed 100-km integration radius.
+
+Meso-NH horizontal sampling inverts the bilinear mapping within native
+quadrilaterals in unwrapped geographic coordinates. Cell connectivity is
+retained and extrapolation is disabled. Cell edges are represented as straight
+segments in those coordinates, an approximation to the native map projection.
+Folded, concave or degenerate cells are rejected. Regional grids must span less
+than 180° longitude and exclude the poles. Integration and centre updates use
+WGS84 geodesics.
+
+Adaptive radius and storm motion
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+At the updated centre, calculate the azimuthal mean cyclonic tangential wind
+at 2,000 m using the local terminal-forward geodesic bearing. Subtract the
+estimated storm translation from the sampled east/north winds for this
+calculation. Cyclonic tangential wind is positive clockwise south of the
+equator and counterclockwise north of it.
+
+Use the radial and angular settings given above (default radii 2.5 to
+250 km at 2.5-km spacing, bearings every 5°). All R80 wind samples must be
+finite. Find the first rising crossing of 80% of the positive azimuthal-mean
+wind maximum, before its peak, and interpolate linearly between the bracketing
+rings. This radius is :math:`R_{80}`. Repeat the pressure-centroid calculation
+with integration radius :math:`2R_{80}` and update R80 until the adaptive
+centre displacement meets ``convergence.tolerance_m`` within its iteration
+limit.
+
+Motion is the WGS84 displacement between neighbouring times divided by their
+elapsed time (central differences, one-sided at endpoints), expressed in
+east/north components. The outer solver updates the centres and motion
+estimates across the entire time sequence. Convergence uses the maximum
+full, unrelaxed geodesic displacement between the current centres and their
+calculated targets, not the smaller relaxed step.
+
 ``fixed`` selects fixed geodesic relaxation. ``aitken`` starts with a full
 update, clamps estimated relaxation to 0.15–1.5, guards residual growth,
 temporarily falls back to fixed relaxation when stalled, and backtracks up
 to three times after invalid accelerated evaluations.
 
-A complete run configuration is provided in
-``example/config_file/conf_pressure_centroid.yml``. Set its input and output
-directories and run ``frameit run example/config_file/conf_pressure_centroid.yml``.
-
 Missing reference-ring or R80 samples, unresolved R80 crossings, insufficient
 finite integration cells, absent pressure deficits and nonconvergence raise
 explicit errors. There is no local-reference or fixed-radius fallback.
+Internal motion subtraction here does not alter exported winds.
 
 Outputs
 -------
 
-The track NetCDF preserves continuous ``longitude`` and ``latitude``. Integer ``cx`` and
-``cy`` identify the nearest WGS84 native grid cell for Cartesian extraction;
+When requested, the public track NetCDF preserves continuous ``longitude`` and
+``latitude``. Integer ``cx`` and ``cy`` identify the nearest WGS84 native grid
+point for Cartesian extraction on the tracking grid;
 ``grid_center_offset_m`` records the resulting offset. Kinematics and polar
 origins use continuous centres. Diagnostics include ``r80_km``, ``radius_km``,
 ``environment_hpa``, ``iterations``, ``motion_residual_m``,
@@ -231,6 +325,8 @@ forward differences. Global attributes record the implementation and settings.
 MNH attributes record pressure/height/wind sources, height reference, vector frames
 and rotation, quadrilateral interpolation and nodal area weighting under method
 ``frameit_mnh_native_v1``. Resolved inputs also appear in ``run-provenance.yaml``.
+The separate ``records/trajectory.nc`` saves the centres used for extraction.
+See :doc:`../user_guide/output_files`.
 
 Troubleshooting reference-ring coverage
 ----------------------------------------
@@ -249,9 +345,23 @@ support the motion-coupled track.
 Dedicated verification
 ----------------------
 
-Synthetic vortex, interpolation, solver and sub-grid integration checks establish
-bounded numerical behavior. Scientific comparisons still need full-domain inputs
-covering the 500-km ring; a small cropped example is insufficient.
+The shared numerical kernel and AROME input path have synthetic verification
+cases for linear wind and log-pressure interpolation, missing vertical brackets,
+longitude wrapping and ring coverage. The cases in ``test_pressure_centroid.py``
+also check:
+
+* R80 of a prescribed translating vortex in both hemispheres: 23.6 km within
+  0.2 km.
+* Recovery of a prescribed symmetric pressure centre from an offset initial
+  guess: less than 100 m geodesic error.
+* Rejection when the full unrelaxed motion residual remains above its tolerance,
+  including when the relaxed step is small.
+* Continuous centres, native indices, solver residuals, unit conversion and a
+  NetCDF readback.
+
+These are test cases for the stated implementation. They do not estimate
+real-storm accuracy. Scientific comparisons need full-domain inputs covering
+the 500-km ring; a small cropped example is insufficient.
 
 MNH method record and qualification status
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -291,10 +401,12 @@ MNH method record and qualification status
 Known limitations
 ------------------
 
-* Complete reference-ring, R80 and integration support is required; no partial-ring,
-  local-pressure, fixed-radius, vertical-extrapolation or MSLP fallback is used.
+* Complete finite reference-ring and R80 support is required. Integration uses
+  the finite native pressure subset with at least 16 points and positive total
+  deficit. No partial-ring, local-pressure, fixed-radius, vertical-extrapolation
+  or MSLP fallback is used.
 * At least two increasing times are needed. Unresolved R80, insufficient deficits
   and nonconvergence fail explicitly.
 * Continuous centres define polar origins; native Cartesian crops remain grid-aligned.
-* Synthetic checks do not establish real-MNH accuracy, mountainous-mask robustness
-  or independent scientific acceptance.
+* Real-data sensitivity to terrain and masks remains unresolved, including
+  full-domain real-MNH accuracy and independent scientific review.

@@ -48,15 +48,16 @@ frameit init arome
 3. Check and run:
 
 ```bash
-frameit inspect frameit.yaml
-frameit validate frameit.yaml --schema-only  # Opens no datasets
-frameit validate frameit.yaml
+frameit inspect frameit.yaml --cli
+frameit validate frameit.yaml --schema-only --cli  # Opens no datasets
+frameit validate frameit.yaml --cli
 frameit config show frameit.yaml --effective
 frameit run frameit.yaml
 ```
 
-The terminal explorer inspects one file per source. Use `inspect --cli` or
-`inspect --json` for the full inventory. Validation may also read required
+The text inspection reports the full inventory. Run `frameit inspect frameit.yaml`
+on its own for the sample-file terminal explorer; press `q` to leave it.
+Validation may also read required
 static support; requested field values are read during execution. See
 [Quick start](https://meteofrance.github.io/frameit/getting_started/quick_start.html) for CLI tips.
 

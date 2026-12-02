@@ -1,8 +1,36 @@
 Missing values and run status
 =============================
 
-Zero is a physical value. Missing source data, unsupported geometry, rejected
-interpolation and an incomplete run describe different conditions.
+Check whether the run published the product you requested, then examine its
+field-specific masks and quality flags. A physical zero, a missing value and
+an incomplete run describe different conditions.
+
+.. _run-completion-is-a-separate-check:
+
+Check the run status
+--------------------
+
+Read ``run-status.yaml`` after a normal process exit, or use
+``frameit status <output.directory>``. ``completed`` records a finished
+requested execution. An accepted shortened track is ``incomplete``; the default
+``region.tracker.on_incomplete: error`` rejects that prefix before export.
+A missing final status or ``failed`` state does not establish completion.
+The ``status`` command can return success for an accepted incomplete run:
+check the recorded state explicitly.
+
+Use ``products`` for the inventory of published files, ``planned_products`` for
+the original plan and ``pending`` for unresolved steps or cleanup. An input-close
+failure marks the run failed with cleanup pending; complete earlier products can
+also survive an interruption. Check the captured request, effective configuration
+and provenance before reusing those products. A last-recorded ``running`` state
+does not establish that a process is still alive.
+
+Use a fresh output directory for a retry. Never remove a lock while its writer
+is alive. See :doc:`../user_guide/output_files`, :doc:`../getting_started/hpc`
+and :doc:`../troubleshooting`.
+
+Read missing data and interpolation flags
+-----------------------------------------
 
 .. figure:: ../_static/figures/missing-zero.svg
    :target: ../_static/figures/missing-zero.svg
@@ -19,33 +47,19 @@ Meso-NH SEA interpretation has its own documented sentinel/support rules, not a
 dataset-wide replacement of 999. See :doc:`../user_guide/ocean_netcdf`.
 
 Polar outputs distinguish unmapped geometry, missing contributors, insufficient
-valid-weight support and undefined centre directions. Read each field's quality
-flags and coverage with its values; interpolation-weight support is not an area
-fraction. Complete-ring diagnostics reject missing sectors instead of filling
-them with zeros. See :doc:`../polar_projection/xESMF_proj`.
+valid-weight support and undefined centre directions. Read each field's
+``<field>_interpolation_status``, ``<field>_valid`` and
+``<field>_support_fraction`` with its values. Interpolation-weight support is
+not an area fraction. Complete-ring diagnostics require valid samples at
+every direction. See :ref:`coverage-and-validity-outputs` for flag values and
+:ref:`polar-coverage-check` for a worked example.
 
-Run completion is a separate check
-----------------------------------
+Check diagnostic availability and comparability
+-----------------------------------------------
 
 For :doc:`../diagnostics/best_track`, check each metric's availability,
 spatial support and comparability separately. A zero wind radius requires
 complete support and no exceedance. A blank comparison cell can indicate
 missing support, an unqualified temporal statistic or a value below export
-resolution. The canonical NetCDF distinguishes these cases.
-
-Read ``run-status.yaml`` after a normal process exit. ``completed`` records a
-finished requested execution; an accepted shortened track is ``incomplete``.
-Keep ``region.tracker.on_incomplete: error`` to reject that prefix before
-export. A missing final status or ``failed`` state is not success, even when
-some products exist.
-
-An input-close failure marks the run failed and leaves cleanup pending. Complete
-products remain in the inventory; they are not discarded to hide the failure.
-
-Complete earlier files can survive an interrupted run. Inspect the status
-inventory, captured request, effective configuration and provenance before
-reusing them. Planned products are not published products; a last-recorded
-``running`` state does not establish that a process is still alive. Use a
-fresh output directory for a retry; never remove a lock while its writer is
-alive. See :doc:`../user_guide/output_files`, :doc:`../getting_started/hpc` and
-:doc:`../troubleshooting`.
+resolution. Read the canonical `model_best_track.nc output
+<../outputs.html#best-track>`_ for values, bounds and quality flags.

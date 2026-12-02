@@ -1,8 +1,13 @@
 Task guides
 ===========
 
-Generate the small analytical fixtures once, then choose a task. Each guide
-offers equivalent CLI/API execution and a standalone output plot.
+Choose a task from the list below or the `task browser <../guides.html>`__.
+The worked extraction examples use small analytical datasets. Follow
+:doc:`generate_fixtures` once, then work in ``tutorial-data/``. Optional plots
+use ordinary Python readers and Matplotlib.
+
+The best-track comparison needs an eligible completed run. The HPC guide
+uses your site's environment and a representative case.
 
 .. toctree::
    :maxdepth: 1

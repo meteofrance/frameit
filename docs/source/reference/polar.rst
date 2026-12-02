@@ -1,15 +1,20 @@
 Polar sampling
 ==============
 
-Use :doc:`../polar_projection/xESMF_proj` to choose target spacing,
-interpolation and missing-data policy, or interpret quality flags.
-:doc:`../polar_projection/scientific_qualification` defines the analytical
-checks and their limits; they do not establish validity for every real dataset.
+For a worked run, use :doc:`../task_guides/polar_sampling`. Choose the
+scientific settings and checks needed for your data:
 
-For a worked run, use :doc:`../task_guides/polar_sampling`.
+* :ref:`Target spacing and angular sampling <define-the-polar-grid-geometry>`
+* :ref:`Select fields and interpolation <polar-field-options>`
+* :ref:`Missing-data policy <alignment-native-support-and-missing-data>` and
+  :ref:`coverage-and-validity-outputs`
+* :ref:`Experimental radial and tangential winds <explicit-polar-wind-methods>`
+* :doc:`../polar_projection/scientific_qualification`: analytical checks,
+  tolerances and remaining real-data qualification gaps.
 
 .. toctree::
    :maxdepth: 1
+   :hidden:
 
    ../polar_projection/xESMF_proj
    ../polar_projection/scientific_qualification

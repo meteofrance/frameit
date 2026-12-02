@@ -1,12 +1,23 @@
 FA metadata and provenance
 ==========================
 
-Use the descriptors to check what was observed, what you declared and what remains
-unresolved. Read per-file provenance for the complete record; a variable's descriptor
-is only a representative input snapshot.
+Use the evidence for the stage you are checking:
 
-Use :doc:`fa_inputs` to select records and :doc:`fa_baseline` to check support.
-Readable metadata does not establish physical decode eligibility.
+* Before selecting fields, run ``frameit inspect frameit.yaml --json`` and
+  read ``native_descriptor`` under ``data.plan.sources.<id>.fields`` and
+  the individual entries in ``record_inventory``. See :ref:`fa-inspect-first`
+  for the inspection-only request.
+* After execution, check ``run-provenance.yaml`` under
+  ``sources.<id>.fa_decoder.field_observations`` and the decoder JSONL logs
+  for actual scaling and mask observations.
+* In a product, read the JSON ``fa_field_descriptor`` variable attribute
+  together with ``fa_field_descriptor_scope``. It describes a representative
+  input record, not the output crop or every time sample.
+
+See :ref:`fa-field-declarations` for the required scientific declarations and
+:ref:`current-operation-matrix` for supported operations.
+
+.. _fa-descriptor-lookup:
 
 What a field descriptor means
 -----------------------------
@@ -30,12 +41,19 @@ physical/spectral shape. Unprobed encodings, units, coefficient counts, support
 maps, vector bases and field-specific intervals remain unresolved unless supported
 by the selected contract.
 
-Read ``eligibility`` per operation: ``available`` inspection or typed
-``metadata_decode`` does not imply physical ``decode``. ``conditional`` execution
-still needs admitted geometry, explicit field meaning, decode-time scaling checks
-and, for polar output, a selected eligible method. ``blocked`` gives the reason.
-Selected -91/-93/-94 errors remain failures, not metadata classifications.
-Unknown unselected fields remain indexable without physical payload reads.
+Read ``eligibility.decode`` for a physical field. ``conditional`` requires
+supported geometry, explicit field meaning and decode-time scaling checks.
+Polar output also needs an eligible sampling method. ``blocked`` gives the
+reason in ``eligibility.reasons``. Available inspection or conditional typed
+``metadata_decode`` does not establish physical decoding.
+Selected -91/-93/-94 errors still block physical execution.
+
+Public inspection only returns field descriptors for supported source
+inventories. It can record blocked or unknown unselected records without
+reading their physical payloads. An unsupported SURFEX release or packed layout
+instead fails the source inventory (:ref:`E1205 <e1205>`). Structural metadata
+access within the reader is described below; its typed records are not offered
+as physical fields in the public inventory.
 
 Declarations and exact source assertions
 ----------------------------------------
@@ -58,14 +76,19 @@ independently; assertions are retained in resolved YAML, preflight and provenanc
 They neither supply missing producer identity nor override native facts, and are
 separate from the supported-layout check.
 
+.. _fa-structural-metadata:
+
 Structural types are not scientific fields
 --------------------------------------------
 
 The observed layout identifier ``arome-47-surfex-8.1-observed-v1`` requires
 ``PROGRAM=AROME, VERSION=8, BUG=1, MASDEV=47, BUGFIX=0`` together. It describes
 evidenced structure, not an independently reviewed physical-field catalogue.
-SURFEX physical execution also requires complete, consistent source/FBUF records,
-dense ``PACK=0/X1`` dimensions and matching state/header clocks.
+SURFEX physical execution also requires complete, consistent source and FBUF
+directory records, dense ``PACK=0/X1`` dimensions and matching state/header
+clocks. The directory consists of the ``SFX._FBUF_`` entries ``SIZE``, ``NAME``,
+``TYPE``, ``MASK``, ``DIM1`` and ``DIM2``. They describe record identities,
+native types, support labels and sizes.
 
 Native structural types include ASCII character ``C0``, integer ``N0``/directory
 ``N1`` words, 0/1 logical ``L0``, real ``X0`` and the mixed date/IEEE-seconds
@@ -76,7 +99,7 @@ zeroes or invalid JSON numbers. Unsupported types, lengths, contradictory
 directories or unmatched releases fail before selected typed reads.
 
 Required inventory/source/directory/clock reads do not decode horizontal physical
-arrays. Optional selected typed reads are bounded to 4096 words; required
+arrays. The reader's internal selected typed reads are bounded to 4096 words; required
 structural columns/header reads are bounded to 100000 words, and the inventory
 to 100000 records. These internal limits do not relax source ``reader.max_points``.
 No arbitrary typed physical arrays, character-array products, packed support maps
@@ -105,6 +128,8 @@ is not independent per-field sampling proof. Original records/indices survive
 selection; see :doc:`fa_atmosphere`. No pressure/height or full-level mean is
 diagnosed by retaining coefficients.
 
+.. _fa-scaling:
+
 Scaling and masks after decoding
 --------------------------------
 
@@ -113,6 +138,10 @@ the embedded GRIB2 centre-85 local-section-1 message. EPyGrAM is the sole physic
 decoder; the worker's bundled ecCodes C library inspects the encoded metadata.
 This adds a selected-record read bounded to ``2 * max_points + 4096`` words,
 not a full-archive scan.
+
+Check ``scaling.status`` and ``scaling.fallback`` in the
+:ref:`recorded decoder observations <fa-recorded-provenance>`. For unresolved
+scaling, see :ref:`E1206 <e1206>`.
 
 ``scaling.status: encoded`` records the native mantissa/exponent, their
 ``divisor = FMULTM * 10**FMULTE`` and effective ``multiplier = 1 / divisor`` with
@@ -125,9 +154,12 @@ with ``allow_unscaled: true``. Units/time/support still need their declarations.
 The warning ``has no encoded FMULTM and FMULTE`` can occur despite encoded factors:
 the published CNRM implementation emits it for unknown parameter 255 separately
 from reading them. Observed factors take precedence; the warning stays logged.
-If factors cannot be observed, the warning fails execution by default.
-An explicitly justified ``allow_unscaled: true`` permits an unverified
-``identity_explicit_opt_in`` fallback; it does not establish physical scaling.
+If factors cannot be observed, the warning fails execution by default
+(``scaling.status: missing``). Only with producer evidence for this record,
+an explicit ``sources.<id>.field_metadata.<field>.allow_unscaled: true``
+permits the unverified ``scaling.fallback: identity_explicit_opt_in``.
+Permission is distinct from a fallback actually used and does not establish
+physical scaling.
 Other encodings retain ``not_exposed`` when no warning is emitted: absence of a
 warning is not proof of identity scaling.
 
@@ -164,26 +196,31 @@ distinct. Unsupported support-map reconstruction is not replaced by guessed zero
 
 Helpers retain their own definition/sample policy and exclude inherited parent
 GRIB overrides only in the child. Custom FA definition-table loading is not an
-adapter option. Native decoder/producer revision, matched definitions and trusted
-values/masks are needed to resolve scaling uncertainty; see :doc:`fa_environment`.
+adapter option. To investigate scaling uncertainty, obtain the native
+decoder/producer revision, matched definitions and trusted values/masks.
+
+.. _fa-recorded-provenance:
 
 Read the recorded provenance
 ----------------------------
 
-Per-file preflight and ``fa_inputs`` retain descriptors, ``expected_source``,
-producer/version tags, clocks, geometry and actual backend versions.
-``geometry_contract`` records library axes/CRS/native zones, origin translation
-and Earth-model evidence; ``horizontal_header_signature`` is a library-derived
-JSON signature, not a vertical, quantity or content-checksum contract.
+The inspection and validation inventory's native grid entries retain the
+library geometry under ``fa_header.epygram``; see :ref:`fa-grid-evidence`
+for axes, CRS, native zones and Earth-model evidence. A horizontal grid
+identity does not identify the vertical grid, quantity or source contents.
+In ``run-provenance.yaml``, the ``sources.<id>.fa_inputs`` entries retain
+native record descriptors, source assertions, reference/valid times,
+zone and Earth-radius decisions, and decoder-log paths.
 
-``backend`` and ``backend_versions.FA_backend`` identify effective ``epygram``;
-``requested_backend`` / ``FA_backend_requested`` retain the request.
-Parent GRIB versions and worker-native versions are separate observations.
+Within ``sources.<id>.fa_decoder.backend_versions``, ``FA_backend`` identifies
+the actual ``epygram`` backend and ``FA_backend_requested`` retains the
+request. Parent GRIB and worker-native versions are separate observations.
 
-Decoder JSONL logs retain individual requests and post-read mask/scaling facts.
-``fa_decoder.field_observations`` summarizes the last descriptor per source
-basename/record; ``payload_reads`` records the actual library/accessor/resource
-class/read-only mode after a selected payload call. A successful accessor call
+The ``logs/fa-decoder-*.jsonl`` files retain individual requests and post-read
+mask/scaling facts. Within ``sources.<id>.fa_decoder`` in ``run-provenance.yaml``,
+``field_observations`` summarizes the last descriptor per source basename/record;
+``payload_reads`` records the actual library/accessor/resource class/read-only
+mode after a selected payload call. A successful accessor call
 is not scaling approval: the scaling guard can fail afterward. Summaries are not
 content hashes or combined multi-time/mask statistics.
 
@@ -199,17 +236,14 @@ variable, ordinary Python readers can inspect it without FrameIt:
    import json
    import xarray as xr
 
-   with xr.open_dataset("products/SIMU.surface.model_grid.nc", engine="netcdf4") as ds:
+   with xr.open_dataset("results/coupled-surface/products/coupled-surface.surface.model_grid.nc",
+                        engine="netcdf4") as ds:
        descriptor = json.loads(ds["SFX.T2M"].attrs["fa_field_descriptor"])
        print(descriptor["units"], descriptor["scaling"], descriptor["sampling"])
        print(ds["SFX.T2M"].attrs["fa_field_descriptor_scope"])
 
-Adapt the path/field to the product inventory. Source size/mtime checks mean
-freshness, not checksum/corruption verification. Per-product atomic publication
-does not make a multi-product transaction; inspect final status and incomplete
-steps as described in :doc:`output_files`.
-
-Release-matched physical definitions, trusted real values/masks and scientific
-review are still required. Unresolved layouts/types, native errors, scaling,
-intervals and spectral/vector/vertical conventions retain the limits in
-:doc:`fa_baseline`.
+This path is from the :ref:`named-source FA example <fa-named-source-request>`;
+adapt it and the field to your product inventory. Source size/mtime checks
+establish freshness, not checksum/corruption verification. Check final status
+and incomplete steps as described in :ref:`output-status-and-readers`.
+See :doc:`fa_baseline` for the real-producer evidence still needed.

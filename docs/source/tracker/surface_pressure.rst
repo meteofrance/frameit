@@ -1,11 +1,21 @@
 Surface pressure tracking
 =========================
 
-``mslp_centroid`` weights positions by their mean sea-level pressure (MSLP)
-deficit. ``mvc`` finds the position about which MSLP is most azimuthally
-symmetric. Both are experimental, opt-in implementations for AROME and Meso-NH
-NetCDF. They use the stored MSLP, which can be sensitive to how the producer
-reduces pressure to sea level over terrain.
+Both methods are experimental, opt-in implementations for AROME and Meso-NH
+NetCDF. Choose according to your fields and domain coverage:
+
+* :ref:`mslp_centroid <mslp-centroid>` weights positions by mean sea-level
+  pressure (MSLP) deficit and uses collocated Earth-relative 10-m winds.
+  It requires the full 500-km environmental-pressure ring and wind sampling
+  out to 250 km to determine the integration radius.
+* :ref:`mvc <minimum-pressure-variance-centre-mvc>` (minimum pressure variance
+  centre) uses MSLP alone. It searches near the pressure minimum, initially
+  within 15 km, and minimizes the azimuthal pressure variance in rings out to
+  the selected radius (90 km by default).
+
+Both start from the lowest finite MSLP at each time. They do not link competing
+minima between times. Stored MSLP can be sensitive to the producer's reduction
+to sea level over terrain.
 
 Inputs and coverage
 -------------------
@@ -41,6 +51,8 @@ time bounds are rejected; MVC does not calculate a centre of an interval-mean
 pressure field. Pressure and wind samples outside declared CF validity bounds
 are treated as missing. Ambiguous packed validity limits are rejected.
 
+.. _mslp-centroid:
+
 MSLP centroid
 -------------
 
@@ -73,9 +85,11 @@ is at most 0.01° (40 iterations maximum).
 
 The calculation fails if any required pressure or wind sample is missing,
 fewer than three native points contribute, the net pressure deficit is
-nonpositive, or the wind maximum or inward crossing is unresolved. It also
+nonpositive, or the wind maximum or rising crossing is unresolved. It also
 fails if the update leaves its integration disk, reaches or crosses the
 equator, or fails to converge.
+
+.. _minimum-pressure-variance-centre-mvc:
 
 Minimum pressure variance centre (MVC)
 --------------------------------------
@@ -105,7 +119,7 @@ from the nominal native spacing. Compare points on the resulting local
 east/north lattice inside the search circle, using bilinear samples from the
 original field throughout. Repeat until the candidate spacing is at most
 250 m. That spacing is a numerical search setting, not a position uncertainty.
-Skip a candidate if a required ring cannot be sampled in full. The fix fails
+Skip a candidate if a required ring cannot be sampled in full. Centre finding fails
 if no candidate at a stage has complete finite support, the nominal native
 spacing exceeds 15 km, or the native eye search has fewer than two grid points.
 A storm whose eye centre lies outside the initial neighbourhood may not be
@@ -117,7 +131,7 @@ timestamp with these sampling settings.
 Run and interpret a track
 -------------------------
 
-Generate a commented starter for either method:
+Generate a starter for the method you selected:
 
 .. code-block:: bash
 
@@ -127,8 +141,9 @@ Generate a commented starter for either method:
 Use ``arome`` instead of ``mesonh`` for AROME NetCDF. These starters select an
 MSLP crop; the centroid includes a wind-pair declaration and MVC exposes
 ``radius_km: 90``. Set the source paths, verify the declarations and use a
-separate output directory for each method. For a track-only run, replace the
-``products`` section with ``products: {track: true}``.
+fresh output directory for each method. For a track-only run, replace the
+``products`` section with ``products: {track: true}``. To publish a track
+alongside the crop, also select ``track: true`` in ``products``.
 
 .. code-block:: bash
 
@@ -137,7 +152,7 @@ separate output directory for each method. For a track-only run, replace the
 
 Run the same commands with ``mvc.yaml`` for MVC.
 
-The track carries continuous ``longitude`` and ``latitude``, nearest physical
+The public track carries continuous ``longitude`` and ``latitude``, nearest physical
 native indices ``cx`` and ``cy``, and ``grid_center_offset_m``. Cartesian
 extraction on the matching native horizontal grid reuses these WGS84 nearest
 indices; other source grids retain their independent mapping. ``mslp_centroid``
@@ -145,7 +160,11 @@ records ``r80_km``, ``radius_km``, ``environment_hpa`` and ``iterations``; press
 and radius diagnostics describe the final update from its previous guess.
 ``mvc`` records ``pressure_variance`` in Pa², ``radius_km`` and
 ``refinement_spacing_m``. Track attributes record source pressure, methods and
-sampling; resolved inputs also appear in run provenance.
+sampling; resolved inputs also appear in run provenance. See
+:doc:`../user_guide/output_files` for the product and saved centre record.
+
+Numerical checks and scientific limits
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Analytical checks recover the first R80 crossing within 2 km on a 5.5-km
 fixture and agree with an independent signed grid-point centroid across the

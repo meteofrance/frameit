@@ -1,9 +1,10 @@
 Look up an error or warning code
 ================================
 
-Copy the code without the brackets, for example ``E0001``. A code
-starting with ``E`` is an error. A code starting with ``W`` is a
-warning; check what it means before you use the result.
+Enter the code in :doc:`troubleshooting search <../troubleshooting>`,
+or use Ctrl+F on this page to find the code without brackets, for
+example ``E0001``. A code starting with ``E`` is an error. A code
+starting with ``W`` is a warning; check what it means before using the result.
 
 Use the docs for your FrameIt version. A link such as
 ``troubleshooting/start.html#e0001`` starts at the root of those docs:

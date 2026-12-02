@@ -26,25 +26,26 @@ VIEWS = {
     "diagnostics": ("Post-run diagnostics", "diagnostics.js"),
     "troubleshooting": ("Troubleshooting", "issues.js"),
     "atlas": ("Reference atlas", "reference.js"),
-    "yaml": ("YAML anatomy", "reference.js"),
-    "methods": ("Method explorer", "methods.js"),
-    "outputs": ("Output explorer", "outputs.js"),
+    "yaml": ("YAML keys", "reference.js"),
+    "methods": ("Methods", "methods.js"),
+    "outputs": ("Outputs", "outputs.js"),
 }
 ISSUE_TOPICS = {
     "start": ("start", "Start & environment", ["Installation guide →", "getting_started/installation.html"]),
-    "configuration": ("configuration", "Configuration", ["Complete YAML reference →", "reference/all_keys.html"]),
-    "inputs": ("inputs", "Input files", ["Input formats →", "reference/inputs.html"]),
-    "fields": ("fields", "Fields & levels", ["Field and level selection →", "reference/vertical_levels.html"]),
-    "time": ("time", "Times & association", ["Time support and association →", "concepts/time_support.html"]),
-    "regions": ("centres", "Regions & tracking", ["Method explorer →", "methods.html"]),
+    "configuration": ("configuration", "Commands and YAML", ["Complete YAML reference →", "reference/all_keys.html"]),
+    "inputs": ("inputs", "Input files and readers", ["Input formats →", "reference/inputs.html"]),
+    "fields": ("fields", "Fields, levels and units", ["Field and level selection →", "reference/vertical_levels.html"]),
+    "time": ("time", "Times and paired sources", ["Time support and association →", "concepts/time_support.html"]),
+    "regions": ("centres", "Regions and tracks", ["Method explorer →", "methods.html"]),
     "polar": ("polar", "Polar sampling", ["Polar sampling reference →", "polar_projection/xESMF_proj.html"]),
-    "run": ("resources", "Resources & execution", ["Resources and execution →", "getting_started/hpc.html"]),
-    "outputs": ("outputs", "Outputs & status", ["Output explorer →", "outputs.html"]),
+    "run": ("resources", "Running FrameIt", ["Resources and execution →", "getting_started/hpc.html"]),
+    "outputs": ("outputs", "Output files, status and retries", ["Output explorer →", "outputs.html"]),
     "diagnostics": ("diagnostics", "Post-run diagnostics", ["Diagnostic prerequisites →", "diagnostics.html#best-track"]),
 }
 SYMPTOM_IDS = {
     "missing-values-in-a-polar-result": "missing-polar",
     "no-product-at-the-path-you-expected": "no-product",
+    "checks-are-deferred-1": "checks-are-deferred",
 }
 CODE_HEADING = re.compile(r"^([EW]\d{4})\s*[:—–-]\s*")
 
@@ -59,6 +60,8 @@ def page_section(name):
     for group in ("diagnostics", "troubleshooting"):
         if name == group or name.startswith(group + "/"):
             return group
+    if name.startswith(("developper/", "contributing/")):
+        return "developper/index"
     if name not in ("index", "contents", "search", "genindex"):
         return "atlas"
     return None
@@ -81,7 +84,7 @@ def validate_catalogue(catalogue):
 
     relations = {
         "topics": {"keys": "keys", "output": "outputs"},
-        "keys": {"topic": "topics", "related": "keys"},
+        "keys": {"topic": "topics", "related": "keys", "output": "outputs"},
         "methods": {"keys": "keys"},
         "guides": {"keys": "keys", "area": "guideAreas"},
         "outputs": {"keys": "keys", "topic": "topics"},
@@ -197,6 +200,10 @@ def prepare_article(app, doctree, docname):
     if app.builder.name == "html":
         for image in doctree.findall(nodes.image):
             image.setdefault("loading", "lazy")
+        for table in list(doctree.findall(nodes.table)):
+            wrapper = nodes.container(classes=["table-scroll"])
+            table.parent.replace(table, wrapper)
+            wrapper.append(table)
 
 
 def search_entries(catalogue, issues, articles):
@@ -218,19 +225,23 @@ def search_entries(catalogue, issues, articles):
     for identifier, guide in catalogue["guides"].items():
         area = catalogue["guideAreas"][guide["area"]]
         yield dict(kind="Task", title=guide["title"], detail=f"{area} — {guide['description']}",
-                   terms=" ".join([guide.get("command", ""), guide["note"], *guide["steps"]]),
+                   terms=" ".join([guide.get("command", ""), guide.get("keywords", ""),
+                                   guide["note"], *guide["steps"]]),
                    href=f"guides.html#{identifier}")
     areas = {area: label for area, label, _ in ISSUE_TOPICS.values()}
     for identifier, issue in issues.items():
         yield dict(kind="Troubleshooting", title=f"{issue['code']} · {issue['title']}",
-                   exact=issue["code"], detail=issue["summary"], aliases=issue["aliases"],
+                   exact=issue["code"], detail=issue["summary"],
+                   aliases=[f"{issue['kind']} {issue['code']}", *issue["aliases"],
+                            *(catalogue["keys"][key]["path"] for key in issue["keys"])],
                    terms=" ".join([areas[issue["area"]], issue["text"], *issue["aliases"]]),
                    href=f"troubleshooting.html#{identifier}")
     for identifier, output in catalogue["outputs"].items():
         yield dict(kind="Output", title=output["file"], detail=f"{output['title']} — {output['description']}",
                    terms=f"{output['kind']} {output['format']} {output['note']}", href=f"outputs.html#{identifier}")
         for index, (name, dimensions, units, meaning, *expanded_aliases) in enumerate(output["fields"]):
-            aliases = expanded_aliases[0] if expanded_aliases else name.split(" / ")
+            aliases = [*re.split(r"\s*[/,]\s*", name),
+                       *(expanded_aliases[0] if expanded_aliases else [])]
             yield dict(kind="Output field", title=name, aliases=aliases,
                        detail=f"{output['title']} · {dimensions} · {units} — {meaning}",
                        terms=" ".join([output["file"], *aliases]), href=f"outputs.html#{identifier}--{index}")
@@ -282,7 +293,9 @@ class ReferenceSite:
             return None
         context.update(reference_site=True, site_navigation=NAVIGATION,
                        site_section=page_section(name))
-        context["site_section_label"] = dict(NAVIGATION).get(context["site_section"])
+        context["site_section_label"] = dict([*NAVIGATION, ("developper/index", "Development")]).get(
+            context["site_section"]
+        )
         if name not in VIEWS:
             return None
         title, script = VIEWS[name]
@@ -303,6 +316,10 @@ class ReferenceSite:
             "diagnostics": ("researchPapers", "researchGroups"), "outputs": ("outputs",),
         }.get(name, ()):
             data[group] = catalogue[group]
+        if name in ("atlas", "yaml"):
+            data["outputLabels"] = {
+                identifier: output["title"] for identifier, output in catalogue["outputs"].items()
+            }
         if name == "troubleshooting":
             data["issueAreas"] = {area: label for area, label, _ in ISSUE_TOPICS.values()}
             context["issue_areas"] = data["issueAreas"]

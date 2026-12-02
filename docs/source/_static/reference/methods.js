@@ -1,4 +1,4 @@
-import { data, element, put, relatedKeys, scientificFigure, mountExplorer, revealFragment } from "./common.js";
+import { data, element, put, relatedKeys, scientificFigure, mountExplorer, updateLocation, revealFragment } from "./common.js";
 import { researchSummary, researchReferences } from "./research.js";
 
 const { methods, researchGroups } = data;
@@ -17,16 +17,24 @@ function showMethods() {
     const model = document.getElementById("method-model");
     const format = document.getElementById("method-format");
     const onlyCandidates = document.getElementById("method-candidates");
-    const grid = document.getElementById("method-grid");
+    const centreGrid = document.getElementById("centre-grid");
+    const trackerGrid = document.getElementById("tracker-grid");
     const cards = new Map();
+    const leadingFacts = new Set(["Limits", "Applicability", "Qualification", "Distinction", "Time association"]);
+    let activeId = null;
     for (const [id, method] of Object.entries(methods)) {
+        const provider = method.maturity === "Centre provider";
         const card = element("article", undefined, "panel method-card");
         card.id = id;
         const header = element("div", undefined, "key-top");
         const maturity = element("span", method.maturity, "tag" + (method.maturity === "Experimental" || method.maturity === "Beta" ? " experimental" : ""));
         const availability = element("span", "", "availability");
-        const title = element("h3", method.title);
+        const title = element("h4", method.title);
         title.tabIndex = -1;
+        const titleRow = element("div", undefined, "topic-heading");
+        const fullReference = element("a", "Read full method record →", "primary button-link full-tutorial-link");
+        fullReference.href = method.source;
+        titleRow.append(title, fullReference);
         const selector = element("span", undefined, "method-selector");
         selector.append(element("code", method.selector));
         header.append(selector, maturity, availability);
@@ -35,11 +43,13 @@ function showMethods() {
         const optional = element("div", undefined, "method-expanded");
         optional.append(factsList([
             ["Centre", method.centre],
-            ["Model/format candidates", method.formats.map(pair => pair.replace("/", " · ")).join(", ")],
-            ...method.details,
+            ["Supported model/format combinations", method.formats.map(pair => pair.replace("/", " · ")).join(", ")],
+            ...method.details.filter(([name]) => !leadingFacts.has(name)),
         ]));
         if (researchGroups[id].papers.length) {
-            optional.append(element("h4", "Research references"), researchReferences(id));
+            optional.append(element("h5", "Research references"), researchReferences(id, false));
+        } else if (provider) {
+            optional.append(researchReferences(id));
         }
         if (id === "multifield_vortex") {
             const implementation = element("a", "Inspected NOAA reference implementation (v1.3.0)");
@@ -50,23 +60,37 @@ function showMethods() {
         const related = element("ul", undefined, "key-preview-list");
         related.setAttribute("role", "list");
         relatedKeys(related, method.keys);
-        optional.append(element("h4", "Configuration"), related);
+        optional.append(element("h5", "Configuration"), related);
         const guide = element("a", method.guideLabel || "Related task guide →", "text-link");
         guide.href = method.guide;
-        const fullReference = element("a", "Full method record →", "text-link");
-        fullReference.href = method.source;
         const actions = element("div", undefined, "panel-actions");
-        actions.append(fullReference, guide);
-        optional.append(actions);
-        details.append(element("summary", "Compatibility, method & limitations"), optional);
-        card.append(title, header, description, factsList([
+        actions.append(guide);
+        details.append(element("summary", "Method details and configuration"), optional);
+        card.append(titleRow, header, description, factsList([
             ["Inputs", method.inputs],
-        ]), researchSummary(id), details);
-        grid.append(card);
+            ...method.details.filter(([name]) => leadingFacts.has(name)),
+        ]));
+        if (!provider) card.append(researchSummary(id));
+        card.append(actions, details);
+        (provider ? centreGrid : trackerGrid).append(card);
         cards.set(id, {card, availability, details, title});
+        details.addEventListener("toggle", () => {
+            const url = new URL(location.href);
+            if (details.open && !card.hidden) {
+                activeId = id;
+                if (url.hash === `#${id}`) return;
+                url.hash = id;
+            } else if (url.hash === `#${id}`) {
+                activeId = null;
+                url.hash = "";
+            } else return;
+            history.pushState(null, "", url);
+        });
     }
-    function filter() {
+    function filter(keepRequested = false) {
         let count = 0;
+        let shown = 0;
+        const filtering = Boolean(model.value || format.value);
         for (const [id, entry] of cards) {
             const candidate = methods[id].formats.some(pair => {
                 const [name, input] = pair.split("/");
@@ -74,29 +98,62 @@ function showMethods() {
             });
             if (candidate) count++;
             entry.card.hidden = onlyCandidates.checked && !candidate;
-            entry.availability.hidden = !model.value && !format.value;
-            entry.availability.textContent = candidate ? "Candidate · checks required" : "Unavailable for selection";
+            if (entry.card.hidden) entry.details.open = false;
+            if (!entry.card.hidden) shown++;
+            entry.availability.hidden = !filtering;
+            entry.availability.textContent = candidate ? "Model/format match · checks required" : "Unavailable for selection";
             entry.availability.classList.toggle("unavailable", !candidate);
         }
-        put("method-count", `${count} of ${cards.size} methods or centre providers are candidates`);
-        document.getElementById("method-empty").hidden = !onlyCandidates.checked || count > 0;
+        const matchStatus = filtering ? `; ${count} match input filters` : "";
+        put("method-count", `Showing ${shown} of ${cards.size} centre providers and trackers${matchStatus}.`);
+        document.getElementById("method-empty").hidden = shown !== 0;
+        centreGrid.parentElement.hidden = !centreGrid.querySelector(".method-card:not([hidden])");
+        trackerGrid.parentElement.hidden = !trackerGrid.querySelector(".method-card:not([hidden])");
+        const url = new URL(location.href);
+        for (const [name, value] of [["model", model.value], ["format", format.value], ["candidates", onlyCandidates.checked ? "1" : ""]]) {
+            if (value) url.searchParams.set(name, value);
+            else url.searchParams.delete(name);
+        }
+        const cleared = !keepRequested && cards.get(url.hash.slice(1))?.card.hidden;
+        if (cleared) {
+            activeId = null;
+            url.hash = "";
+        }
+        updateLocation(url, cleared);
     }
+
     function openRequested() {
-        const entry = cards.get(location.hash.slice(1));
-        if (!entry) return;
+        const params = new URLSearchParams(location.search);
+        for (const [control, name] of [[model, "model"], [format, "format"]]) {
+            const value = params.get(name) || "";
+            control.value = [...control.options].some(option => option.value === value) ? value : "";
+        }
+        onlyCandidates.checked = params.get("candidates") === "1";
+        const requested = location.hash.slice(1);
+        if (activeId && activeId !== requested) cards.get(activeId).details.open = false;
+        const entry = cards.get(requested);
+        activeId = entry ? requested : null;
+        filter(true);
+        if (!entry) {
+            revealFragment();
+            return;
+        }
         if (entry.card.hidden) {
             onlyCandidates.checked = false;
-            filter();
+            filter(true);
         }
         entry.details.open = true;
         entry.title.focus();
     }
-    model.addEventListener("change", filter);
-    format.addEventListener("change", filter);
-    onlyCandidates.addEventListener("change", filter);
-    filter();
+    model.addEventListener("change", () => filter());
+    format.addEventListener("change", () => filter());
+    onlyCandidates.addEventListener("change", () => filter());
     openRequested();
+    window.addEventListener("load", () => {
+        if (activeId && document.activeElement === document.body) cards.get(activeId).title.focus();
+    }, {once: true});
     window.addEventListener("hashchange", openRequested);
+    window.addEventListener("popstate", openRequested);
 }
 
 mountExplorer(() => {

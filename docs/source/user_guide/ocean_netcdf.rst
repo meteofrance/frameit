@@ -1,10 +1,22 @@
 Native ocean NetCDF
 ===================
 
-Use ``model: nemo`` or ``model: croco`` to copy supported regional ocean fields
-on their native grids. Select current analysis or polar sampling separately.
-For worked runs, use :doc:`../task_guides/coupled_inputs` and
-:doc:`../task_guides/scalars_and_vectors`.
+Choose the source according to your input files:
+
+* :ref:`NEMO regional NetCDF <ocean-nemo-native>`: ``frameit init nemo`` for
+  native scalars and separately stored components.
+* :ref:`CROCO regional history NetCDF <ocean-croco-native>`:
+  ``frameit init croco`` for native fields, with explicit
+  :ref:`rho/Earth current analysis <ocean-croco-currents>` if supported.
+* :ref:`Embedded SURFEX SEA fields in Meso-NH <ocean-surfex-sea>`:
+  ``model: mesonh`` and the optional ``interpretation: mesonh_surfex_sea``.
+
+Select polar sampling separately. The
+:doc:`coupled-source tutorial <../task_guides/coupled_inputs>` uses analytical
+AROME and CROCO fields; :doc:`../task_guides/scalars_and_vectors` illustrates
+atmospheric vector preparation. Use the requirements below for real ocean files.
+
+.. _ocean-nemo-native:
 
 NEMO regional native scalars
 ----------------------------
@@ -18,10 +30,16 @@ between X/Y spacing and 20% within-axis variability. A spacing override cannot
 bypass them. NetCDF is the base path; FA, GRIB, polar and Zarr dependencies are
 not needed for native scalar extraction.
 
-Use ``frameit init nemo`` for a fixed-box starting configuration and
-``frameit inspect frameit.yaml`` for
-metadata inspection. Set actual paths, fields and geographical centres before
-running. Fixed and prescribed centres need no reference source. Calculated
+Create a fixed-box starter:
+
+.. code-block:: bash
+
+   frameit init nemo
+
+Edit ``sources.ocean.files`` to select your input. Use
+``frameit inspect frameit.yaml`` to discover available fields, levels and clocks.
+Set the field selection, geographical centre, both full crop widths and fresh
+output directory. Fixed and prescribed centres need no reference source. Calculated
 tracking requires an atmospheric source. The ocean uses its own geographical
 lookup with the supplied continuous centres.
 
@@ -68,7 +86,19 @@ introduced. Native clocks are checked before selecting variables, including
 ``time_centered`` stored as an auxiliary data variable rather than a coordinate.
 
 Broader real-data qualification remains open. Native components have the separate
-limits below.
+limits below. After setting the fields, check the request:
+
+.. code-block:: bash
+
+   frameit validate frameit.yaml --cli
+
+Resolve errors and review the warnings and deferred checks before running:
+
+.. code-block:: bash
+
+   frameit run frameit.yaml
+
+Review :ref:`output-status-and-readers`.
 
 Separate native components
 --------------------------
@@ -103,10 +133,15 @@ required source time under the default ``exact`` association.
 Each source performs its own native index lookup. A centre outside a required
 footprint fails rather than substituting an edge point or dropping that time.
 
-``region.sources_coupling_time_association: common`` explicitly reports time
-exclusions for the operation needing association. Select ``preceding_hour``
+``region.sources_coupling_time_association: common`` keeps only shared
+timestamps for the operation needing association. It reports exclusions and
+fails if no timestamps remain. Check ``time_alignment`` in status or provenance
+(:ref:`W1401 <w1401>`, :ref:`E1404 <e1404>`).
+Select ``preceding_hour``
 only for the following admitted comparison convention, not to claim that an
 ocean mean is an atmospheric snapshot.
+
+.. _ocean-preceding-hour:
 
 Preceding-hour association (no interpolation)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -148,6 +183,10 @@ records rather than assuming a coupling label is a native interval centre.
 There is no temporal interpolation, extrapolation, averaging of means or
 nearest-time fallback.
 
+See :doc:`../task_guides/coupled_clocks` for a worked request with the two clocks
+and the omitted-pair check. If the required bounds or temporal meaning are
+unresolved, see :ref:`E1405 <e1405>`.
+
 Optional spatial scalar targets
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -158,15 +197,23 @@ different. Component requests remain gated as described above. Continuous
 bilinear point sampling is not area-conservative or a physical-depth section.
 Polar processing stays optional and is not enabled by the native example.
 
+.. _ocean-croco-native:
+
 CROCO native history scalars
 ----------------------------
 
 CROCO support requires regional ``CROCO history file`` inputs with
 decoded Gregorian ``time``, optional agreeing ``scrum_time``, native rho geography
 ``lat_rho/lon_rho`` on ``(eta_rho, xi_rho)`` and explicit consistent
-``Vtransform=2`` declarations. Use ``frameit init croco``, edit its source request,
-then run ``frameit inspect frameit.yaml``. Adapt the generated paths,
-fields, native level indices and geographical centre to the data. Fixed and
+``Vtransform=2`` declarations. Create the starter:
+
+.. code-block:: bash
+
+   frameit init croco
+
+Edit its input paths, then run ``frameit inspect frameit.yaml``. Adapt the
+fields, native level indices, geographical centre, both full crop widths and
+output directory to the data. Fixed and
 prescribed centres are supported independently or in named-source exact-time runs.
 This does not admit every CROCO release, restart/averaged products, other vertical
 transforms or a producer-specific coupling convention. The NEMO-only
@@ -175,7 +222,9 @@ transforms or a producer-specific coupling convention. The NEMO-only
 Select native ``temp/salt`` under source ``variables.3d`` on ``s_rho`` and
 ``zeta`` under ``variables.2d``.
 Fields genuinely stored on ``s_w`` use a separate group. Do not infer the stored
-location of ``w`` or substitute ``omega`` from their names. Fractional sigma values
+location of ``w`` or substitute ``omega`` from their names. Use the
+:ref:`grouped level selectors <explicit-vertical-groups>` for independent
+``s_rho`` and ``s_w`` selections. Fractional sigma values
 are **dimensionless, not metres**; value selection permits only the documented
 storage/conversion roundoff, not a nearest-level fallback. Sparse/reordered selections retain
 ``s_rho_source_native_index/s_w_source_native_index``. Native rho geography, source
@@ -219,6 +268,12 @@ For example, ``h=20, hc=5, s=-0.5, C=-0.25, eta=1`` gives ``z=-5.3 m``.
 Preserving formula dependencies does not compute a depth diagnostic or validate
 every real regime.
 
+Validate the native request with ``frameit validate frameit.yaml --cli``. If the
+metadata checks pass and the fields and levels are suitable, run
+``frameit run frameit.yaml`` and check :ref:`output-status-and-readers`.
+
+.. _ocean-croco-currents:
+
 Native CROCO faces and current analysis
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -231,9 +286,17 @@ coordinate labels remain available. Rho dimensions use ``y_rho/x_rho``; see
 :ref:`model-grid-coordinate-names` for each field's geography and original-index
 auxiliaries. Copying ocean currents does not make them winds.
 
-An explicit source transform selects rho/Earth analysis for ``u/v`` on ``s_rho``
-or the barotropic ``ubar/vbar`` pair. Declare the stored pair's grid basis and
-the ``angle`` rotation coordinate. This fragment shows one selected component:
+Choose a source transform for rho/Earth analysis of ``u/v`` on ``s_rho``
+or the barotropic ``ubar/vbar`` pair. This method requires regular labelled
+N-1 midpoint faces, declared velocity units, finite rho-point ``angle`` with
+angular units, and static ``mask_rho`` with explicit ``option_0=land`` and
+``option_1=water``. These options establish mask polarity even when a supplied
+``land_binary_mask`` standard name contradicts them; the source declaration is
+retained in provenance. ``CPP-options`` must contain ``MASKING`` and must not
+contain ``WET_DRY``. Wetting/drying is unsupported.
+
+Declare the stored pair's grid basis and the ``angle`` rotation coordinate.
+This fragment shows one selected component:
 
 .. code-block:: yaml
 
@@ -254,12 +317,8 @@ the ``angle`` rotation coordinate. This fragment shows one selected component:
 
 Selecting either analysed component loads its companion without exporting it
 unless requested.
-The method requires regular labelled N-1 midpoint faces, declared velocity units,
-finite rho-point ``angle`` with angular units, and static ``mask_rho`` with
-explicit ``option_0=land`` and ``option_1=water``. These options, not the supplied
-contradictory ``land_binary_mask`` standard name, establish the mask polarity;
-the source declaration is retained in provenance. ``CPP-options`` must contain
-``MASKING`` and must not contain ``WET_DRY``. No wetting/drying support is claimed.
+Validate again after adding the transform. See :ref:`config-transforms` for
+how model-grid field selection and transforms interact.
 
 Absent face masks are derived from the product of the two neighbouring binary
 rho masks. Explicit binary ``mask_u/mask_v`` additionally restrict support where
@@ -316,12 +375,20 @@ declared options rather than querying the old CF name.
 Optional shared point sampling
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-``example/config_file/croco_mesonh.yaml`` demonstrates exact-time named sources,
-different native vertical groups, opt-in SURFEX interpretation and selected
-CROCO rho/Earth currents. Adapt its paths, native indices and illustrative centre
-to the inspected inputs. Omit the ocean's model-grid transforms for unchanged
-native faces. Polar processing is off by default; enabling it uses a
-shared target, separately selected fields, and ordinary optional polar dependencies.
+Download :download:`croco_mesonh.yaml <../../../example/config_file/croco_mesonh.yaml>`
+for independent named sources, the explicit ``common`` time policy, separate
+source-wide native level selections, opt-in SURFEX interpretation and selected
+CROCO rho/Earth currents. Save it in your working directory. Adapt its paths,
+native indices and illustrative centre to the inspected inputs. Omit the ocean's
+model-grid transforms for unchanged native faces. The example requests
+model-grid and track products; polar processing is off.
+
+To add polar sampling, keep the existing requested products and add
+``products.polar`` with ``radius_km`` and explicit eligible field selections
+by source. Set ``shared_grid: true`` there for common target coordinates;
+the default uses source-specific targets. See :ref:`config-polar-geometry`
+for spacing and :doc:`../task_guides/polar_sampling` for the optional
+sampling workflow.
 The fixed or prescribed continuous geographical centres are shared, but each source
 performs its own grid lookup. Common time labels do not imply that ocean and
 atmospheric grids, masks, temperatures or flux definitions are interchangeable.
@@ -354,14 +421,17 @@ section or that a reconstructed depth equals sampled native depth. The product
 records ``vertical_sampling: native_sigma_indices_not_constant_physical_depth``.
 Native Cartesian products retain their valid original formula metadata unchanged.
 
-Shared targets do not establish scientific equivalence of source quantities or
-validity of every real configuration.
+.. _ocean-surfex-sea:
 
 Embedded SURFEX sea fields in Meso-NH
 ----------------------------------------
 
 Meso-NH NetCDF inputs can contain embedded SURFEX snapshots. These remain part
 of the atmospheric source, even when only sea fields are selected.
+The optional ``interpretation: mesonh_surfex_sea`` requires ``FRAC_SEA`` as
+support even when it is not selected for export. It applies only to the six
+SEA quantities listed below and ``FRAC_SEA`` itself; unrelated fields keep their
+native samples and metadata.
 This complete illustrative request opts into the existing SEA-field missing-value,
 support and unit-comment rules:
 
@@ -381,11 +451,8 @@ support and unit-comment rules:
    output:
      directory: ./results/sea-fields
 
-Replace paths and selected fields from producer evidence. ``FRAC_SEA`` is
-required support even when not selected for export. The finite eligible list is
-the six named fields above plus ``FRAC_SEA`` itself. Only selected eligible
-quantities and their support are interpreted; unrelated fields retain their
-native values and metadata. Other-model and non-NetCDF interpretations fail.
+Save the adapted request as ``frameit.yaml``. Replace paths and selected fields
+from producer evidence. Other-model and non-NetCDF interpretations fail.
 Missing selected support is an error, not permission to search another stream.
 
 For this supported family, exact ``999`` is invalid in these SURFEX fields and
@@ -419,6 +486,22 @@ such as K versus degC fail instead of combining values under the first label.
 Neither preflight nor direct loading silently converts those snapshots.
 No CF standard names, flux signs, stress basis, instantaneous/averaged sampling or
 new ``cell_methods`` are inferred from field names or diagnostic flags.
+
+Inspect the request and check the required metadata and support:
+
+.. code-block:: bash
+
+   frameit inspect frameit.yaml --cli
+   frameit validate frameit.yaml --cli
+
+Resolve errors and review the warnings and deferred checks before running:
+
+.. code-block:: bash
+
+   frameit run frameit.yaml
+   frameit status ./results/sea-fields
+
+Check the status and the interpreted fields using :ref:`output-reader-examples`.
 
 Run provenance records the method, interpreted fields and support checks under
 ``sources.<id>.interpretation``, and metadata origins under

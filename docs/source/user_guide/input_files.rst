@@ -2,14 +2,33 @@ Input files
 ===========
 
 Put a path, glob, or list of paths/globs under each named source's ``files``;
-put exclusions under its ``exclude``. YAML paths are relative to the YAML directory.
+put a list of exclusions under its ``exclude``. YAML paths are relative to
+the YAML directory. Start with ``schema_version: 3`` and source declarations
+in ``frameit.yaml``; field and time selections can be unfinished during inspection.
+See the :ref:`starter-catalogue` or the example below.
 
-FrameIt reads NetCDF, GRIB and selected native AROME/SURFEX FA histories.
-Check :doc:`fa_inputs` for FA declarations and :doc:`ocean_netcdf` for ocean
-conventions. A supported container does not establish compatible quantities or grids.
+Check the :doc:`supported model and format combinations <../reference/inputs>`.
+Use :doc:`fa_inputs` for FA declarations and :doc:`ocean_netcdf` for ocean
+conventions.
 
-This complete request uses an illustrative field, path and time window. Inspect
-your source metadata before replacing them:
+Choose how to inspect the files:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Command
+     - What to check
+   * - ``frameit inspect frameit.yaml``
+     - :ref:`Terminal sample explorer <inspect-sample>` in an interactive
+       terminal: one file per source.
+   * - ``frameit inspect frameit.yaml --cli``
+     - Complete file and field inventory in a text report.
+   * - ``frameit inspect frameit.yaml --json``
+     - Complete inventory with structured metadata and record evidence.
+
+Use the reported native field names, units, levels, timestamps and cycles to
+complete the request. This example uses an illustrative field, path and time
+window:
 
 .. code-block:: yaml
 
@@ -20,7 +39,7 @@ your source metadata before replacing them:
      atmosphere:
        model: mesonh
        files: ./data/*.nc
-       exclude: ["*unwanted-stream*"]
+       exclude: ["./data/*unwanted-stream*.nc"]
        time:
          start: "2026-01-01T00:00:00"
          end: "2026-01-02T00:00:00"
@@ -29,6 +48,10 @@ your source metadata before replacing them:
          2d: [MSLP]
    output:
      directory: ./results/selected-times
+
+In the JSON report, check ``data.plan.sources.atmosphere.file_inventory``
+and ``excluded_files`` under the same source. Check the requested selection
+with ``frameit validate frameit.yaml`` before running; see :ref:`config-validation`.
 
 Model and format declarations must agree with reliable input evidence.
 Missing declarations require unambiguous detection; file names and selected
@@ -40,11 +63,11 @@ Metadata inspection may read needed coordinates, but not scientific field
 payloads. Input-aware validation may also read declared static analysis support,
 such as CROCO masks and rotation angles. It does not prove decode-time scaling
 or scientific suitability.
-See :doc:`configuration_file` and :doc:`../task_guides/field_selection`.
+See :ref:`config-level-selection` and :doc:`../task_guides/field_selection`.
 
 Polar sampling does not add a ``kind`` attribute to unlabeled inputs or outputs.
 If a downstream tool needs this attribute, use a ``field_metadata`` declaration
-based on the producer's field definition. See :doc:`configuration_file` for the
+based on the producer's field definition. See :ref:`config-polar-options` for the
 interpolation defaults and :doc:`fa_inputs` for native FA input declarations.
 
 .. _inspect-sample:
@@ -97,6 +120,8 @@ window. Use ``frameit inspect frameit.yaml --cli`` for the full text report
 or ``--json`` for the full structured report. Redirected commands also use
 the full inventory. To export or revisit a sample, see
 :ref:`saving terminal reports <terminal-report-archives>`.
+
+.. _input-file-inventory:
 
 File inventory and ambiguity
 -----------------------------
@@ -152,6 +177,17 @@ Meso-NH model top (ZTOP)
 
 ``ZTOP`` is the altitude of the physical upper model boundary. It varies with
 the simulation. ``ZDZTOP`` is a grid spacing near the top, not an altitude.
+If :ref:`W1302 <w1302>` reports an unusable altitude formula, native level
+extraction can still retain the stored labels. An operation needing physical
+altitude requires valid altitude on its working grid or a complete supported
+formula. Obtain the missing producer evidence before requesting that operation.
+
+For a request involving vertical support or explicit ``ZTOP``, run
+``frameit validate frameit.yaml --json`` and check
+``data.plan.sources.<id>.mnh_ztop``. It records native, reconstructed, missing
+or conflicting evidence per selected source and file. The same decision is
+recorded in ``run-provenance.yaml``.
+
 FrameIt resolves the model top in this order:
 
 1. Use a finite, positive native ``ZTOP`` scalar with compatible length units.
@@ -195,12 +231,8 @@ The configuration replay follows the pinned
 `READ_VER_GRID source
 <https://github.com/filippi/Meso-NH/blob/7cd43af7387df685e3304ac88a999c41b014083a/src/MNH/read_ver_grid.f90#L207-L335>`_.
 
-For a request involving vertical support or an explicit ``ZTOP``,
-``frameit validate --json`` records ``mnh_ztop`` per selected source: native,
-reconstructed, missing or conflicting, with the method and evidence for each
-file. ``run-provenance.yaml`` records the same decision. FrameIt checks the
-owning file's model top even when transforming interface fields to mass
-levels. It does not borrow a top from another grid at the same time. If two
+FrameIt checks the owning file's model top even when transforming interface
+fields to mass levels. It does not borrow a top from another grid at the same time. If two
 otherwise identical native definitions differ only in their units and the
 converted values agree exactly, FrameIt binds a scalar in metres and records
 the original encodings and the bound units. A required top that cannot be
@@ -214,7 +246,8 @@ Times and cycles
 Source ``time`` is optional. Omission keeps all available records. ``start`` and
 ``end`` select an inclusive window; bounds need not be stored labels.
 ``stride: N`` keeps every Nth record after that window, starting at its first
-record. Alternatively, ``values`` requests exact timestamps; every value must
+record. Use ``values`` instead of ``start``, ``end`` and ``stride`` to request
+exact timestamps; every value must
 exist. Quote timestamps in YAML. Empty selections fail.
 
 The source calendar is retained. If several forecast cycles exist, supply the
@@ -252,14 +285,17 @@ Associate times only for the operation needing centres or cross-source data.
 The region's association policy does not widen a source selection.
 See :doc:`../concepts/time_support`.
 
+.. _input-reader-settings:
+
 Reader settings and cost
 ------------------------
 
-Source ``reader.engine`` selects ``h5netcdf``, ``netcdf4`` or ``scipy`` for
-their supported NetCDF encodings. It is independent of ``output.writer.engine``.
-``reader.chunks`` uses input dimension names and element counts; ``-1`` means
-a whole axis. Start with automatic layouts and measure wall time, peak memory
-and output agreement before changing them.
+NetCDF sources accept ``reader.engine`` (``h5netcdf``, ``netcdf4`` or ``scipy``
+for compatible encodings) and ``reader.chunks``. Reader chunks use input
+dimension names and element counts; ``-1`` means a whole axis. They are
+independent of product computation and :ref:`writer storage settings
+<output-resources-and-metadata>`. Start with automatic layouts and measure
+wall time, peak memory and output agreement before changing them.
 
 With automatic Meso-NH NetCDF reads, a tracked box can fetch just its native
 rectangle at each time. Polar fields can use their own interpolation stencil
@@ -340,8 +376,9 @@ diagnostics; ``UM10``/``VM10`` are eastward/northward 10-m surface wind componen
 them. These labels describe component directions, not storm-motion subtraction;
 see :ref:`wind-component-directions`.
 
-The declarations are in :doc:`configuration_file`; diagrams of collocation,
-rotation and level selection are in :ref:`wind-grid-contract`.
+Declare ``wind_pairs`` and any requested transformations under the source as
+described in :ref:`config-transforms`. Diagrams of collocation, rotation and
+level selection are in :ref:`wind-grid-contract`.
 
 Authoritative preparation references
 ------------------------------------

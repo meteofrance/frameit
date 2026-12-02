@@ -1,22 +1,24 @@
-Polar projection with xESMF regridding
-======================================
+.. _polar-projection-with-xesmf-regridding:
 
-Request ``products.polar`` to sample selected fields around a fixed or moving
-geographical centre. Set the radius, then choose spacing and a missing-data policy.
+Polar point sampling with xESMF
+===============================
+
+Request ``products.polar`` to sample selected fields at distances and
+directions around a fixed or moving geographical centre. Choose the target
+spacing, interpolation and missing-data policy for your analysis.
+The public methods evaluate point samples; they do not calculate area averages.
 For a worked run, use :doc:`../task_guides/polar_sampling`.
 
-Polar projection using xESMF
-----------------------------
+.. _polar-projection-using-xesmf:
+
+Polar target locations
+----------------------
 
 Targets use WGS84 forward geodesics from the continuous centre, not its snapped
 extraction cell. ``radius`` is in kilometres; ``azimuth`` runs clockwise from
 north in radians (0° north, 90° east, 180° south, 270° west).
-`xESMF <https://xesmf.readthedocs.io/>`_ samples them as a LocStream of points.
-
-Numeric fields default to bilinear sampling; known categorical fields use
-nearest-neighbour (``interpolation: nearest``, backend ``nearest_s2d``).
-``kind`` is optional. Select nearest for unlabeled codes that must not be
-blended. These are point samples, not area averages.
+`xESMF <https://xesmf.readthedocs.io/>`_ evaluates the source fields at these
+points (its LocStream representation).
 
 Polar support is resolved independently of model-grid exports; no crop width or
 model-grid product is needed. Selected preparation happens before sparse selection
@@ -26,10 +28,13 @@ rotation and W sampling. Model-grid transforms do not control polar preparation,
 and field availability does not enable extra diagnostics.
 
 Configuration
-~~~~~~~~~~~~~
-Enable polar projection
-^^^^^^^^^^^^^^^^^^^^^^^
-Request a polar product, rather than enabling a separate computation flag.
+-------------
+
+.. _enable-polar-projection:
+
+Request a polar product
+~~~~~~~~~~~~~~~~~~~~~~~
+
 This fragment supplements a complete source request and region centre provider
 such as :doc:`../task_guides/polar_sampling`:
 
@@ -39,8 +44,28 @@ such as :doc:`../task_guides/polar_sampling`:
      polar:
        radius_km: 2
 
+.. _storm-tracking-mode:
+
+Choose the centre provider
+~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Polar output reuses the region's centre provider:
+
+- ``region.center`` supplies a fixed continuous geographical centre.
+- ``region.track`` supplies centres from a trajectory.
+- ``region.tracker`` computes centres from its required atmospheric inputs.
+
+See :doc:`../reference/tracking` to choose a provider. Moving centres change
+the target coordinates at each associated time. A fixed centre alone does
+not prove that the source geometry or interpolation weights are invariant.
+Select ``products.track: true`` if a separate public trajectory product is
+needed in addition to the saved centre record.
+
+.. _define-the-polar-grid-geometry:
+
 Define the polar grid geometry
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
 The product sets its physical radius and optional sampling. This fragment replaces
 the preceding ``products`` mapping, using the instructional guide's centre/input:
 
@@ -62,7 +87,8 @@ the preceding ``products`` mapping, using the instructional guide's centre/input
   Omission resolves ``N = max(3, ceil(2*pi*radius_km/dr_km))``, targeting the
   resolved radial spacing at the outer ring. For ``N=8`` the step is 45 degrees.
 - Omitted ``radial_step_km`` uses supported native spacing. Finer requested
-  spacing fails with its source evidence; denser points do not add resolution.
+  spacing fails; ``frameit validate`` reports the supported minimum for the
+  selected inputs. Denser points do not add source resolution.
   Spacing uses the larger of the two horizontal-axis median distances, then
   the coarsest participating prepared grid/sample. The finer-spacing comparison
   permits only relative roundoff of :math:`10^{-12}`.
@@ -74,23 +100,34 @@ the preceding ``products`` mapping, using the instructional guide's centre/input
   variables and vertical levels. Increase it explicitly for a larger grid;
   the requested resolution is never silently reduced to satisfy the budget.
 
-Storm tracking mode
-^^^^^^^^^^^^^^^^^^^
-Polar output reuses the region's centre provider:
+.. _recommendations-for-robust-usage:
 
-- ``region.center`` supplies a fixed continuous geographical centre.
-- ``region.track`` supplies centres from a trajectory.
-- ``region.tracker`` computes centres from its required atmospheric inputs.
+Choose angular resolution for analysis
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Moving centres change the target coordinates at each associated time. A fixed
-centre alone does not prove that the source geometry or interpolation weights
-are invariant. Only ``products.track: true`` requests a reusable trajectory file.
+- Choose ``radial_step_km`` comparable to or coarser than the supported
+  horizontal spacing of your input fields.
+- Check ``max_azimuthal_spacing_m`` and the angular step against the scales
+  and azimuthal modes you want to analyse. Fine target spacing does not create
+  finer resolved source information. Resolving a band-limited mode
+  :math:`m` needs at least :math:`N>2m`; unresolved higher modes can still alias
+  into lower ones. Bilinear interpolation is not a specified antialiasing
+  filter for coarse angular sampling.
 
-Selecting variables to project
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Source ``variables`` and ``derived`` declare available requests. Optional product
-``fields`` narrows them by exact source name; unlisted fields/sources are excluded.
-Unknown references fail, and needed internal inputs need not be exported.
+.. _selecting-variables-to-project:
+.. _polar-field-options:
+
+Select fields and interpolation
+-------------------------------
+
+Without a product ``fields`` map, FrameIt uses source ``variables`` and
+``derived`` selections. A ``fields`` map may instead list actual input field
+names or defined derived-result aliases for each exact source name.
+Directly selected input fields need not be repeated in ``variables``. Keep
+required level selectors there, with qualified names for explicit vertical
+groups. Unlisted fields/sources are excluded. Unknown references fail, and
+required internal inputs need not be exported.
+
 This fragment replaces the region/products blocks of the complete instructional
 scalar request, asking for both products:
 
@@ -108,41 +145,44 @@ scalar request, asking for both products:
        fields: {atmosphere: [instructional_scalar]}
 
 Omitted ``products`` requests only model-grid output. An explicit empty mapping
-is invalid. A centre provider alone requests neither a track file nor polar output.
+is invalid. A centre provider alone requests neither a public track product nor
+polar output.
 The applicable source or vertical-group selector applies to both products'
 actual representations; see :ref:`explicit-vertical-groups`.
 
-Output structure
-~~~~~~~~~~~~~~~~
-Each requested source/product writes one dataset. Polar products contain:
+Choose the interpolation separately for each field:
 
-- Dimensions: ``time``, ``radius``, ``azimuth`` (plus each field's own vertical/member dimensions).
-- Coordinates:
+* ``bilinear`` is the default for numeric fields unless categorical metadata
+  or an explicit choice requires nearest-neighbour sampling. It can smooth
+  sharp gradients and does not conserve an area budget.
+* ``nearest`` selects one native value (backend ``nearest_s2d``). Known
+  categories use it automatically. Select it explicitly for unlabeled
+  category codes that must not be blended. ``kind`` is optional.
 
-  - ``radius`` as the physical radius coordinate (km),
-  - ``azimuth`` as launch azimuth (radians, clockwise from North),
-  - ``azimuth_degrees`` as the degree representation of the launch azimuth,
-  - ``radial_bearing(time, radius, azimuth)`` as the terminal-forward geodesic
-    bearing, in radians clockwise from local north,
-  - geographic longitude/latitude of target points (time-dependent for moving centres),
-  - ``radial_spacing_km(radius)``: distance to the next radius, NaN at the last radius,
-  - ``max_azimuthal_spacing_m(time, radius)``: maximum geodesic distance between
-    cyclic neighbouring samples. This is a point-to-point distance, not a
-    circumference arc length or an estimate of the source's effective resolution.
+Set per-field options under ``products.polar.field_options.<source>.<field>``.
+For an input with a source named ``atmosphere`` and a category field
+``surface_type``, place this fragment inside ``products.polar``:
 
-Metadata includes:
+.. code-block:: yaml
 
-- Per-field ``polar_interpolation``, coverage policy and threshold for scalar/
-  native component fields; JSON ``polar_component_options`` for derived winds.
-- Actual preparation, selected source/centre times and native support in provenance.
-- ``n_theta``, ``theta_closed=False``, ``theta_topology="uniform_periodic"``,
-  requested/effective sampling settings and ``radial_spacing_uniform``.
+   fields: {atmosphere: [surface_type]}
+   field_options:
+     atmosphere:
+       surface_type: {interpolation: nearest}
 
-The Python numerical APIs use ``rr``, ``theta`` and ``theta_deg``.
-Those internal names are not the public product dimensions or chunk keys.
+The same per-field mapping accepts the documented missing-data and sampling
+options. Admitted base output fields also support explicit basis and compatible
+unit options. These settings do not themselves request an export.
+See the `field options reference
+<../user_guide/configuration_file.html#interpolation-and-field-options>`_.
+Conservative, patch and experimental vector-transport methods are not
+choices in the public YAML interpolation schema.
+
+.. _alignment-native-support-and-missing-data:
 
 Alignment, native support and missing data
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+------------------------------------------
+
 Each source uses its selected native sample clock and the declared region-centre
 association. Different sources need not have identical timelines. Within a
 sampling job, component/support fields must agree on their actual sample context.
@@ -164,7 +204,19 @@ silently treating available neighbours as missing. At a true source boundary,
 outside targets remain unmapped. The requested radius does not promise complete
 source coverage; inspect the finite footprint and mapped fraction.
 
-This fragment goes inside an existing ``products.polar`` mapping:
+Choose a missing-data policy
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+``strict`` is the default: every contributing source value must be finite.
+``renormalize`` enables valid-weight interpolation when its support fraction
+reaches ``min_valid_weight_fraction``. All-missing stencils and unmapped points
+remain NaN. The threshold applies only to renormalization and must be greater
+than zero and no greater than one. Nearest-neighbour sampling does not accept
+partial-stencil renormalization.
+
+This example sets product-wide policy and processing options inside an
+existing ``products.polar`` mapping. Per-field overrides belong in
+``field_options`` as described above:
 
 .. code-block:: yaml
 
@@ -174,14 +226,10 @@ This fragment goes inside an existing ``products.polar`` mapping:
      weight_zero_tolerance: 1.0e-14
      source_halo_points: 1
 
-``strict`` is the default: every contributing source value must be finite.
-``renormalize`` enables valid-weight interpolation when its support fraction
-reaches ``min_valid_weight_fraction``. All-missing stencils and unmapped points
-remain NaN. The threshold applies only to renormalization and must be greater
-than zero and no greater than one.
-
 For nonnegative interpolation weights, let :math:`M_j` indicate finite source
-data and :math:`s_i=\sum_jW_{ij}`. Valid-weight support is
+data (1 if finite, otherwise 0), where :math:`W_{ij}` is the weight of source
+point :math:`j` at target :math:`i`, and :math:`s_i=\sum_jW_{ij}`.
+Valid-weight support is
 
 .. math::
 
@@ -189,7 +237,8 @@ data and :math:`s_i=\sum_jW_{ij}`. Valid-weight support is
    q_i^{\mathrm{renorm}} =
    \frac{\sum_j W_{ij}M_j q_j^{\mathrm{filled}}}{\sum_j W_{ij}M_j}.
 
-Zero filling occurs only inside the sparse multiply, followed by masking and
+Here :math:`q_j^{\mathrm{filled}}` equals the source value if finite and zero
+otherwise. Zero filling occurs only inside the sparse multiply, followed by masking and
 normalization; it never turns missing output into physical zero. This avoids
 ``0 * NaN`` poisoning exact-node samples. Weights at or below the absolute
 zero-weight tolerance are removed before weighting and stencil checks; small
@@ -208,33 +257,179 @@ have unit support; a threshold of one requires every contributor. Genuine
 below-threshold support is rejected regardless of chunk/accumulation order.
 
 These fractions describe **interpolation-weight support**, not area coverage or
-conservation. The supported point methods are bilinear and nearest-neighbour
-(``nearest_s2d`` in the backend); negative-weight/high-order methods need a
-different support definition. The method is set before sampling: failure
-of bilinear interpolation does not trigger a nearest-neighbour fallback.
-Nearest-neighbour does not accept partial-stencil renormalization.
+conservation. Negative-weight/high-order methods need a different support
+definition. The method is set before sampling: failure of bilinear
+interpolation does not trigger a nearest-neighbour fallback.
 Nearest sampling is restricted to the ESMF spherical source-cell footprint,
 using an additional geometry-only bilinear weight build, not a planar
 longitude/latitude polygon test. This adds geometry work, not scalar payload reads.
-The sparse linear-map interpretation follows Ullrich and Taylor (2015), Section
-2a, DOI ``10.1175/MWR-D-14-00343.1``.
+The sparse linear-map interpretation follows `Ullrich and Taylor (2015)
+<https://doi.org/10.1175/MWR-D-14-00343.1>`_, Section 2a.
+
+.. _explicit-polar-wind-methods:
+
+Derived wind components
+-----------------------
+
+Select native wind components as fields to keep their stored basis and units
+by default.
+Use source ``derived`` to request a result with explicit ``u``/``v`` source
+references and a user-chosen output alias:
+
+* ``wind_speed``: magnitude of the interpolated, collocated eastward/northward
+  components, not an interpolation of native scalar speed.
+* ``radial_wind``: component positive **outward** from the centre.
+* ``tangential_wind``: component positive **clockwise in both hemispheres**.
+  It is not automatically cyclonic.
+
+Derived wind methods load their required components internally and normalize
+velocity units to m/s. Selecting U/V alone does not calculate these results;
+selecting one result does not export its sibling or internal-only inputs.
+See :doc:`../task_guides/scalars_and_vectors` for base-component declarations.
+
+The public radial/tangential binding is **experimental**, polar-only, and
+supports atmospheric AROME GRIB/NetCDF or Meso-NH NetCDF, not FA or ocean
+currents. With both model-grid and polar products, explicitly filter the
+model-grid fields; ``model_grid: true`` would include all declared derived
+results, including these polar-only aliases. For example, add these settings
+to a complete atmospheric request with an identified wind pair and centre:
+
+.. code-block:: yaml
+
+   sources:
+     atmosphere:
+       derived:
+         vrad:
+           method: radial_wind
+           inputs: {u: u10, v: v10}
+   products:
+     model_grid:
+       fields: {atmosphere: [u10, v10]}
+     polar:
+       radius_km: 100  # Example; choose a radius for your data
+       fields: {atmosphere: [vrad]}
+
+Use your actual component names and source. ``vrad`` and ``vtan`` are example
+aliases, not reserved names. See the `derived-field configuration
+<../user_guide/configuration_file.html#transforms-and-derived-fields>`_.
+
+Radial/tangential inputs cannot be categorical and require compatible velocity
+units, time support, levels, basis and rotation metadata. Preparation collocates admitted
+native grids, converts to m s-1 and rotates to physical east/north. Both inputs
+must then share the same grid, interpolation and sampling settings. A single
+paired stencil uses the joint finite U/V mask before the retained dot-product
+operation. Only strict missing-data policy is admitted; no fallback or motion
+subtraction is applied.
+Set the relevant per-field preparation and interpolation options on the two
+inputs, not on the result alias.
+
+The radial and tangential components are derived from the **local terminal-forward bearing**
+``radial_bearing`` (denoted :math:`\alpha` below), not from the launch
+azimuth :math:`\theta`. These angles generally differ on a curved Earth:
+
+.. math::
+
+   v_\mathrm{rad} = u \sin\alpha + v \cos\alpha
+
+   v_\mathrm{tan} = u \cos\alpha - v \sin\alpha
+
+Here :math:`u,v` are the prepared eastward and northward components at the
+polar point. At zero radius the direction is undefined: both requested components and
+``radial_bearing`` are NaN. Component status is 4, validity and ring eligibility
+are zero; joint support and geometric mapping evidence are retained separately.
+Scalar values and horizontal speed can remain valid. Missing or misaligned
+positive-radius bearing fails rather than using launch angle.
+
+Results record ``wind_reference_frame="earth"``,
+``vector_basis="terminal_forward_geodesic"``,
+``origin_policy="undefined_at_zero_radius"`` and
+``polar_support_definition="joint_finite_component_stencil"``.
+They have outward/clockwise long names, not eastward/northward standard names.
+``frameit_method_maturity="experimental_public_binding"`` marks the method's
+qualification status, not stable scientific approval.
+
+Preparation and the independent vertical W interface/mass choice are
+explained in :ref:`wind-grid-contract`.
+
+Wind reference frame
+~~~~~~~~~~~~~~~~~~~~
+
+Polar positions are centred on the requested location. Prepared eastward/
+northward winds remain **Earth-relative**; native component exports retain their
+recorded basis. Neither sampling on a moving grid nor expressing the wind in
+radial/tangential directions subtracts storm translation. See
+:doc:`../concepts/sampling_and_frames` for the distinction between directions
+and velocity relative to the moving event. For pair-specific frame validation and
+declared rotation methods, see :doc:`/user_guide/configuration_file`; source
+references are in :doc:`/user_guide/input_files`. A declaration must agree with
+available GRIB component flags and CF metadata; no silent frame/method fallback
+is permitted. See :ref:`wind-preparation-method` for numerical conventions and
+qualification limits.
+
+Output structure
+----------------
+
+Each requested source/product writes one dataset. Polar products contain:
+
+- Dimensions: ``time``, ``radius``, ``azimuth`` (plus each field's own
+  vertical/member dimensions).
+- Coordinates:
+
+  - ``radius``: physical radius in kilometres.
+  - ``azimuth``: launch azimuth in radians, clockwise from north.
+  - ``azimuth_degrees``: launch azimuth in degrees.
+  - ``radial_bearing(time, radius, azimuth)``: terminal-forward geodesic
+    bearing in radians clockwise from local north, undefined at zero radius.
+  - ``longitude`` and ``latitude``: geographical target positions
+    (time-dependent for moving centres).
+  - ``center_longitude``, ``center_latitude`` and ``center_time``: continuous
+    centre positions and associated centre times.
+  - ``radial_spacing_km(radius)``: distance to the next radius, NaN at the
+    last radius.
+  - ``max_azimuthal_spacing_m(time, radius)``: maximum geodesic distance between
+    cyclic neighbouring samples. This is a point-to-point distance, not a
+    circumference arc length or an estimate of source resolution.
+
+The polar origin uses the continuous geographical centre, not the native
+extraction indices. ``time`` retains the selected native sample clock.
+Metadata includes:
+
+- Per-field ``polar_interpolation``, coverage policy and threshold for scalar/
+  native component fields; JSON ``polar_component_options`` for derived winds.
+- Actual preparation, selected source/centre times and native support in provenance.
+- ``n_theta``, ``theta_closed=False``, ``theta_topology="uniform_periodic"``,
+  requested/effective sampling settings and ``radial_spacing_uniform``.
+
+Units and valid vertical auxiliaries/bounds survive source selection and export.
+Horizontally varying scientific coordinates are sampled rather than copied
+from the original grid. Source grid mappings, horizontal bounds/cell measures
+and obsolete encodings are removed from point values. Source CRS information
+is recorded as provenance. Output attributes distinguish the WGS84 target
+geodesics from ESMF's spherical interpolation geometry and record target
+ellipsoid parameters.
+
+Integer continuous bilinear inputs use floating evaluation to retain fractions;
+native exports are unchanged. See :ref:`polar-numeric-types` for dtype provenance
+and floating-point limits, and :ref:`simu-polar-group-nc` for the file contract.
+
+.. _coverage-and-validity-outputs:
 
 Coverage and validity outputs
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-Every sampled field has the following additional data variables. They are
-marked ``frameit_role="interpolation_quality"`` so analysis code can
-distinguish them from physical quantities:
+-----------------------------
+
+Read these additional data variables with the physical field. They carry
+``frameit_role="interpolation_quality"``:
 
 - ``<field>_geometry_mapped(time, radius, azimuth)``: this field's geometric
-  mapping indicator,
+  mapping indicator.
 - ``geometry_mapped``: intersection of all selected field geometry indicators,
-  not a shared source mask or proof of valid contributors,
+  not a shared source mask or proof of valid contributors.
 - ``<field>_support_fraction``: valid-weight support, including the field's
-  time and vertical dimensions,
+  time and vertical dimensions.
 - ``<field>_interpolation_status`` and ``<field>_valid``: validity reason and
-  valid-value indicator on the same dimensions as the physical field,
+  valid-value indicator on the same dimensions as the physical field.
 - ``<field>_ring_coverage``: fraction of valid launch-angle samples at each
-  time, level and radius,
+  time, level and radius.
 - ``<field>_full_ring_valid``: complete-ring mean/Fourier eligibility.
 
 Status values are encoded with CF ``flag_values`` and ``flag_meanings``:
@@ -255,29 +450,23 @@ Status values are encoded with CF ``flag_values`` and ``flag_meanings``:
    * - 4
      - Undefined radial/tangential component at zero radius
 
-Status 4 marks requested radial/tangential results at the origin; public U/V
-selection alone does not request them. Scalar speed can be valid at zero radius.
-Per-field geometry flags remain available when invalidity causes overlap.
-For public speed, validity requires both sampled components; internal component
-fields and their quality arrays are not exported unless requested separately.
+Status 4 marks requested radial/tangential results at the origin; scalar speed
+can remain valid at zero radius. Per-field geometry flags remain available
+when invalidity causes overlap. Speed requires both sampled components;
+internal component fields and their quality arrays are not exported unless
+requested separately.
 
-Units and valid vertical auxiliaries/bounds survive source selection and export.
-Horizontally varying scientific coordinates are sampled rather than copied from
-the original grid. Source grid mappings, horizontal bounds/cell measures and
-obsolete encodings are removed from point values. Source CRS information is
-recorded as provenance. Target ellipsoid parameters and the distinction between
-ellipsoidal target geodesics and ESMF's spherical interpolation geometry are
-explicit in the output attributes.
-Integer continuous bilinear inputs use floating evaluation to retain fractions;
-native exports are unchanged. See :ref:`polar-numeric-types` for dtype provenance
-and floating-point limits.
+Use :ref:`polar-coverage-check` for a worked example of missing support and
+valid category zeroes.
 
 Azimuthal analysis
-~~~~~~~~~~~~~~~~~~~~~
-Scientific outputs contain an **endpoint-exclusive** angular axis. An ordinary
-complete-ring mean or FFT therefore counts each direction once. The helpers
-below validate a uniform open ring, preserve named vertical/time dimensions,
-and invalidate rings containing missing or infinite field values:
+------------------
+
+Check ``<field>_full_ring_valid`` before calculating a complete-ring mean
+or Fourier coefficient. The public angular axis contains each direction
+once, with no duplicate endpoint. FrameIt's helpers validate uniform,
+endpoint-exclusive rings, preserve named vertical/time dimensions and
+invalidate rings containing missing or infinite field values:
 
 .. code-block:: python
 
@@ -303,10 +492,10 @@ threshold and retain its coverage/eligibility outputs:
 The default threshold is 1.0 (complete rings). Partial means do not reconstruct
 unobserved sectors and can be biased relative to full-ring means. A retained
 positive half of a cosine ring, for example, averages near :math:`2/\pi`, not
-zero. Ordinary Fourier analysis still requires complete rings. Fischer et al.
-(2022), Section 3b, DOI ``10.1175/MWR-D-21-0223.1``, provides an example of
-explicit coverage screening; its study-specific 50-percent criterion is not
-adopted as a universal threshold here.
+zero. Ordinary Fourier analysis still requires complete rings.
+`Fischer et al. (2022) <https://doi.org/10.1175/MWR-D-21-0223.1>`_, Section 3b,
+provides an example of explicit coverage screening; its study-specific
+50-percent criterion is not adopted as a universal threshold here.
 
 The mean is an average over **launch angle**. On an ellipsoid it is not exactly
 a circumference-weighted mean, and it is not an area-weighted annulus mean.
@@ -326,95 +515,9 @@ for Fourier analysis. Irregular directions supplied to ``PolarLonLatGrid``
 are labelled ``directional_samples`` and rejected by these ordinary ring
 diagnostics. Missing sectors are not zero-filled or silently partially averaged.
 
-``finalize_polar_output(dataset)`` verifies a closed file's
-duplicate column before removing it. An inconsistent endpoint raises an
-error; do not blindly remove the last column from every file. A
-nonuniform angular grid remains directional sampling after endpoint removal
-and needs resampling before ordinary Fourier analysis.
-That low-level helper uses its retained ``theta`` naming; it is not needed to
-open a public endpoint-exclusive product.
-
-.. _explicit-polar-wind-methods:
-
-Derived wind components
-~~~~~~~~~~~~~~~~~~~~~~~
-Select ``radial_wind`` or ``tangential_wind`` through source ``derived``, with
-explicit ``u``/``v`` source references and a user-chosen output alias.
-The public binding is **experimental**, polar-only, and admits atmospheric AROME
-GRIB/NetCDF or Meso-NH NetCDF, not FA or ocean currents.
-See :doc:`../task_guides/scalars_and_vectors` for base-component declarations.
-Selecting U/V alone does not request either component; selecting one component
-does not export its sibling, speed or internal-only inputs.
-
-Inputs cannot be categorical and require compatible velocity units, time support,
-levels, basis and rotation metadata. Existing preparation collocates admitted
-native grids, converts to m s-1 and rotates to physical east/north. Both inputs
-must then share the same grid, interpolation and sampling settings. A single
-paired stencil uses the joint finite U/V mask before the retained dot-product
-operation. Only strict missing-data policy is admitted; no fallback or motion
-subtraction is applied.
-
-- ``radial_wind``: positive **outward** from the centre.
-- ``tangential_wind``: positive **clockwise in both hemispheres**, not automatically
-  cyclonic. ``vrad`` and ``vtan`` are example aliases, not reserved output names.
-
-The components are derived from the **local terminal-forward bearing**
-``radial_bearing`` (denoted :math:`\alpha` below), not from the launch
-azimuth :math:`\theta`. These angles generally differ on a curved Earth:
-
-.. math::
-
-   v_\mathrm{rad} = u \sin\alpha + v \cos\alpha
-
-   v_\mathrm{tan} = u \cos\alpha - v \sin\alpha
-
-At zero radius the direction is undefined: both requested components and
-``radial_bearing`` are NaN. Component status is 4, validity and ring eligibility
-are zero; joint support and geometric mapping evidence are retained separately.
-Scalar values and horizontal speed can remain valid. Missing or misaligned
-positive-radius bearing fails rather than using launch angle.
-
-Results record ``wind_reference_frame="earth"``,
-``vector_basis="terminal_forward_geodesic"``,
-``origin_policy="undefined_at_zero_radius"`` and
-``polar_support_definition="joint_finite_component_stencil"``.
-They have outward/clockwise long names, not eastward/northward standard names.
-``frameit_method_maturity="experimental_public_binding"`` marks the method's
-qualification status, not stable scientific approval.
-
-The numerical vector method and public derived speed use collocated
-eastward/northward components (U positive eastward, V positive northward).
-A separately requested native component instead preserves its own basis/units.
-Preparation and the independent vertical W interface/mass
-choice are explained once in :ref:`wind-grid-contract`.
-
-All trackers supplying continuous longitude/latitude centres define the polar
-origin at those coordinates. Integer extraction indices do not snap the polar
-origin. A declared fixed centre stays fixed. Public coordinates
-``center_longitude``, ``center_latitude`` and separate ``center_time`` record
-the associated geometry; attributes describe the actual Earth model.
-
-``wind_speed`` is the magnitude of the interpolated, collocated components,
-not an interpolation of native scalar speed. Speed-only requests load the
-required wind pair internally and omit internal-only components from exported
-products. Velocity units are normalized to metres per second.
-
-Wind reference frame
-~~~~~~~~~~~~~~~~~~~~
-Polar positions are centred on the requested location. Prepared eastward/
-northward winds remain **Earth-relative**; native component exports retain their
-recorded basis. Neither is made storm-relative by moving the target.
-Neither sampling on a moving grid nor expressing the wind in radial/tangential
-directions subtracts storm translation. See :ref:`wind-component-directions`
-for an example. For pair-specific frame validation and
-declared rotation methods, see :doc:`/user_guide/configuration_file`; source
-references are in :doc:`/user_guide/input_files`. A declaration must agree with
-available GRIB component flags and CF metadata; no silent frame/method fallback
-is permitted. See :ref:`wind-preparation-method` for numerical conventions and
-qualification limits.
-
 Numerical verification
-~~~~~~~~~~~~~~~~~~~~~~
+----------------------
+
 Independent numerical checks cover cardinal signs, joint masks, endpoint bearings
 in both hemispheres/across the dateline, fixed/moving centres, unit/rotation
 preparation and ordinary NetCDF/Zarr reopening. Cardinal dot products use a
@@ -422,33 +525,43 @@ binary64 absolute tolerance of 1e-12 m/s; compact synthetic readbacks use
 2e-10 m/s. Neither is a real-producer accuracy estimate.
 
 Geometry checks include Karney's published example and source-refined analytical
-vortex sampling. The geometry follows Karney
-(2013), DOI ``10.1007/s00190-012-0578-z``; the emphasis on radial-wind
-contamination and centre sensitivity follows Ryglicki and Hodyss (2016), DOI
-``10.1175/JAMC-D-15-0125.1``, and Zhao et al. (2019), DOI
-``10.3390/atmos10060300``.
+vortex sampling. The geometry follows `Karney (2013)
+<https://doi.org/10.1007/s00190-012-0578-z>`_; the emphasis on radial-wind
+contamination and centre sensitivity follows `Ryglicki and Hodyss (2016)
+<https://doi.org/10.1175/JAMC-D-15-0125.1>`_ and `Zhao et al. (2019)
+<https://doi.org/10.3390/atmos10060300>`_. See :doc:`scientific_qualification`
+for the analytical definitions, experimental parameters and acceptance thresholds.
 
 The references above and :ref:`wind-preparation-method` describe the retained
 geometry/preparation conventions. Publication and community-use evidence for
 stable promotion of this public binding remain unresolved; passing numerical
 tests is not scientific sign-off or validation for every dataset or regime.
 
-Known limitations and caveats
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+.. _known-limitations-and-caveats:
+
+Known limitations
+-----------------
+
 Interpolation and physical interpretation
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-- **Bilinear interpolation is not conservative**, it is appropriate for smoothly varying fields but can smooth sharp gradients.
-- Values at target points outside the source domain are set to **NaN** (unmapped points).
-- Close to the storm centre (small radii), the polar sampling can become relatively dense in azimuth compared to the effective source grid spacing, depending on your chosen resolutions.
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+- Bilinear interpolation can smooth sharp gradients and does not conserve
+  an area budget.
+- Targets outside supported source geometry are NaN (unmapped points).
+- Close to the centre, azimuthal samples may be much denser than the effective
+  source spacing.
 
 Grid geometry constraints
-^^^^^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~~~~~
+
 - ``products.polar.radius_km`` sets the target extent independently of a model-grid
   crop. Actual source coverage and interpolation support still limit valid values.
-- The polar grid is computed using WGS84 geodesics, which is robust at regional scales, but it remains a sampling of geographic coordinates, not a true conformal map projection.
+- WGS84 geodesics define geographic sample locations; the polar product is not
+  a conformal map projection.
 
 Performance
-~~~~~~~~~~~
+-----------
+
 Start with default chunks/cache limits; tune only after measuring a representative
 selection. Weight plans can be shared only for identical source/target geometry,
 ordering, method, Earth model, numerical options and backend versions.
@@ -505,6 +618,18 @@ materialization or export. Graph inspection does not compute physical fields.
 RSS includes previous imports/loading, not an incremental interpolation-only
 memory measure. Direct low-level cache calls retain timing by default.
 
+Advanced Python API
+~~~~~~~~~~~~~~~~~~~
+
+The low-level numerical APIs use ``rr``, ``theta`` and ``theta_deg``.
+Public product dimensions and chunk keys are ``radius`` and ``azimuth``.
+
+``finalize_polar_output(dataset)`` verifies a closed file's duplicate column
+before removing it. An inconsistent endpoint raises an error. A nonuniform
+angular grid remains directional sampling after endpoint removal and needs
+resampling before ordinary Fourier analysis. The helper uses its retained
+``theta`` naming; it is not needed to open a public endpoint-exclusive product.
+
 For callers reusing a cache across repeated invocations:
 
 .. code-block:: python
@@ -516,7 +641,8 @@ For callers reusing a cache across repeated invocations:
    output, report = polar_project(source_groups, conf=conf, track=track, plan_cache=cache)
 
 Reproducible computation benchmark
-^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
 Run cached and uncached workflows in fresh workers:
 
 .. code-block:: bash
@@ -532,22 +658,14 @@ not a universal speedup.
 If the benchmark stops with an error, see :doc:`../troubleshooting`.
 
 Software dependencies
-~~~~~~~~~~~~~~~~~~~~~
-- Polar projection requires **xESMF** and its backend dependencies (typically ESMF/esmpy). Ensure your FrameIt environment provides a working xESMF installation.
+---------------------
 
-Recommendations for robust usage
-~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
-- Choose ``products.polar.radial_step_km`` comparable to, or coarser than,
-  the native horizontal resolution of your input fields.
-- Check ``max_azimuthal_spacing_m`` and the effective angular step against the
-  scales and azimuthal modes you want to analyse. Fine target spacing does not
-  create finer resolved source information. Resolving a band-limited mode
-  :math:`m` needs at least :math:`N>2m`; unresolved higher modes can still alias
-  into lower ones. Bilinear interpolation is not a specified antialiasing
-  filter for coarse angular sampling.
+Polar sampling requires **xESMF** and its backend dependencies (ESMF/esmpy).
+Use the :doc:`reference environment <../getting_started/installation>`.
 
 Troubleshooting
-~~~~~~~~~~~~~~~
+---------------
+
 - **No output produced**
 
   - Check that ``products.polar`` requests the intended declared fields/sources.
@@ -558,6 +676,12 @@ Troubleshooting
   - Inspect geometry mapping, contributing-data support and the field's status flags.
   - Check the requested radius against the actual source coverage and required halo.
     Enlarging only a model-grid export does not change polar support.
+  - See :ref:`coverage-and-validity-outputs` for the flag definitions.
+
+- **The requested target spacing or count fails validation**
+
+  - Use :ref:`e1601` for unsupported spacing and :ref:`e1604` for the target
+    point budget.
 
 - **ImportError for xESMF**
 

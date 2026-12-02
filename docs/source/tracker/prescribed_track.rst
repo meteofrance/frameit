@@ -3,19 +3,38 @@ Prescribed-track method
 
 Set ``region.track.file`` to use an external NetCDF trajectory. FrameIt keeps its
 geographical positions and selects native extraction indices on each source grid.
-For setup and run checks, use :doc:`../task_guides/moving_region`.
+Use :doc:`../task_guides/moving_region` for setup and run checks, including
+`writing a track from a table
+<../task_guides/moving_region.html#write-a-track-from-a-table>`_.
 
-Core assumptions
-----------------
+.. _core-assumptions:
 
-- Use a trajectory appropriate to the input simulation and its time convention.
-- The default association requires a centre at every selected source timestamp.
-  Missing required centres fail; extra trajectory times do not create samples.
-- The file provides an unambiguous one-dimensional trajectory with decoded time,
-  latitude and longitude. Duplicate times and nonfinite positions fail.
+Choose the trajectory and time association
+------------------------------------------
 
-Input and output
-----------------
+Use a trajectory appropriate to the simulation and its time convention.
+``region.sources_coupling_time_association`` defaults to ``exact``.
+Every selected source sample must have a centre at its timestamp; missing
+required centres fail and extra track times do not create samples.
+``common`` explicitly retains matching timestamps and reports exclusions.
+``preceding_hour`` has additional sampling and interval requirements; see
+:doc:`../concepts/time_support`. None interpolates missing positions.
+
+Configuration keys
+------------------
+
+Set the file path in a complete source request:
+
+.. code-block:: yaml
+
+   region:
+     track:
+       file: ./prescribed_track.nc
+
+.. _input-and-output:
+
+Source input and trajectory format
+----------------------------------
 
 Input dataset
 ~~~~~~~~~~~~~
@@ -31,29 +50,11 @@ Coordinates are discovered from unambiguous CF metadata or conventional
 ``time``, ``latitude``/``lat`` and ``longitude``/``lon`` names with consistent
 units and dimensions. All three must identify the same one-dimensional
 trajectory; equal lengths alone are insufficient.
-Missing units, contradictory identification, incompatible dimensions, duplicate
-times and nonfinite positions fail. Time must be CF-decodable; export order is
-chronological.
-
-
-Configuration keys
-------------------
-
-Set only the file path. This is a fragment of a complete source request:
-
-.. code-block:: yaml
-
-   region:
-     track:
-       file: ./prescribed_track.nc
-
-``region.sources_coupling_time_association`` defaults to ``exact``.
-Every selected source sample must have a centre; missing required centres fail
-and extra track times do not create samples. Explicit ``common`` reports exclusions.
-The admitted ``preceding_hour`` method has additional sampling and interval
-requirements; see :doc:`../concepts/time_support`.
-No policy silently interpolates missing positions.
-
+Latitude and longitude require explicit consistent angular units: degrees north
+and east, generic degrees, or radians. FrameIt converts them to degrees north
+and east. Time must be CF-decodable. Missing units, contradictory identification,
+incompatible dimensions, duplicate times and nonfinite positions fail.
+Export order is chronological.
 
 Reuse a FrameIt track
 ----------------------
@@ -69,10 +70,11 @@ positions, not ``cx/cy``:
 
 The new run selects points on its own grids, including another compatible source.
 
-Request ``products.track: true`` to export a trajectory. Its coordinates are
-``time(time)``, ``latitude(time)`` and ``longitude(time)``, with CF time
-units/calendar and geographical units ``degrees_north``/``degrees_east``.
-A centre provider alone does not request this file.
+Request ``products.track: true`` to publish a reusable NetCDF trajectory with
+the ``time(time)`` coordinate and ``latitude(time)`` and ``longitude(time)``
+variables. Time has CF units/calendar; geographical units are
+``degrees_north``/``degrees_east``. This is separate from the saved centre
+record ``records/trajectory.nc``. See :doc:`../user_guide/output_files`.
 
 Known limitations
 ------------------

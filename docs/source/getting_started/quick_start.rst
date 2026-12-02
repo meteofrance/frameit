@@ -1,44 +1,110 @@
 Quick start
 ===========
 
-A short reminder for users who know their data. New to FrameIt? Start with
+A short reminder for users who know their data. Follow :doc:`installation`
+first. If you need a worked example of the YAML and result checks, see
 :doc:`first_run`.
 
 Create, edit, check, run
 ------------------------------
 
+Choose a starter
+~~~~~~~~~~~~~~~~
+
+Activate the environment in your working directory:
+
 .. code-block:: bash
 
    conda activate frameit_env
-   frameit init mesonh --tracking fixed_box --output region.yaml
-   # Edit region.yaml for your input files, fields, region and output directory.
-   frameit inspect region.yaml
-   frameit validate region.yaml --schema-only
-   frameit validate region.yaml
-   frameit config show region.yaml --effective
-   frameit run region.yaml
 
-Before running, check these YAML settings:
+Choose one starter for your input model and region. Each command creates
+``region.yaml``; use only the one that matches your task.
 
-* ``sources``: each source's files, format, fields and native levels.
+* Fixed AROME region: ``frameit init arome --tracking fixed_box --output region.yaml``
+* Fixed Meso-NH region: ``frameit init mesonh --tracking fixed_box --output region.yaml``
+* Fixed NEMO region: ``frameit init nemo --output region.yaml``
+* Fixed CROCO region: ``frameit init croco --output region.yaml``
+* Fixed coupled AROME/NEMO region: ``frameit init arome --coupling nemo --output region.yaml``
+* Fixed coupled Meso-NH/CROCO region: ``frameit init mesonh --coupling croco --output region.yaml``
+
+For other centre providers or named workflows, choose from the
+:ref:`starter catalogue <starter-catalogue>` and check the tracker input
+requirements. Starter paths, fields and positions are examples.
+
+Edit the YAML
+~~~~~~~~~~~~~
+
+Open ``region.yaml`` in your editor. Set the source file paths and formats,
+save the file, then inspect the source inventory:
+
+.. code-block:: bash
+
+   frameit inspect region.yaml --cli
+
+Use the inventory and your producer metadata to finish editing the YAML:
+
+* ``sources``: each source's files, format, selected times, fields and native levels.
   Paths are relative to the YAML.
-* ``region``: centre or tracker, and full widths in km.
+* ``region``: fixed centre, prescribed track or eligible tracker, and full
+  widths in km.
 * ``products``: the requested model-grid, polar and optional trajectory outputs.
-* ``output.directory``: a fresh run directory. Keep ``overwrite: false`` unless
-  replacement is intended.
+  Polar sampling stays off unless selected.
+* ``output``: choose the field format (NetCDF by default or Zarr). Set
+  ``directory: ./results`` for this example; use a fresh run directory and keep
+  ``overwrite: false`` unless replacement is intended.
 
 For winds or currents, also check whether the declared components are
 eastward/northward or grid-aligned, and choose the output representation.
-For atmospheric winds, check :ref:`source metadata or producer documentation
-<wind-metadata>`, declare each pair, then run ``frameit validate region.yaml``.
+For atmospheric winds, use the :ref:`source metadata or producer documentation
+<wind-metadata>` to declare each pair.
 See :doc:`../concepts/sampling_and_frames` for component directions and why a
 moving window does not subtract storm motion.
 
+Save the edited YAML.
+
+Check and run
+~~~~~~~~~~~~~
+
+.. code-block:: bash
+
+   frameit validate region.yaml --schema-only --cli
+   frameit validate region.yaml --cli
+   frameit config show region.yaml --effective
+
+Schema-only checks open no data. Full validation checks metadata, coordinates
+and required support. Expect ``OK: validate`` in both reports. Confirm the
+effective plan matches your intended fields, times, region and products before
+running:
+
+.. code-block:: bash
+
+   frameit run region.yaml
+
+.. _templates-and-results:
+
+Check the result
+----------------
+
+After a successful process exit, read the saved status (using your configured
+output directory):
+
+.. code-block:: bash
+
+   frameit status ./results
+
+For a complete run, expect ``state: completed`` and ``tracking_complete: true``.
+An accepted shortened trajectory can exit zero with ``state: incomplete``.
+Use the product paths listed in ``run-status.yaml`` and open them with
+xarray or another ordinary NetCDF/Zarr reader. Check the selected times, field
+definitions, dimensions, units and masks against your scientific request.
+
+Keep ``run-request.yaml``, ``resolved-config.yaml``, ``run-provenance.yaml``
+and ``run-status.yaml`` with the data, along with ``records/trajectory.nc``
+when centres exist. See :doc:`../user_guide/output_files`
+for the reader commands and completion states.
+
 Useful commands
 ---------------
-
-For a completed regional run, see :doc:`../task_guides/best_track_comparison`
-to check and execute optional post-run diagnostics.
 
 .. code-block:: bash
 
@@ -54,29 +120,12 @@ to check and execute optional post-run diagnostics.
    frameit run --help
 
 The :ref:`terminal explorer <inspect-sample>` reads one file per source.
-Schema-only checks open no data. Basic inspection reads metadata and
-coordinates. Execution reads the selected fields.
-
-Templates and results
----------------------
-
-Use the :ref:`starter catalogue <starter-catalogue>` to choose a model or named
-workflow. For example:
-
-.. code-block:: bash
-
-   frameit init arome --output atmosphere.yaml
-   frameit init nemo --output ocean.yaml
-   frameit init mesonh --coupling croco --output coupled.yaml
-
-Edit the starter using your source metadata. Polar sampling stays off unless selected.
-
-Check ``run-status.yaml`` under your output directory, then open the listed
-products with an ordinary NetCDF/Zarr reader. Keep ``run-request.yaml``,
-``resolved-config.yaml``, ``run-provenance.yaml`` and ``run-status.yaml`` with the data.
+Run ``frameit inspect region.yaml`` or ``frameit validate region.yaml`` on
+their own to open the interactive views; press ``q`` to return to the shell
+when idle. Execution reads the selected field values.
 
 See :doc:`../task_guides/fixed_region` for a worked extraction,
 :doc:`../task_guides/forecast_archive` for a worked forecast selection,
 :doc:`../user_guide/configuration_file` for settings, and
-:doc:`../user_guide/output_files` for output contents and completion states.
+:doc:`../task_guides/best_track_comparison` for an optional post-run diagnostic.
 See :doc:`../troubleshooting` if a check fails or a result looks wrong.

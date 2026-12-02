@@ -1,10 +1,13 @@
 FA grids, domain selection and centres
 ======================================
 
-Choose ``fa.subdomain`` for the retained zone. For a nonstandard projected
-grid, declare the producer's ``fa.earth_radius_m``. These rules determine
-sample locations, not field identity, scaling, vector basis or physical height.
-See :doc:`fa_inputs` for a complete request and :doc:`fa_baseline` for compatibility.
+Supported FA grids retain ``CI`` by default. For supported spherical tangent
+Lambert grids, select ``C`` to remove the declared intermediate zone. Supply
+``sources.<id>.fa.earth_radius_m`` if the producer used a different spherical
+radius from the default below. Changing the radius cannot enable another
+projection. See :ref:`fa-inspect-first` to check your input.
+
+.. _fa-grid-zones:
 
 Supported grids and Earth model
 -------------------------------
@@ -16,13 +19,17 @@ Supported grids and Earth model
   The spectral extension is excluded. ``CIE`` storage bounds are retained as
   metadata, not offered as an output-zone selection.
 
+Set the zone as ``sources.<id>.fa.subdomain``. Omit the key to retain CI.
+
 If ``sources.<id>.fa.earth_radius_m`` is omitted for supported AROME or
 SURFEX tangent Lambert FA, FrameIt uses **6,371,229 m**, the spherical radius
 documented in the `AROME projection guide (section 4.3.1 D)
 <https://www.cnrm.meteo.fr/gmapdoc/IMG/pdf_PROJECTIONS_GB_72-1.pdf>`_ and
 `SURFEX v8.1 source <https://www.umr-cnrm.fr/surfex/data/BROWSER/doc_surf81/ini__csts_8F90_source.html#l00116>`_.
-FrameIt warns when it uses the default and records the value and origin in
-``run-provenance.yaml``.
+FrameIt issues :ref:`W1201 <w1201>` when it uses the default. Check the
+producer's radius against this value. After execution, read
+``earth_radius_m`` and ``earth_model_origin`` in the entries of
+``sources.<id>.fa_inputs`` in ``run-provenance.yaml``.
 
 An explicit positive radius takes precedence. FrameIt checks the library
 geometry against the encoded grid corners with either radius. If they
@@ -106,20 +113,27 @@ Existing core scalar-spacing guards still reject more than 10% X/Y spacing
 difference or 20% within-axis variation, even with a nominal spacing override;
 separate X/Y lookup distances do not add anisotropic extraction support.
 
+.. _fa-grid-evidence:
+
 Track and provenance interpretation
 -----------------------------------
 
-Preflight/input records carry the source geometry and lookup convention.
-``grid_geometry.index_lookup`` identifies the native point-selection method.
-``geometry_contract`` and ``fa_geometry_origin`` / ``fa_earth_model_origin``
-retain library zones/CRS, origin translation and whether the radius was explicit,
-defaulted or unresolved.
+Run ``frameit inspect frameit.yaml --json`` and check
+``data.plan.sources.<id>.native_grids``. Each grid's ``fa_header.epygram``
+records the library geometry and Earth model; ``fa_geometry`` records
+``fa_grid_lookup``, ``fa_geometry_origin`` and ``fa_earth_model_origin``.
+These identify the native point-selection method, origin translation and
+whether the radius was explicit, defaulted or unresolved.
 
 Cropped field products distinguish requested ``center_latitude``/
 ``center_longitude`` from ``grid_selected_latitude``/``grid_selected_longitude``.
 Per-source region provenance records native indices, realised extents and coverage.
-For projected FA, ``sources.<id>.region.grids.<grid>.grid_lookup`` also records
-the lookup method, offset/tie conventions and selected geography/snapping offsets.
+For projected FA, open ``run-provenance.yaml`` and follow
+``sources.<id>.region.grids.<grid>.grid_lookup`` to the lookup method, offset/tie
+conventions and selected geography/snapping offsets. Within ``variables``,
+``grid_selected_latitude`` / ``grid_selected_longitude`` give the snapped
+geographical point, and ``grid_snap_dx_m`` / ``grid_snap_dy_m`` give offsets
+in the source projection.
 Its ``variables`` entries carry ``values`` and ``units``; arrays follow that
 source's ``region.associations`` order (or the individual grid record's source time).
 These locations and indices belong to that source's grid; they cannot be reused
@@ -151,6 +165,6 @@ bounds, distinct from the ``2e-5 degree`` native-header precision check and
 ``1e-5 m`` internal consistency tolerance. A pyproj round trip alone is not the
 independent scientific oracle.
 
-These numerical bounds do not confirm a real producer's Earth model, geographic
-checkpoints, physical definitions or vector/vertical sampling. Trusted references
-and scientific review remain required; see :doc:`fa_baseline`.
+Checking the encoded corners and labelled axes does not confirm a real
+producer's Earth model or geographic checkpoints. See :doc:`fa_baseline`
+for the remaining producer evidence and review.

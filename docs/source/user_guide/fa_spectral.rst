@@ -1,12 +1,16 @@
 Spectral FA support and limitations
 ===================================
 
-**Production spectral FA execution is blocked.** FrameIt can retain selected
+**FrameIt cannot execute spectral FA fields in this version.** It can retain selected
 encoding/header facts, but it does not decode, export raw coefficients, transform,
 extract or polar-sample a spectral physical field. There is no spectral YAML
 activation key. Installing ecTrans or EPyGrAM does not establish a qualified
-coefficient/producer contract. Native atmospheric cubes use admitted gridpoint
-records only; see :doc:`fa_atmosphere` and :doc:`fa_baseline`.
+coefficient/producer contract.
+
+Obtain a corresponding gridpoint input with the required quantity, native level,
+time and sampling from the producer, then use :ref:`fa-inspect-first` or
+:ref:`fa-cube-associations`. If no suitable gridpoint input is available,
+this operation remains unsupported.
 
 Coefficients are not gridpoint values
 -------------------------------------
@@ -20,8 +24,11 @@ shape/dtype cannot bypass a spectral, unknown or blocked descriptor.
 A transform installation does not resolve separate native -91 header/encoding
 failures; those need their own upstream explanation and trusted decode.
 
-Inspection preserves exact ``KTYPTR``/``KTRONC`` words in
-``native.spectral_contract``, with unresolved coefficient count/order/space/
+Run ``frameit inspect frameit.yaml --json`` for a supported source inventory.
+In the record's ``native_descriptor`` under
+``data.plan.sources.<id>.record_inventory``, read ``native.spectral_contract``
+and ``eligibility.decode``. The descriptor preserves exact ``KTYPTR``/``KTRONC``
+words, with unresolved coefficient count/order/space/
 normalization/transform truncation and explicit blocked status. FANION
 ``truncation`` can mean *under-truncation*, not a complete transform truncation.
 The regional inspector retains only its admitted active rectangular header
@@ -29,8 +36,13 @@ prefixes; it does not claim complete Gaussian/reduced/spectral active-array
 retention, including ``KNOZPA``. Those layouts require authoritative active counts
 before interpretation, not a rectangular reshape.
 
-Requirements for each encoding and producer release
----------------------------------------------------
+.. _requirements-for-each-encoding-and-producer-release:
+
+Missing qualification evidence
+-------------------------------
+
+Spectral execution remains blocked because each encoding and producer release
+would need all of this evidence:
 
 #. A readable native coefficient decode with authoritative dimensions, scaling,
    missing-value semantics and native build/release identity. Flags alone do not
@@ -94,8 +106,8 @@ release-matched producer conventions or replace scientific review.
 Metadata and output boundary
 ----------------------------
 
-Inspection retains spectral facts as per-file JSON provenance, not physical output
-variables. The library evaluation exports neither coefficients nor physical fields.
+Inspection retains available spectral facts in record metadata, not physical
+output variables. The library evaluation exports neither coefficients nor physical fields.
 There is no spectral-to-grid fallback. Native coefficient/scaling/mask definitions,
 trusted transformed fields and production-resource evidence remain unresolved;
 use admitted gridpoint records under :doc:`fa_inputs`.

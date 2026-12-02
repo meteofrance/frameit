@@ -8,10 +8,13 @@ model archive. First, follow :doc:`installation`.
 Create the example
 ------------------
 
-Use a new directory:
+Activate the reference environment and use a new directory. This tutorial
+uses the ``arome-fixed-scalar`` starter for the generated NetCDF input.
+Choose a different directory name if ``frameit-first-run`` already exists.
 
 .. code-block:: bash
 
+   conda activate frameit_env
    mkdir frameit-first-run
    cd frameit-first-run
    python -m frameit.testing.documentation_example --output data/first-run.nc
@@ -25,7 +28,9 @@ file or a physical simulation**.
 Inspect the input
 -----------------
 
-In an interactive terminal, open the Inspect terminal user interface (TUI):
+In an interactive terminal, run this command on its own to open the Inspect
+terminal user interface (TUI). Follow the controls below, then press ``q``
+to return to the shell before continuing.
 
 .. code-block:: bash
 
@@ -78,7 +83,8 @@ the two timestamps or **Coordinates** to check the reported latitude and
 longitude. Press ``?`` for help and ``q`` to quit when idle. Inspect leaves
 the YAML unchanged.
 
-For the full source inventory in a text report, use ``frameit inspect --cli``.
+For the full source inventory as a text report instead of the TUI, use
+``frameit inspect frameit.yaml --cli``.
 See :ref:`inspect-sample` for the other explorer controls.
 
 Read the configuration
@@ -128,18 +134,19 @@ Check before running
 
 .. code-block:: bash
 
-   frameit validate --schema-only
+   frameit validate --schema-only --cli
 
 The schema-only check examines YAML keys, types and declared choices without
-opening data. Expect **Schema checks passed** in the terminal view. Press ``q``
-to quit, then run the input-aware check:
+opening data. Expect ``OK: validate``. Then run the input-aware check
+on its own in the interactive terminal:
 
 .. code-block:: bash
 
    frameit validate
 
 Without a filename, these commands read ``frameit.yaml``. Full validation opens
-the Validate TUI in an interactive terminal. Press ``1`` for **Overview**.
+the Validate TUI in an interactive terminal. Press ``1`` for **Overview** and
+follow the controls below. Press ``q`` to return to the shell when done.
 
 .. figure:: ../_static/figures/first-run-validate-overview.svg
    :figname: first-run-validate-overview
@@ -184,14 +191,16 @@ the destination ends in ``results/products/first-run.atmosphere.model_grid.nc``.
 **Effective configuration** shows the resolved settings. Press ``q`` to leave
 Validate when idle.
 
-For a text report without the TUI, use ``frameit validate --cli``. You can also
-show the effective configuration, setting origins and plan as text:
+For full validation as a text report instead of the TUI, use
+``frameit validate --cli``. After validation passes, check the effective
+configuration, setting origins and plan as text:
 
 .. code-block:: bash
 
    frameit config show frameit.yaml --effective
 
-These checks show the intended work without writing the data products. See
+Confirm the plan matches the request before running. These checks show the
+intended work without writing data products. See
 :doc:`../user_guide/configuration_file` for the full validation report controls.
 
 .. figure:: ../_static/figures/processing-products.svg
@@ -205,23 +214,46 @@ These checks show the intended work without writing the data products. See
 Run and check the result
 ------------------------
 
+Run FrameIt after validation passes:
+
 .. code-block:: bash
 
    frameit run
+
+After a successful process exit, check the recorded result:
+
+.. code-block:: bash
+
    frameit status ./results
 
-Expect ``state: completed`` and ``tracking_complete: true``. The products are:
+Expect ``state: completed`` and ``tracking_complete: true``. The product
+inventory should contain only:
 
 * ``results/products/first-run.atmosphere.model_grid.nc``: the scalar window and
-  its native-grid coordinates. A fixed centre alone does not request a track file.
+  its native-grid coordinates.
+
+The fixed centres are saved in ``results/records/trajectory.nc`` as a run
+record. A fixed centre alone does not request a public track product.
 
 Open the scalar with xarray, without importing FrameIt:
 
 .. code-block:: bash
 
-   python -c 'import xarray as xr; d=xr.open_dataset("results/products/first-run.atmosphere.model_grid.nc", engine="netcdf4"); print(d.instructional_scalar.isel(time=0).values); print(d.instructional_scalar.attrs); d.close()'
+   python - <<'PY'
+   import xarray as xr
 
-The first time has units ``1`` and these values:
+   with xr.open_dataset("results/products/first-run.atmosphere.model_grid.nc",
+                        engine="netcdf4") as ds:
+       scalar = ds["instructional_scalar"]
+       print(ds.sizes)
+       print(ds.time.values)
+       print(scalar.attrs["units"])
+       print(scalar.isel(time=0).values)
+       print(scalar.isel(time=1).values)
+   PY
+
+Check the dimensions (``time: 2``, ``y: 5``, ``x: 5``), the timestamps
+2000-01-01 00:00 and 01:00, and units ``1``. The first time has these values:
 
 .. code-block:: text
 
@@ -236,21 +268,22 @@ to finite samples. The source values follow ``1000*t + 10*(j-8) + (i-8)``;
 ``j=7,i=9`` is missing. Indices start at zero. The source file is unchanged.
 
 Keep ``results/run-request.yaml``, ``results/resolved-config.yaml``,
-``results/run-provenance.yaml`` and ``results/run-status.yaml`` with the products.
+``results/run-provenance.yaml``, ``results/run-status.yaml`` and the trajectory
+record with the products.
 They separate the captured request, effective settings, processing facts and
 execution state. A failed run can leave earlier complete products, so check
 status before using them.
 
-Plot the result
-----------------
+.. _plot-the-result:
 
-Check the :ref:`plotting requirements <tutorial-plotting-requirements>`, then
-copy this into ``first_run.py``:
+Optional plot
+-------------
 
-.. literalinclude:: ../../../example/plots/first_run.py
-   :language: python
-
-Optional: :download:`script file <../../../example/plots/first_run.py>`.
+Compare the input and crop in a figure after checking the result.
+Check the :ref:`plotting requirements <tutorial-plotting-requirements>`,
+then download :download:`first_run.py <../../../example/plots/first_run.py>`
+into ``frameit-first-run`` or save the script shown below there. In that
+directory, run:
 
 .. code-block:: bash
 
@@ -263,6 +296,9 @@ Optional: :download:`script file <../../../example/plots/first_run.py>`.
 
    Actual input and exported crop from this tutorial, not a simulation.
    The plotting code uses ordinary xarray and Matplotlib, without importing FrameIt.
+
+.. literalinclude:: ../../../example/plots/first_run.py
+   :language: python
 
 Next steps
 ----------

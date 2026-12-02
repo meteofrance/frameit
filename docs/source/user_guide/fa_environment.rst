@@ -1,14 +1,30 @@
 FA environment and troubleshooting
 ===================================
 
-Follow :doc:`../getting_started/installation` for the reference setup. This page
-covers dependency choices, the FA worker runtime and failure diagnosis.
+The :doc:`reference environment <../getting_started/installation>` includes the
+FA, GRIB, NetCDF, polar and Zarr stack. To check it, run:
+
+.. code-block:: bash
+
+   conda activate frameit_env
+   frameit info
+   python -m pip check
+
+Check the reported FrameIt checkout and Python. Then use the
+:ref:`one-file FA inspection request <fa-inspect-first>` to check reader
+startup. It reads metadata without decoding physical field values.
+
+For a failed command or native-library error, see `Troubleshoot failures`_ below.
+
+.. _fa-other-environments:
 
 Other Python environments
 --------------------------
 
-If you manage your own Python-3.13 environment, install core NetCDF support from
-the checkout with:
+If you manage your own Python 3.13 environment, establish a compatible native
+library stack before installing the package extras. See
+`Native libraries and process isolation`_ for the reference versions.
+Install core NetCDF support from the checkout with:
 
 .. code-block:: bash
 
@@ -23,13 +39,22 @@ Add the extras you need:
 * ``.[zarr]`` for sharded Zarr v3 output;
 * ``.[test]`` for pytest.
 
-For example, ``python -m pip install '.[grib]'`` installs GRIB support.
-See :ref:`sharded-zarr-output` for the Zarr requirements.
+For FA, install its extra in the Python environment used by the worker:
+
+.. code-block:: bash
+
+   python -m pip install '.[fa]'
+   python -m pip check
+
+For GRIB or Zarr support in an independently managed environment, use
+``python -m pip install '.[grib]'`` or ``python -m pip install '.[zarr]'``
+respectively. See :ref:`sharded-zarr-output` for the Zarr requirements.
 
 Native libraries and process isolation
 --------------------------------------
 
-Conda owns the shared NetCDF/HDF5/ecCodes/ESMF stack. The declared Python
+In the reference environment, Conda owns the shared NetCDF/HDF5/ecCodes/ESMF
+stack. The declared Python
 ``netCDF4==1.7.2`` and ``python-eccodes=2.44.0`` packages satisfy the corresponding
 EPyGrAM requirements without pip replacing them with wheel-bundled I/O libraries.
 The Python ecCodes binding version is distinct from the native library version.
@@ -71,32 +96,45 @@ virtual-environment Python symlinks. Each FA source may choose its own runtime.
 Resolved YAML preserves the selection. A missing interpreter or worker
 failure is reported; there is no automatic retry in another environment.
 ``frameit inspect frameit.yaml`` uses the same source runtime declaration.
+Check both Python and packages with that interpreter. For example, from the
+YAML directory in this example:
+
+.. code-block:: bash
+
+   ../fa-runtime/bin/python -c "import sys; print(sys.executable)"
+   ../fa-runtime/bin/python -m pip check
 
 Troubleshoot failures
 ---------------------
 
-* **Missing dependency, incompatible version or cannot launch worker:** check
+* **Missing dependency, incompatible version or cannot launch worker
+  (:ref:`E1003 <e1003>`):** check
   which Python is active with ``python -c "import sys; print(sys.executable)"``
   and run ``python -m pip check`` there. Check any explicit interpreter override
-  as well. The selected runtime must contain FrameIt and the FA extra.
-* **Timeout or point-budget failure:** inspect the source dimensions and selected
+  with the commands above. The selected runtime must contain FrameIt and the
+  FA extra. Retry inspection using one input file.
+* **Timeout or point-budget failure (:ref:`E1007 <e1007>`,
+  :ref:`E1008 <e1008>`):** inspect the source dimensions and selected
   fields first. Even a small crop can require decoding a complete native record.
-  Change source ``reader.timeout_seconds`` or ``reader.max_points`` deliberately; a point
-  budget is not an operating-system memory quota.
+  Consider ``sources.<id>.reader.timeout_seconds`` or ``reader.max_points``
+  for that source only after checking the cost and memory allocation.
+  A point budget is not an operating-system memory quota. Retry a small request.
 * **FMULTM/FMULTE warning:** this native unknown-parameter warning can coexist
-  with encoded factors. Check ``scaling.status`` in decoder provenance: observed
-  packing-120 GRIB2 factors are accepted without fallback. If scaling remains
-  unresolved, failure is the default; obtain evidence before an explicit
-  ``allow_unscaled`` opt-in. See :doc:`fa_contracts` for the exact scope.
+  with encoded factors. Check ``scaling.status`` in the
+  :ref:`recorded decoder observations <fa-recorded-provenance>`: observed
+  packing-120 GRIB2 factors are accepted without fallback. Unresolved scaling
+  fails by default (:ref:`E1206 <e1206>`). See :ref:`fa-scaling` before
+  considering any explicitly justified fallback.
 * **Native abort or failure during shutdown:** require a normal outer-process
   exit as well as completed products/status. A preceding success message is not
   sufficient. Check the active Python and native package versions. Include them,
   the exit code and the native error logs when reporting the failure.
   Use a fresh process with a coherent stack; preloaded conflicting native
   libraries cannot safely be unloaded to repair the process.
-* **Unsupported source/record/geometry:** readable headers or an installed library
-  do not admit a physical operation. Resolve the stated source, type, time,
-  scaling or reference-evidence requirement in :doc:`fa_inputs`.
+* **Unsupported source/record/geometry (:ref:`E1205 <e1205>`):** check the
+  reported source profile, record encoding or grid against
+  :ref:`current-operation-matrix`. Obtain supported inputs rather than changing
+  labels or bypassing the checks.
 
 Run provenance records parent and worker versions, interpreter/backend selection
 and per-source observations. Use :doc:`fa_baseline` for supported source layouts

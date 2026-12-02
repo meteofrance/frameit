@@ -1,127 +1,79 @@
 Output files
 ============
 
-Read ``run-status.yaml`` first, then open its listed products with an ordinary
+Check the recorded run status, then open its listed products with an ordinary
 reader. NetCDF is the default, readable with xarray/netCDF4, NCO or CDO.
 ``output.format: zarr`` selects sharded Zarr v3 stores requiring compatible
 xarray/Zarr readers, not NCO/CDO.
 
-Each source/product has its own dataset. Sources retain their timestamps, grids,
-quantities, units and missing values; clocks need not overlap. Distinct native
-grids retain separate coordinates within a dataset. Ambiguous combinations fail
-rather than aligning or interpolating silently.
-
-Existing scripts need compatible definitions, dimensions and reader support,
-not just the same file format. A completed run is not scientific validation.
-
-.. figure:: ../_static/figures/processing-products.svg
-   :target: ../_static/figures/processing-products.svg
-   :width: 480px
-   :alt: Schematic of inspected inputs, declared selections and checks leading to chosen processing, separate scientific products and completion/provenance records.
-
-   Schematic of a regional scalar request with track export. Full-domain
-   model-grid copying does not require a centre or track.
-
-Naming convention
------------------
-
-Product filenames use ``run.name`` as a prefix, called ``SIMU`` below
-(see :doc:`configuration_file`).
-
-Field datasets use one file per source and requested product:
-
-- ``SIMU.<source>.model_grid.nc``
-- ``SIMU.<source>.polar.nc``
-
-Zarr field datasets use the same names with ``.zarr``. Source names are the
-keys under ``sources``; they do not identify a model or physical type.
-An explicitly requested trajectory uses ``SIMU.track.nc``, independently of
-the field format. A centre provider alone does not request trajectory export.
-
-Native extraction preserves values, scientific definitions, units, masks,
-sampling and basis; multi-file copies require consistent stored definitions
-and units. It does not rotate/relabel fields because an unused wind declaration
-exists. A single component needs no unselected companion. Explicit transforms
-make only their declared sampling, basis or unit changes; vertical-coordinate
-conversion changes labels/metadata, not field values. Unresolved operations fail.
-
-``output.directory`` is the run root (see :doc:`configuration_file`).
-The run layout is::
-
-    <output_dir>/
-        cache/       # GRIB index files
-        products/    # Requested source/product .nc files or .zarr stores
-        records/trajectory.nc  # Exact centres, present when the run has centres
-        logs/        # Simulation logs
-        run-request.yaml      # Captured authored request, overrides and path bases
-        resolved-config.yaml  # Effective schema-version-3 configuration
-        run-provenance.yaml   # Geometry, inputs, units, and execution settings
-        run-status.yaml       # Completion state, runtime/resources, product inventory
-        .frameit-run.lock     # Present while an attempt owns this root
-
-Each attempt creates a new log file. An occupied log name gets a numeric suffix;
-existing files and file aliases are never opened for appending.
-Product and run-record destinations cannot replace an inventoried source file.
-A directory product cannot contain declared input paths, including aliases and
-excluded files: replacing the store would remove those paths.
-
-Coupled and native FA products
-------------------------------
-
-Independent extraction neither intersects source clocks nor creates a shared
-mesh. Operations needing shared centres require a declared time association.
-See :doc:`fa_inputs` for coupled and FA-specific limits.
-FA variables additionally carry a JSON ``fa_field_descriptor`` input snapshot
-and ``fa_field_descriptor_scope``. This is a representative input-record
-description, not a combined multi-time or post-crop description. Per-file
-descriptors and post-decode scaling/mask facts are retained in run provenance
-and decoder logs; see :doc:`FA metadata and provenance <fa_contracts>`.
-Spectral FA coefficients have no admitted output contract and cannot be returned
-as gridpoint values; see :doc:`Spectral support and limitations <fa_spectral>`.
-Explicit native atmospheric cubes use separate ``level``/``level_w`` axes,
-original record IDs and source-native indices, plus pressure-valued/normalized
-interface coefficients and the source reference pressure. Native indices are
-not pressure or height coordinates; the complete coefficient axis survives
-sparse data selection without re-expanding unselected levels. See
-:doc:`Native atmospheric levels and cubes <fa_atmosphere>`.
-
-Decoder observations record helper/backend versions, native masks and full-native
-nonfinite counts after normalization. A pre-crop count is not the output mask.
-Support labels, undefined/IEEE NaN samples, extension zones and valid zeroes remain
-distinct; missing values are never filled with zero.
-
-``sources.<id>.fa_decoder.payload_reads`` identifies actual read calls by source
-basename and native field. Decoder JSONL logs retain individual requests and
-scaling observations; see :doc:`fa_contracts` for descriptor meanings and limits.
-The input inventory and ``fa_inputs`` can include lazy native views later
-excluded by centre association; their presence does not establish a payload read.
-
-Projected FA lookup records native indices, selected-grid latitude/longitude and
-source-CRS snapping offsets in each source's per-grid region provenance.
-The reusable track's ``latitude``/``longitude`` remain continuous centres; see
-:doc:`FA geometry and centres <fa_geometry>` for conventions.
-With ``products.polar.shared_grid: true``, source-qualified products use common
-radius/azimuth controls and verified geography at their associated centres.
-Native source clocks need not match. Masks, variable meanings and vertical axes
-remain independent. See :doc:`Coupled atmosphere/surface sampling <fa_surface>` for target
-settings and :doc:`ocean_netcdf` for ocean-specific conventions.
+.. _output-status-and-readers:
 
 Completion, provenance and ordinary readers
 -------------------------------------------
 
-Check status after a normal process exit. Read the last recorded result without
-reopening the source archive:
+After a normal process exit, pass the run directory (``output.directory``)
+to ``frameit status``. For the scalar example, use:
 
 .. code-block:: bash
 
    frameit status ./results
 
-``completed`` means requested execution finished. An accepted shortened track is
-``incomplete``; default ``region.tracker.on_incomplete: error`` rejects it before
+Check the recorded ``state``. ``completed`` means requested execution finished.
+An accepted shortened track is ``incomplete``; the default
+``region.tracker.on_incomplete: error`` rejects it before
 export. A failed/missing final status or abnormal process exit is not success,
 even if a product exists. ``status`` returns 0 for recorded ``completed`` or
 accepted ``incomplete``, 1 for running/failed/interrupted or unreadable records,
 and 2 for syntax errors. It checks recorded state, not payload validity or liveness.
+
+Open only the published entries under ``products`` in ``run-status.yaml``.
+Their paths are relative to the run directory; ``planned_products`` describes
+intent. If the expected product is absent, see
+`No product at the path you expected <../troubleshooting/outputs.html#no-product-at-the-path-you-expected>`_.
+
+.. _output-reader-examples:
+
+Read NetCDF or Zarr
+~~~~~~~~~~~~~~~~~~~
+
+For the :ref:`full-domain scalar request <config-minimal-example>`, use xarray:
+
+.. code-block:: python
+
+   import xarray as xr
+
+   with xr.open_dataset("results/products/scalar.atmosphere.model_grid.nc",
+                        engine="netcdf4") as ds:
+       print(ds.sizes)
+       print(ds.coords)
+       print(ds["instructional_scalar"].attrs)
+       print(ds["instructional_scalar"].dtype, ds["instructional_scalar"].encoding)
+
+If the request selected ``output.format: zarr``, open the store instead:
+
+.. code-block:: python
+
+   import xarray as xr
+
+   with xr.open_zarr("results/products/scalar.atmosphere.model_grid.zarr",
+                     consolidated=False) as ds:
+       print(ds.sizes, ds.coords)
+       print(ds["instructional_scalar"].attrs)
+
+Use the listed paths and selected fields for your own request. A Zarr store
+requires a compatible reader; see :ref:`sharded-zarr-output`.
+
+Each source/product has its own dataset. Independent grids, quantities, units,
+missing values and clocks remain distinct. Check each variable's coordinates,
+units, basis, missing-value metadata and actual storage dtype before using it.
+xarray normally decodes CF time and missing values; a valid zero remains data.
+Scripts need compatible definitions, dimensions and reader support as well as
+the file format. A completed run is not scientific validation.
+
+.. _output-run-records:
+
+Run records
+~~~~~~~~~~~
 
 Keep these four records with the data:
 
@@ -133,8 +85,8 @@ Keep these four records with the data:
   content checksums are not captured; runtime-only callers are identified.
 * ``resolved-config.yaml`` records effective controls, not completion.
 * ``run-provenance.yaml`` records scientific/execution facts as they become known,
-   including versions and code revision/dirty state when available. Unknown facts
-   remain explicit.
+  including versions and code revision/dirty state when available. Unknown facts
+  remain explicit.
 * ``run-status.yaml`` (record version 1) inventories complete publications:
   relative paths, byte sizes, tracking completeness, execution limits, backend
   versions and selected Slurm metadata. ``planned_products`` is intent;
@@ -200,31 +152,13 @@ never beside inputs. Meso-NH processing caches stay in memory.
    Schematic. Final status describes execution; provenance describes how the
    data were produced. Neither replaces scientific inspection of the result.
 
-For the full-domain scalar request in :doc:`configuration_file`, inspect:
+Check the instructional scalar
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-.. code-block:: python
-
-   import xarray as xr
-
-   with xr.open_dataset("results/products/scalar.atmosphere.model_grid.nc",
-                        engine="netcdf4") as ds:
-       print(ds.sizes)
-       print(ds.coords)
-       print(ds["instructional_scalar"].attrs)
-       print(ds["instructional_scalar"].dtype, ds["instructional_scalar"].encoding)
-
-Use the actual paths and selected variables in ``run-status.yaml``; coupled runs
-have separate source datasets. Check each variable's coordinates, units, basis,
-missing-value metadata and storage dtype rather than assuming that similarly
-named variables share definitions. xarray normally decodes CF time and missing
-values; a valid zero remains data. Source valid times, forecast reference cycles
-and accumulation/averaging intervals are distinct and must not be conflated.
-FA temporal declarations are instantaneous only; no interval conversion is
-inferred to complete a product. JSON attributes such as ``fa_field_descriptor``
-can be read with ``json.loads`` from Python's standard library.
-
-For that request with the two-time ``frameit.testing.documentation_example``
-input, the full-domain values can be checked without FrameIt:
+Use the generation command and full-domain YAML in :ref:`config-minimal-example`
+for this numerical check. It expects two times on the original 17-by-17
+instructional grid, rather than the 5-by-5 crop in :doc:`../getting_started/first_run`.
+Open the result without importing FrameIt:
 
 .. code-block:: python
 
@@ -245,19 +179,118 @@ input, the full-domain values can be checked without FrameIt:
 
 Use :doc:`../concepts/missingness_and_status` to distinguish missing support from
 zero, and :doc:`../concepts/time_support` when labels and averaging intervals differ.
-For NEMO ``preceding_hour`` association, inspect native ``time``, unchanged bounds
-and the separate ``center_time`` association. Native ocean depth and CROCO sigma
-retain their own axes/dependencies; polar sigma samples are not constant-depth
-sections. See :doc:`ocean_netcdf` before reconstructing or comparing depth fields.
+
+Naming convention
+-----------------
+
+Product filenames use ``run.name`` as a prefix, called ``SIMU`` (or ``<run>``)
+below. Source names are the keys under ``sources``; they do not identify a model
+or physical type.
+
+Field datasets use one file per source and requested product:
+
+* ``SIMU.<source>.model_grid.nc``
+* ``SIMU.<source>.polar.nc``
+
+Zarr field datasets use the same names with ``.zarr``. An explicitly requested
+trajectory uses ``SIMU.track.nc``, independently of the field format. A centre
+provider alone does not request trajectory export.
+
+.. figure:: ../_static/figures/processing-products.svg
+   :target: ../_static/figures/processing-products.svg
+   :width: 480px
+   :alt: Schematic of inspected inputs, declared selections and checks leading to chosen processing, separate scientific products and completion/provenance records.
+
+   Schematic of a regional scalar request with track export. Full-domain
+   model-grid copying does not require a centre or track.
+
+Native extraction preserves values, scientific definitions, units, masks,
+sampling and basis; multi-file copies require consistent stored definitions
+and units. Distinct native grids retain separate coordinates within a dataset.
+Ambiguous combinations fail rather than aligning or interpolating silently.
+An unused wind declaration does not rotate or relabel fields. A single
+component needs no unselected companion. Explicit transforms make only their
+declared sampling, basis or unit changes; vertical-coordinate conversion
+changes labels/metadata, not field values. Unresolved operations fail.
+
+The run layout under ``output.directory`` is::
+
+    <output_dir>/
+        cache/       # GRIB index files, when needed
+        products/    # Requested source/product .nc files or .zarr stores
+        records/trajectory.nc  # Exact centres, present when the run has centres
+        logs/        # Simulation logs
+        run-request.yaml      # Captured authored request, overrides and path bases
+        resolved-config.yaml  # Effective schema-version-3 configuration
+        run-provenance.yaml   # Geometry, inputs, units, and execution settings
+        run-status.yaml       # Completion state, runtime/resources, product inventory
+        .frameit-run.lock     # Present while an attempt owns this root
+
+Each attempt creates a new log file. An occupied log name gets a numeric suffix;
+existing files and file aliases are never opened for appending.
+Product and run-record destinations cannot replace an inventoried source file.
+A directory product cannot contain declared input paths, including aliases and
+excluded files: replacing the store would remove those paths.
+
+Coupled and native FA products
+------------------------------
+
+Independent extraction neither intersects source clocks nor creates a shared
+mesh. Operations needing shared centres use the
+:ref:`centre association policy <choose-a-coupled-policy>`.
+With ``products.polar.shared_grid: true``, source-qualified products use common
+radius/azimuth controls and verified geography at their associated centres.
+Native source clocks need not match. Masks, variable meanings and vertical axes
+remain independent. See :ref:`fa-common-polar-target` for the target settings.
+
+FA variables additionally carry the JSON ``fa_field_descriptor`` input snapshot
+and ``fa_field_descriptor_scope``. Use ``json.loads`` from Python's standard
+library to read it. It describes a representative input record rather than the
+combined or cropped output. Per-file descriptors and post-decode scaling/mask
+facts are retained in run provenance and decoder logs; see
+:ref:`fa-recorded-provenance`.
+Spectral FA coefficients cannot be exported as gridpoint values; see
+:doc:`fa_spectral`.
+Explicit native atmospheric cubes use separate ``level``/``level_w`` axes,
+original record IDs and source-native indices, plus pressure-valued/normalized
+interface coefficients and the source reference pressure. Native indices are
+not pressure or height coordinates; the complete coefficient axis survives
+sparse data selection without re-expanding unselected levels. See
+:doc:`fa_atmosphere`.
+
+Decoder observations record helper/backend versions, native masks and full-native
+nonfinite counts after normalization. A pre-crop count is not the output mask.
+Support labels, undefined/IEEE NaN samples, extension zones and valid zeroes
+remain distinct; missing values are never filled with zero.
+``sources.<id>.fa_decoder.payload_reads`` identifies actual read calls by
+source basename and native field. Decoder JSONL logs retain individual
+requests and scaling observations. The input inventory and ``fa_inputs``
+can include lazy native views later excluded by centre association; their
+presence does not establish a payload read.
+
+Projected FA lookup records native indices, selected-grid latitude/longitude and
+source-CRS snapping offsets in each source's per-grid region provenance.
+The reusable track's ``latitude``/``longitude`` remain continuous centres;
+see :ref:`fa-grid-evidence` for the lookup evidence.
+FA admits instantaneous physical fields only; no interval conversion is
+inferred. Source valid times, forecast reference cycles and averaging or
+accumulation intervals are distinct. For NEMO ``preceding_hour`` association,
+inspect native ``time``, unchanged bounds and the separate ``center_time``
+association. Native ocean depth and CROCO sigma retain their own axes and
+dependencies; polar sigma samples are not constant-depth sections. See
+:doc:`ocean_netcdf` before reconstructing or comparing depth fields.
 
 .. _sharded-zarr-output:
 
 Sharded Zarr v3
 ---------------
 
-Select ``output.format: zarr`` after installing the optional ``zarr`` extra
-(Python 3.13, xarray >= 2026.9.0, Zarr-Python >= 3.4.2 and < 4). NetCDF remains
-the default. Requested field datasets are local directory stores:
+Select ``output.format: zarr`` to write field datasets as local directory stores.
+The reference environment already includes the Zarr support. For other
+environments, install the optional ``zarr`` extra (Python 3.13,
+xarray >= 2026.9.0, Zarr-Python >= 3.4.2 and < 4) as described in
+:ref:`fa-other-environments`. NetCDF remains the default.
+Requested Zarr field datasets are:
 ``SIMU.<source>.model_grid.zarr`` and ``SIMU.<source>.polar.zarr``.
 A separately requested track remains NetCDF. Only one field format is written.
 Choose the format with ``output.format`` before execution. A Python execution
@@ -365,20 +398,10 @@ paths refer to store directories and ``size_bytes`` sums all stored files
 recursively, not the directory inode size. Paths and sizes are not checksums.
 Scientific provenance retains effective settings and the loaded Zarr version.
 
-No FrameIt import is needed to read a completed product:
-
-.. code-block:: python
-
-   import xarray as xr
-
-   with xr.open_zarr("results/products/scalar.atmosphere.model_grid.zarr",
-                     consolidated=False) as ds:
-       print(ds.sizes, ds.coords)
-       print(ds["instructional_scalar"].attrs)
-
 Stores use v3 dimension metadata and non-consolidated metadata. Readers must
 support Zarr v3, its sharding codec and the stored dtypes. The writer dependency
-versions above provide a tested reader combination.
+versions above provide a tested reader combination. See :ref:`output-reader-examples`
+for opening a store with xarray.
 
 Produced files
 --------------
@@ -630,6 +653,13 @@ interpretation or change source flags.
 An explicitly requested derived speed uses collocated mass-point components,
 :math:`\sqrt{u_m^2+v_m^2}`, even beside native Cartesian U/V. Taking ``hypot`` of
 U and V face arrays combines different locations and is not a point wind speed.
+Current model-grid speed output can retain an inherited component
+``standard_name`` such as ``eastward_wind``. Identify the requested speed
+alias by ``frameit_method: wind_speed`` and
+``derivation: magnitude_of_collocated_components``; its ``long_name`` is
+``horizontal wind speed`` and its units are m s-1. Do not select speed
+solely by the inherited component standard name.
+
 Polar base components default to native sampling and basis. Explicit per-field
 ``sampling`` and ``basis`` options request admitted collocation/rotation; another
 product's transforms do not apply. Derived polar wind speed and radial/tangential
@@ -698,8 +728,9 @@ Horizontally sampled auxiliary coordinates carry their target time; a moving
 target can sample different values from static native support. Untouched
 leading/scalar metadata does not acquire a time axis merely for assembly.
 
-Each requested field has ``<field>_geometry_mapped``, support fraction,
-interpolation status, validity, ring coverage and full-ring eligibility arrays.
+Each requested field has quality arrays named ``<field>_geometry_mapped``,
+``<field>_support_fraction``, ``<field>_interpolation_status``, ``<field>_valid``,
+``<field>_ring_coverage`` and ``<field>_full_ring_valid``.
 Quality arrays have ``frameit_role="interpolation_quality"``; support is a
 weight fraction, not area coverage. Global ``geometry_mapped`` is the intersection
 of selected field geometries, not a common source mask. Inspect the per-field
@@ -722,8 +753,9 @@ Values are in m s-1, Earth-relative, with
 ``vector_basis="terminal_forward_geodesic"``: radial is outward and tangential
 clockwise in both hemispheres. At zero radius they are NaN/status 4; geometry and
 support evidence remain separate from undefined direction.
-See :doc:`../polar_projection/xESMF_proj` for flags, coverage equations,
-spacing rules, numerical-API naming and origin conventions.
+See `Coverage and validity outputs <../polar_projection/xESMF_proj.html#coverage-and-validity-outputs>`_
+for flag meanings and coverage, and :doc:`../polar_projection/xESMF_proj` for
+spacing, numerical-API naming and origin conventions.
 
 .. _polar-numeric-types:
 

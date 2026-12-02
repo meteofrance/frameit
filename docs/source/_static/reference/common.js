@@ -12,17 +12,75 @@ export function put(id, text) {
 }
 
 export function normalize(text) {
-    return text.toLowerCase().replace(/[._<>-]+/g, " ").replace(/[\[\]]/g, "").trim().replace(/\s+/g, " ");
+    return text.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "")
+        .match(/[\p{L}\p{N}]+/gu)?.join(" ") || "";
 }
 
 export function matchesQuery(query, text) {
-    const searchable = normalize(text);
-    return normalize(query).split(" ").every(term => searchable.includes(term));
+    const words = normalize(text).split(" ");
+    return normalize(query).split(" ").every(term => words.some(word => word.startsWith(term)));
 }
 
-export function replaceLocation(url) {
+function lookupName(query) {
+    return query.trim().toLowerCase().replace(/^[`"'[(]+|[`"'\]):;,!?.]+$/g, "");
+}
+
+export function matchesPath(query, path) {
+    const requested = lookupName(query).split(".");
+    const declared = path.toLowerCase().split(".");
+    const placeholder = part => /^<[^>]+>$/.test(part);
+    return declared.length > 1 && requested.length === declared.length &&
+        declared.some(part => !placeholder(part)) &&
+        declared.every((part, index) => part === requested[index] ||
+            (placeholder(part) && /^[^\s.]+$/.test(requested[index])));
+}
+
+export function fieldRank(query, name) {
+    const value = normalize(query);
+    if (!value) return Infinity;
+    if (value === normalize(name)) return 0;
+    if (matchesPath(query, name)) return 1;
+    const template = name.match(/^<(?:field|native-dimension)>_(.+)$/);
+    if (!template) return Infinity;
+    const suffix = template[1].toLowerCase();
+    const requested = lookupName(query);
+    if (requested.length > suffix.length + 1 && !/\s/.test(requested) &&
+        requested.endsWith(`_${suffix}`)) return 1;
+    return value === normalize(suffix) ? 2 : Infinity;
+}
+
+export function matchesFilename(query, file) {
+    const name = lookupName(query).split("/").at(-1);
+    const patterns = file.toLowerCase().split(" / ").map(part => part.split("/").at(-1));
+    return patterns.some(pattern => {
+        if (pattern.startsWith(".")) pattern = patterns[0].replace(/\.[^.]+$/, pattern);
+        if (name === pattern) return true;
+        if (!pattern.includes(">")) return false;
+        const suffix = pattern.slice(pattern.lastIndexOf(">") + 1);
+        return Boolean(suffix) && (name === suffix.slice(1) || name.endsWith(suffix));
+    });
+}
+
+export function searchRank(query, {title, exact = "", aliases = [], text = "", field = false, file = false}) {
+    const value = normalize(query);
+    if (!value) return 5;
+    const names = [title, exact, ...aliases];
+    if (names.some(name => normalize(name) === value)) return 0;
+    if (names.some(name => matchesPath(query, name)) || (file && matchesFilename(query, title))) return 1;
+    if (field) {
+        const rank = Math.min(...names.map(name => fieldRank(query, name)));
+        if (Number.isFinite(rank)) return rank;
+    }
+    if (names.some(name => normalize(name).startsWith(value))) return 3;
+    if (matchesQuery(query, names.join(" "))) return 4;
+    return matchesQuery(query, [text, ...names].join(" ")) ? 5 : Infinity;
+}
+
+export function updateLocation(url, push = false) {
     const target = new URL(url, location.href);
-    if (target.href !== location.href) history.replaceState(null, "", target);
+    if (target.href === location.href) return;
+    if (push) history.pushState(null, "", target);
+    else history.replaceState(null, "", target);
 }
 
 export async function loadJson(filename) {

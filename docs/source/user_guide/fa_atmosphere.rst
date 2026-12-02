@@ -1,8 +1,8 @@
 Native atmospheric levels and cubes
 ===================================
 
-FrameIt assembles **explicitly associated, instantaneous gridpoint H2D records**
-into labelled native atmospheric cubes. The records remain on their original
+Select instantaneous horizontal gridpoint (H2D) records and associate them
+explicitly to form a native atmospheric cube. FrameIt keeps their original
 full/interface indices, without diagnosing pressure or height.
 
 Native cubes require source ``format: fa`` and ``profile: arome_history``, with
@@ -12,31 +12,35 @@ source/layout checks. See :doc:`fa_inputs`, :doc:`fa_geometry` and :doc:`fa_base
 
 See :doc:`fa_environment` for the FA dependencies and worker runtime.
 
-EPyGrAM remains external software, copyright Météo-France (2014-), under
-`CeCILL-C <https://github.com/UMR-CNRM/EPyGrAM/blob/2.1.0/LICENSE.txt>`_. Its
-`publisher's 2.1.0 metadata <https://pypi.org/pypi/epygram/2.1.0/json>`_ and
-``formats/FA.py`` / ``geometries/VGeometry.py`` describe the version-specific
-library interfaces; library defaults/tables are not producer-specific sampling proof.
+.. _fa-cube-associations:
 
 Inspect and declare exact associations
 --------------------------------------
 
+Start with the :ref:`inspection-only request <fa-inspect-first>`, without
+declaring the cube or its record list yet. Inspect the full inventory:
+
 .. code-block:: bash
 
-   frameit inspect frameit.yaml
+   frameit inspect frameit.yaml --json
 
-Declare source files/profile and exact records before inspection. It reads
-metadata, not physical payloads. Selected spectral records and native -91/-93/-94
-errors fail before physical decoding; they are not replaced by other fields.
-Set ``reader.python_executable`` only for a deliberately separate runtime.
+In ``data.plan.sources.<id>.record_inventory``, inspect each record's
+``native_descriptor``. Check ``native.representation`` and
+``eligibility.decode``; ``sampling.epygram.levels`` records the library's
+observed level labels when available. Inspection reads metadata, not physical
+payloads. Selected spectral records and native -91/-93/-94 errors block
+physical decoding. Resolve the field's units, sampling and vertical location
+from producer evidence before choosing the exact records.
 
 The complete request below is an association example, **not** a release-qualified
 field catalogue. A literal ID such as ``S001TEMPERATURE`` can be spectral in a real
 stream. Inspect actual encodings and confirm units, sampling, coefficients and
 wind basis before selecting records.
 
-The spherical radius is illustrative; use the producer's actual Earth model.
-This request keeps selected native records without tracking or transforms:
+This request keeps selected native records without tracking or transforms.
+The radius repeats the supported tangent-Lambert default; see
+:ref:`fa-grid-zones` for the producer's actual Earth model. Save your adapted
+request as ``frameit.yaml``:
 
 .. code-block:: yaml
 
@@ -69,7 +73,8 @@ This request keeps selected native records without tracking or transforms:
 
 Source ``native_cubes`` maps each logical variable to:
 
-* a nonempty exact ``records`` list, without wildcards or ambiguous/repeated ownership;
+* a nonempty exact ``records`` list in increasing native label order,
+  without wildcards or ambiguous/repeated ownership;
 * ``vertical_position: mass|interface`` and ``sampling: center``;
 * source ``field_metadata`` units/kind/instantaneous meaning for the logical variable;
 * for paired wind operations, the basis and physical-velocity scaling described below.
@@ -84,6 +89,20 @@ selected cube's declared list gets metadata/encoding validation, while lazy data
 reads are limited to requested levels/times. Keep unsupported/unwanted records
 out of that declaration instead of expecting sparse selection to hide them.
 
+Check the completed association and field declarations before execution:
+
+.. code-block:: bash
+
+   frameit validate frameit.yaml --cli
+
+If the required metadata checks pass, run the selected request and check
+completion:
+
+.. code-block:: bash
+
+   frameit run frameit.yaml
+   frameit status ./results/native-temperature
+
 Native labels and sparse selection
 ----------------------------------
 
@@ -95,8 +114,9 @@ native index. ``levels.indices`` addresses original zero-based native indices,
 not positions within a sparse record-association list;
 ``levels.values`` matches actual native labels exactly, not pressure/height.
 
-For declared labels [1,2,3], indices [0,2] retain labels [1,3] and native indices
-[0,2]. Sparse/reordered selections keep original identities. A name beginning
+In the example, the record list with native labels [1,2,3] is increasing.
+The requested indices [2,0] retain labels [3,1] and original indices [2,0].
+Sparse/reordered selections keep original identities. A name beginning
 S000 is not repaired into index zero when library metadata says otherwise.
 If the declared records contain only native labels [1,3], indices [0,2] still
 select those labels; index 1 is unavailable, not the second declared record.
@@ -154,9 +174,12 @@ source ``wind_pairs`` when a paired operation needs them. Here ``earth`` means e
 ``grid`` means grid-aligned components along the model's x/y axes; see
 :ref:`wind-component-directions`. Unresolved staggering or map-scaled components
 fail.
-These declarations describe stored components, not a request to collocate,
-rotate or convert units. Native copying of one component needs no unselected
-companion. Select transforms/calculations explicitly; unsupported preparation fails.
+These declarations describe stored components. Native copying of one
+component needs no unselected companion. For a supported paired operation,
+declare ``wind_pairs`` and select a ``transforms`` entry (for example
+``basis: earth``) or ``derived`` result such as ``wind_speed`` explicitly.
+See :ref:`config-transforms` for the settings. Unsupported preparation fails;
+the experimental radial/tangential methods do not admit FA inputs.
 Location/collocation, vector-basis rotation and reference-frame motion are
 separate concepts; see :ref:`wind-grid-contract` and
 :ref:`wind-preparation-method` for equations and method limits.
@@ -169,21 +192,23 @@ ellipsoid effects, not arbitrary production accuracy. Cube assembly does not
 establish support for every transform or polar combination.
 
 FA-driven atmospheric trackers remain unsupported. Cubes alone do not provide
-verified MSLP, pressure-level diagnostics or tracker input conventions. Use
-fixed-box/prescribed-track or a qualified GRIB/NetCDF tracking source in a coupled run.
+verified MSLP, pressure-level diagnostics or tracker input conventions. For an
+atmospheric FA source use a fixed or prescribed centre. A coupled run with a
+surface FA source can instead calculate a track from a qualified atmospheric
+GRIB/NetCDF source.
 
 Outputs, evidence and failure scope
 -----------------------------------
 
-Preflight and ``fa_inputs`` retain the backend, per-file cube associations, native
-header words, checked hybrid convention and resolved declarations. Decode logs
-record actual selected records, masks, scaling and worker/library versions.
-Representative NetCDF descriptors describe input records, not a combined
-multi-time or post-crop result; see :doc:`fa_contracts` and :doc:`output_files`.
-Source-qualified products retain labelled native axes and per-product
-atomic/final-status handling. A failed required decode/export is not a completed run.
+Use :ref:`output-status-and-readers` to open the source-qualified products.
+Check the original record IDs, native labels and coefficients above against
+the associations and hybrid convention in :ref:`fa-recorded-provenance`.
+The decoder logs record actual selected records, masks, scaling and versions.
 
-Numerical checks of gridpoint assembly do not qualify real-producer sampling,
-units/scaling or spectral decodes. Trusted real vertical/vector references and
-scientific review remain required. See :doc:`fa_baseline` and :doc:`fa_spectral`
-for unsupported axes, intervals and operations.
+EPyGrAM remains external software, copyright Météo-France (2014-), under
+`CeCILL-C <https://github.com/UMR-CNRM/EPyGrAM/blob/2.1.0/LICENSE.txt>`_. Its
+`publisher's 2.1.0 metadata <https://pypi.org/pypi/epygram/2.1.0/json>`_ and
+``formats/FA.py`` / ``geometries/VGeometry.py`` describe the version-specific
+library interfaces; library defaults/tables are not producer-specific sampling proof.
+Real-producer vertical and vector sampling still needs trusted references and
+scientific review; see :doc:`fa_baseline` and :doc:`fa_spectral`.

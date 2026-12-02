@@ -2,12 +2,14 @@ Extract a fixed geographical region
 ====================================
 
 Extract the same place at every input time, without interpolating a new grid.
-Start in the directory from :doc:`generate_fixtures`.
+Start in ``tutorial-data/`` (:doc:`generate_fixtures`). This example uses the
+dimensionless scalar in ``first-run.nc``.
 
 Select the region
 -----------------
 
-Save :download:`fixed-region.yaml <../../../example/tutorials/fixed-region.yaml>`:
+Save :download:`fixed-region.yaml <../../../example/tutorials/fixed-region.yaml>`
+in this directory:
 
 .. literalinclude:: ../../../example/tutorials/fixed-region.yaml
    :language: yaml
@@ -18,6 +20,13 @@ Omit ``region`` to retain the full input domain.
 
 Run
 ----
+
+.. code-block:: bash
+
+   frameit validate fixed-region.yaml --cli
+
+Confirm that validation passes and plans one model-grid product from the two
+input times. Then run using either interface:
 
 .. container:: frameit-tabs
 
@@ -40,17 +49,37 @@ Run
 
          config = SimulationConfig.from_yaml_with_model_preset("fixed-region.yaml")
          result = execute_simulation(config)
+         assert result.ok
          print(result.products)
 
 View the output
 ----------------
 
-Copy this into ``plot_fixed_region.py``:
+After a successful run, check ``results/fixed-region/run-status.yaml``.
+Expect ``state: completed`` and one model-grid product. No track or polar
+product is requested.
 
-.. literalinclude:: ../../../example/plots/plot_fixed_region.py
-   :language: python
+Open the listed NetCDF with xarray:
 
-Optional: :download:`script file <../../../example/plots/plot_fixed_region.py>`.
+.. code-block:: python
+
+   import xarray as xr
+
+   path = "results/fixed-region/products/fixed-region.atmosphere.model_grid.nc"
+   with xr.open_dataset(path) as ds:
+       print(dict(ds.sizes), ds.instructional_scalar.attrs["units"])
+       print(ds.instructional_scalar.isel(y=2, x=2).values)
+       print(ds.instructional_scalar.isel(y=1, x=3).values)
+
+Expect two times with a 5×5 native crop, units ``1``, centre values
+``[0, 1000]`` and missing values at the second row, fourth column
+at both times. The valid zero is retained.
+
+.. rubric:: Optional plot
+
+Download :download:`plot_fixed_region.py <../../../example/plots/plot_fixed_region.py>`
+to ``tutorial-data/`` (:ref:`plotting requirements <tutorial-plotting-requirements>`)
+and run:
 
 .. code-block:: bash
 
@@ -63,7 +92,6 @@ Optional: :download:`script file <../../../example/plots/plot_fixed_region.py>`.
 
    First output time. Zero stays valid and the missing sample stays missing.
 
-The NetCDF retains both input times. No track or polar product is requested.
 See :doc:`../tracker/fixed_box` for edge handling.
 
 Adapt to real inputs
@@ -71,3 +99,10 @@ Adapt to real inputs
 
 Replace the input path, model and field names. Set the geographical centre and
 both full widths in km; keep a fresh output directory.
+Use :doc:`moving_region` if the centre follows a known trajectory.
+
+Plotting script
+---------------
+
+.. literalinclude:: ../../../example/plots/plot_fixed_region.py
+   :language: python

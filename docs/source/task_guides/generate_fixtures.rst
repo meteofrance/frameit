@@ -1,17 +1,23 @@
 Generate the tutorial fixtures
 ==============================
 
-Start here once, then choose any task. You need the
-:doc:`reference environment <../getting_started/installation>`, but **no
-existing GRIB, NetCDF or simulation data**.
+Generate the inputs once for the worked extraction tutorials. Activate the
+:doc:`reference environment <../getting_started/installation>` with
+``conda activate frameit_env`` first. You need no existing GRIB, NetCDF or
+simulation data.
 
-These fixtures are only for the task tutorials. Their analytical formulas
-are not a simulation, a balanced atmosphere/ocean state, or model validation.
+The analytical fields are instructional. They do not represent a balanced
+atmosphere/ocean state or qualify an actual model producer. For a post-run
+:doc:`best_track_comparison` or a :doc:`HPC pilot <../getting_started/hpc>`,
+follow those guides' own input requirements.
 
 Generate all inputs
 --------------------
 
-Choose a new directory; existing directories are refused.
+From a working directory of your choice, generate a new ``tutorial-data``
+directory. If you already generated it successfully, skip generation and enter
+that directory. The generator refuses existing directories; use a fresh
+directory after an unsuccessful generation.
 
 .. container:: frameit-tabs
 
@@ -35,7 +41,13 @@ Choose a new directory; existing directories are refused.
          paths = create_task_fixtures(Path("tutorial-data"))
          print(paths)
 
-The command creates twenty-two small NetCDF files:
+After generation, enter the directory in your shell:
+
+.. code-block:: bash
+
+   cd tutorial-data
+
+The generator reports the paths of twenty-two small NetCDF files:
 
 * ``first-run.nc``: dimensionless scalar, with a valid zero and a missing sample;
 * ``stationary/``: analytical atmosphere, ocean and stationary track;
@@ -45,33 +57,51 @@ The command creates twenty-two small NetCDF files:
 * ``missing-data/``: explicit missing samples and categorical labels;
 * ``pressure.nc``: temperatures on pressure and height axes;
 * ``interfaces.nc``: native interface W and mass-level coordinates;
-* ``coupled-atmosphere.nc`` and ``coupled-ocean.nc``: three prescribed storm/cold-trail snapshots.
-* ``coupled-clocks/``: snapshots, hourly ocean means, and a track with centres on the hour.
+* ``coupled-atmosphere.nc`` and ``coupled-ocean.nc``: three prescribed storm/cold-trail snapshots;
+* ``coupled-clocks/``: snapshots, hourly ocean means, and a track with centres on the hour;
 * ``staggered-winds/mesonh.nc``: winds on separate x and y faces, with a known rotation angle.
 
-Work inside ``tutorial-data`` for the remaining tasks. Copy each guide's YAML
-and plotting code into the named files there. Each task uses a separate results directory.
+Check that ``first-run.nc`` and the listed directories exist. Reopen the
+first-run input with xarray:
+
+.. code-block:: python
+
+   import xarray as xr
+
+   with xr.open_dataset("first-run.nc") as ds:
+       print(dict(ds.sizes), ds.instructional_scalar.attrs["units"])
+       print(ds.instructional_scalar.isel(latitude=8, longitude=8).values)
+
+Expect two ``valid_time`` samples on a 17×17 grid, units ``1`` and centre
+values ``[0, 1000]``.
 See :doc:`../reference/analytical_inputs` for formulas, units and masks.
+
+**Next:** `choose a task <../guides.html>`__. Save its YAML and any downloaded
+scripts inside ``tutorial-data/``. Each example has its own output directory.
+When repeating one, use a fresh ``output.directory`` and update the product
+paths in the checks and plots. Use fresh figure filenames too.
 
 .. _tutorial-plotting-requirements:
 
 View a generated dataset
 ------------------------
 
-The plotting examples need **Matplotlib** in the Python environment used to run
-them. Install it separately; it is not included in FrameIt's core dependencies
-or the declared reference environment. Extraction does not require it.
+This plot is optional. The plotting examples need **Matplotlib** in the Python
+environment used to run them. Install it separately; it is not included in
+FrameIt's core dependencies or the declared reference environment. Extraction
+and the ordinary-reader checks do not require Matplotlib.
 
-Copy this into ``plot_generate_fixtures.py``:
-
-.. literalinclude:: ../../../example/plots/plot_generate_fixtures.py
-   :language: python
-
-Optional: :download:`script file <../../../example/plots/plot_generate_fixtures.py>`.
+To plot in the reference environment, install the optional plotting package:
 
 .. code-block:: bash
 
-   cd tutorial-data
+   conda install -n frameit_env matplotlib
+
+Download :download:`plot_generate_fixtures.py <../../../example/plots/plot_generate_fixtures.py>`
+to ``tutorial-data/`` and run:
+
+.. code-block:: bash
+
    python plot_generate_fixtures.py stationary/atmosphere.nc fixtures.svg
 
 .. figure:: ../_static/figures/tutorial-generate-fixtures.svg
@@ -79,4 +109,10 @@ Optional: :download:`script file <../../../example/plots/plot_generate_fixtures.
    :width: 480px
    :alt: Generated analytical pressure depression centred at 20 degrees south and 60 degrees east, in pascals.
 
-   Output of the fixture generator, before any extraction.
+   Stationary instructional pressure depression centred at 20°S, 60°E,
+   before any extraction.
+
+.. rubric:: Plotting script
+
+.. literalinclude:: ../../../example/plots/plot_generate_fixtures.py
+   :language: python

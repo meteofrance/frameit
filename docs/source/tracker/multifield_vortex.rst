@@ -1,19 +1,27 @@
 Multi-field vortex tracking
 ============================================================
 
-``region.tracker.method: multifield_vortex`` selects an **experimental built-in
+Select ``region.tracker.method: multifield_vortex`` to follow one seeded
+lower-tropospheric mass and circulation disturbance. It is an **experimental
 native-grid adaptation** of the ``ALL_NO_THICK`` configuration described by
 `Marchok (2021), Important Factors in the Tracking of Tropical Cyclones in
-Operational Models <https://doi.org/10.1175/JAMC-D-20-0175.1>`_. It follows one
-researcher-seeded lower-tropospheric mass/circulation disturbance. It does not
-classify tropical stages or identify genesis. Landfall does not itself terminate
-tracking; the declared structure, support and continuity criteria do.
+Operational Models <https://doi.org/10.1175/JAMC-D-20-0175.1>`_.
 
-The nine estimates are MSLP; relative vorticity at the surface, 850 and 700 hPa;
-geopotential height at 850 and 700 hPa; and wind circulation at the surface,
-850 and 700 hPa. Winds at 500 hPa additionally support the next-position guess.
-Marchok reports that 700-hPa contributions help when terrain interferes with lower
-layers; FrameIt's landfall implementation remains unqualified.
+Use AROME NetCDF/GRIB or Meso-NH NetCDF. Supply a seed position and initial
+eastward/northward motion, surface winds/pressure and the required pressure-level
+fields. The input domain must cover the 1000-km steering influence disk at
+each nonterminal position, with sufficient finite field support. Extraction
+width does not change this input requirement.
+
+The nine centre estimates use MSLP, relative vorticity and wind circulation
+from 10-m, 850-hPa and 700-hPa winds, and geopotential height at 850 and
+700 hPa. Winds at 500 hPa additionally support the next-position guess.
+The method does not identify genesis or classify tropical stages. Landfall
+does not itself terminate tracking; the structure, support and continuity
+criteria do. Marchok reports that 700-hPa contributions help when terrain
+interferes with lower layers. FrameIt's real-landfall qualification remains
+open.
+
 See `Configuration`_ for the required seed and `Inputs and explicit conventions`_
 for fields and coverage.
 
@@ -22,8 +30,9 @@ for fields and coverage.
    :width: 540px
    :alt: Schematic of pressure, vorticity, height and circulation estimates feeding a combined centre, followed by quality and continuity checks that accept a fix or stop the track.
 
-   Method schematic, not a computed result. Estimates are screened before
-   combination; a rejected attempt is not filled with a guessed position.
+   Method schematic, not a computed result. The nine estimates are screened
+   before combination, and a rejected attempt terminates tracking without
+   publishing a guessed centre.
 
 Inputs and explicit conventions
 ------------------------------------------------------------
@@ -85,8 +94,6 @@ Configuration
          longitude: 60.0
          motion_u_m_s: 0.0
          motion_v_m_s: 0.0
-       on_incomplete: keep_prefix
-       mnh_gravity_m_s2: 9.80665
 
 The seed position and initial eastward/northward motion must be explicitly
 supplied; the zero motion above is an example, not an estimate from the data.
@@ -96,10 +103,16 @@ valid. A non-equatorial/nonpolar seed fixes the hemisphere convention; crossing
 the equator terminates tracking. ``mnh_gravity_m_s2`` is required for MNH and is
 unused for AROME. Only ``all_no_thick`` is currently supported.
 
-``on_incomplete: keep_prefix`` explicitly accepts a shortened track and records
-incomplete status. Omit it, or use ``error``, to fail on incomplete tracking.
+For Meso-NH, add ``mnh_gravity_m_s2`` directly under ``region.tracker``.
+The value ``9.80665`` in the Meso-NH example is an example, not a default;
+check the producer's constant-gravity convention.
 
-``numerics`` controls (defaults):
+Omit ``on_incomplete`` or use ``error`` to fail on incomplete tracking.
+Choose ``on_incomplete: keep_prefix`` only if the accepted prefix is useful
+for your analysis. It records incomplete status and the termination reason;
+see `Track loss and outputs`_ and :ref:`w1502`.
+
+``region.tracker.numerics`` controls (defaults):
 
 * ``analysis_step_km: 25``: initial geodesic search spacing.
 * ``refinement_km: 2.5``: final search spacing.
@@ -108,62 +121,155 @@ incomplete status. Omit it, or use ``error``, to fail on incomplete tracking.
   node fraction for the 850-hPa disk-average QC.
 * ``minimum_samples: 16``: minimum finite nodes for those calculations.
 
-``quality`` controls (defaults):
+``region.tracker.quality`` controls (defaults):
 
-* ``minimum_parameters: 2``: minimum number of accepted estimates; the MSLP and
-  RV850 fixes must also be accepted for the structural/separation checks.
+* ``minimum_parameters: 2``: minimum number of accepted estimates; the MSLP
+  and 850-hPa relative-vorticity centres must also be accepted for the
+  structural and separation checks.
 * ``pressure_rise_pa: 50``: minimum pressure rise from the composite centre to
   the mean of at least one quadrant of a 333-km ring.
-* ``vt850_min_m_s: 1.5``: minimum cyclonic tangential wind, averaged over finite
-  native nodes within 275 km (excluding the origin).
+* ``vt850_min_m_s: 1.5``: the mean cyclonic tangential wind at 850 hPa must
+  exceed this value. The average uses finite native nodes more than 1 m from
+  the centre and within 275 km.
 * ``max_separation_km: 425``: maximum MSLP/RV850 centre separation.
 * ``max_speed_m_s: 30.866666666666667``: 60-kt translation limit.
 * ``speed_check_interval_hours: 6``: minimum elapsed time between evaluated
   translation checks. Higher-frequency fixes do not trigger hourly speed checks.
 
-Adapt seed, motion, source conventions and paths before running. Examples are
-``example/config_file/conf_multifield_arome.yml``
-and ``example/config_file/conf_multifield_mnh.yml``.
+Adapt seed, motion, source conventions and paths in the repository examples
+``example/config_file/conf_multifield_arome.yml`` or
+``example/config_file/conf_multifield_mnh.yml``.
+Both examples explicitly use ``keep_prefix``; change that choice if a shortened
+track is unsuitable. Select ``products.track: true`` to publish centre estimates
+and tracking quality information. Run input-aware validation before execution.
 
 Numerical method and domain support
 -----------------------------------
 
-Barnes values use ``sum(exp(-d**2/re**2)*F)/sum(exp(-d**2/re**2))`` at finite
-native nodes, without an extra area weight. For nominal physical spacing divided
-by 111194.9 m/degree, the e-folding radius is 60 km below 0.1 degree, 75 km below
-1.26 degrees, and 150 km otherwise. The influence radius is 150/150/300 km.
-Search radii are 150, 200, 300 and 350 km at breakpoints 0.1, 0.4 and 1.26 degrees.
-Effective values are recorded by preflight and in the track metadata.
+Centre estimates and search radii
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
-Each parameter starts with a bounded coarse search, followed by local 3x3
-refinement/hill climbing. Flat objectives, unresolved support, a boundary optimum
-or exhausted iteration budget reject the estimate. Circulation maximizes
-``sum(Vt * 2*pi*r/24)`` on seven radii 35:30:215 km and 24 bearings offset by
-7.5 degrees, with hemisphere-aware sign. Sampling uses the native quadrilateral
-bilinear sampler and terminal-forward WGS84 vector basis. Every circulation arc
-must have finite support; incomplete rings are not silently renormalized.
+For each time, minimize Barnes-smoothed MSLP and geopotential height, and
+maximize hemisphere-signed relative vorticity and circulation. All searches
+start with a bounded coarse search around the current guess, followed by
+local 3×3 refinement. Flat objectives, unresolved support, a boundary optimum
+or exhausted iteration budget reject the estimate.
+
+For pressure, height and relative vorticity, the Barnes-smoothed value of
+field :math:`F` at a candidate centre is
+
+.. math::
+
+   B(F)=\frac{\sum_i \exp[-(d_i/r_e)^2]F_i}
+              {\sum_i \exp[-(d_i/r_e)^2]}.
+
+The sums use finite native points within the influence radius;
+:math:`d_i` is WGS84 distance from the candidate and :math:`r_e` is the
+e-folding radius in the same units. No additional area weight is used.
+The influence disk must pass the geographic footprint check described below,
+and the finite points must satisfy the configured Barnes weight fraction
+and minimum count.
+
+Let :math:`s` be the nominal physical spacing in metres divided by
+111194.9 m/degree. The default physical radii are:
+
+.. list-table::
+   :header-rows: 1
+
+   * - Spacing :math:`s` (degrees)
+     - E-folding (km)
+     - Influence (km)
+     - Search (km)
+   * - :math:`s < 0.1`
+     - 60
+     - 150
+     - 150
+   * - :math:`0.1 \leq s < 0.4`
+     - 75
+     - 150
+     - 200
+   * - :math:`0.4 \leq s < 1.26`
+     - 75
+     - 150
+     - 300
+   * - :math:`s \geq 1.26`
+     - 150
+     - 300
+     - 350
+
+Circulation uses a separate fixed 250-km search radius. Effective radii are
+recorded by preflight and in the track metadata.
+
+Relative vorticity and circulation
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 Relative vorticity uses second-order computational-index derivatives and the
 geographic Jacobian to calculate the normal curl on the WGS84 ellipsoid:
-``[M*dv/dlambda - d(N*cos(phi)*u)/dphi] / (M*N*cos(phi))``. ``M`` and ``N`` are
-the ellipsoidal meridional and prime-vertical radii. Masks propagate and the
-outermost nodes are excluded. Metrics are evaluated on the reference ellipsoid,
-an approximation to the elevated pressure surface.
 
-Regional-source rejection uses an initial 300-km limit, then
-``clip(3.75*mean(previous three radial-error standard deviations), 225, 485)`` km.
-Candidate errors within 485 km contribute to that history. Accepted longitudes
-are unwrapped about the guess; their first mean is refined with weights
-``exp(-distance_from_first_mean/(3*max(std(distance),5 km)))``. Standard deviations
-use the sample convention. Dispersion is a diagnostic, not calibrated confidence.
+.. math::
 
-The next-position guess averages the diagnosed model-motion vector and the
-Barnes-smoothed steering vector. Initial motion comes from the seed. Steering
+   \zeta=\frac{M\,\partial_\lambda v-
+                 \partial_\phi(N\cos\phi\,u)}
+                {MN\cos\phi}.
+
+Here :math:`u,v` are physical east/north winds in m/s, :math:`\lambda,\phi`
+are longitude and latitude in radians, and :math:`M,N` are the ellipsoidal
+meridional and prime-vertical radii in metres. The search maximizes
+:math:`\zeta` in the Northern Hemisphere and :math:`-\zeta` in the Southern
+Hemisphere fixed by the seed. Masks propagate and the outermost nodes are
+excluded. Metrics are evaluated on the reference ellipsoid, an approximation
+to the elevated pressure surface.
+
+For circulation, use seven radii (35, 65, …, 215 km) and 24 launch bearings
+every 15°, starting at 7.5°. Maximize
+
+.. math::
+
+   C=\sum_{k=1}^{7}\sum_{j=1}^{24}
+       V_{\theta,\mathrm{cyc}}(r_k,\theta_j)\frac{2\pi r_k}{24},
+
+with radius :math:`r_k` in metres and cyclonic tangential wind
+:math:`V_{\theta,\mathrm{cyc}}` in m/s. Use the local terminal-forward WGS84
+bearing and hemisphere-aware sign. Sampling uses the native quadrilateral
+bilinear sampler. Every circulation sample must be finite; incomplete rings
+are rejected rather than renormalized.
+
+Reject and combine estimates
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Reject candidate centres farther from the current guess than the distance
+limit. Use 300 km initially; later use 3.75 times the mean of the previous
+three (or fewer available) radial-error standard deviations, clipped to
+225–485 km. Candidate distances from the guess within 485 km contribute to
+the history. Standard deviations use the sample convention; use 0.1 km when
+fewer than two candidate distances are available for the history.
+
+Unwrap accepted longitudes about the guess and calculate a first arithmetic
+mean position. Refine that mean using weights
+
+.. math::
+
+   w_i=\exp\!\left[-\frac{d_i}{3\max(\sigma_d,5\,\mathrm{km})}\right],
+
+where :math:`d_i` is the geodesic distance from the first mean and
+:math:`\sigma_d` is the sample standard deviation of those distances
+(use 5 km for a single accepted estimate).
+Normalize the weights and average the accepted
+longitude/latitude positions. The reported spread is the mean distance
+of accepted estimates from the combined centre, not calibrated confidence.
+
+Predict the next position and check coverage
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+The motion vector is the displacement between the last two accepted centres
+divided by their elapsed time, expressed in east/north components; first use
+the declared seed motion. Average it with the Barnes-smoothed steering vector
+and advance along the WGS84 geodesic over the next time interval. Steering
 uses 850/700/500-hPa weights 0.25/0.50/0.25, a 500-km e-folding radius and a
-**1000-km influence radius**. No steering layer is replaced or omitted. A valid
-next-position estimate is required to accept a nonterminal requested timestamp.
-This conservative rule means missing steering support can reject the initial
-attempt, even if some individual centre estimates were obtainable.
+**1000-km influence radius**. All steering layers are required. A valid
+next-position estimate is required to accept a nonterminal requested time;
+missing steering support can reject the initial attempt even if individual
+centre estimates were obtainable.
 
 The input domain must cover these stencils at the candidate/accepted positions;
 the extraction box does not limit tracking input. Geographic disk support is
@@ -182,15 +288,24 @@ why/when tracking terminated. No positions are filled, extrapolated into output,
 or labelled as detected after termination. Tracking may follow a weakening
 remnant while its criteria remain satisfied; this is not tropical classification.
 
-Exported ``longitude``, ``latitude``, nearest native ``cx``/``cy`` and kinematics retain their normal
-``time`` dimension. ``attempt_time`` includes the final rejected attempt, and
-``parameter`` names the nine estimates. Additional variables include per-parameter
-longitude, latitude, categorical status and composite weight; accepted parameter
-count; spread and exclusion radius; guess position; steering; pressure-rise,
-850-hPa mean tangential wind, separation and evaluated translation speed.
-Integer flags have ``flag_values``/``flag_meanings``. A missing translation speed
-means its cadence criterion was not reached. A missing steering value at the
-final requested time means no next-position estimate was needed.
+In the public track, ``longitude``, ``latitude``, nearest native ``cx``/``cy``
+and kinematics use ``time`` for accepted centres. ``attempt_time`` lists the
+attempted times, including the final rejected attempt if a prefix was kept;
+``parameter`` names the nine estimates. Use:
+
+* ``parameter_lon``, ``parameter_lat``, ``parameter_status`` and
+  ``parameter_weight`` on ``(attempt_time, parameter)`` for individual estimates.
+* ``quality_status``, ``accepted_parameter_count``, ``parameter_spread_km``
+  and ``exclusion_limit_km`` to inspect the combined centre.
+* ``guess_lon``, ``guess_lat``, ``steering_u``, ``steering_v``,
+  ``pressure_rise_333km_pa``, ``vt850_mean``, ``mslp_rv850_separation_km``
+  and ``checked_translation_speed`` to inspect prediction and quality checks.
+
+Integer flags have ``flag_values``/``flag_meanings``. A missing
+``checked_translation_speed`` means the check was not evaluated, for example
+at the first centre, before the minimum elapsed interval or after rejection
+by an earlier quality check. A missing steering value at the final requested
+time means no next-position estimate was needed.
 
 Track attributes record maturity, reference revision, seed, controls, effective
 radii and ``tracking_complete`` (0/1). Termination attributes and
@@ -201,7 +316,7 @@ tracking summary. The Python execution result additionally exposes
 processing/export success under the selected policy. Operations needing centres
 use only accepted centre times. Independent uncropped native extraction can
 retain its full selected source clock; the run remains incomplete.
-The ordinary NetCDF writer/encodings are reused.
+See :doc:`../user_guide/output_files` for status and publication records.
 
 Method record and qualification gaps
 ------------------------------------

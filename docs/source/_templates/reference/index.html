@@ -5,10 +5,10 @@
         <h1 id="main-title" tabindex="-1"><a class="home-brand" href="index.html" aria-current="page"><img class="home-logo" src="{{ logo_url }}" alt="FrameIt" width="2172" height="724"></a></h1>
         <p class="home-expansion">Focused Regional Analysis of Modeled Events with Integrated Tracking</p>
         <p class="home-lead">Regional extraction and tracking for model data</p>
-        <p class="home-description">An explicit YAML request selects fields, times and regions from atmospheric and ocean model outputs. Export native-grid or optional storm-centred polar products to NetCDF or Zarr for analysis with your own tools.</p>
+        <p class="home-description">Select fields, times and regions from atmospheric and ocean models in YAML. Export native-grid or optional polar products to NetCDF or Zarr.</p>
         <div class="home-actions">
             <a class="primary button-link" href="getting-started.html">Get started →</a>
-            <a class="secondary" href="guides.html">Explore scientific tasks</a>
+            <a class="secondary" href="guides.html">Task guides →</a>
         </div>
         <p class="home-model-label">Model adapters</p>
         <ul class="home-models" role="list" aria-label="Supported model adapters">
@@ -20,6 +20,7 @@
     </div>
     <figure class="home-figure">
         <a href="_static/figures/moving-centre.svg"><img src="_static/figures/moving-centre.svg" width="1120" height="800" alt="Schematic of three index-aligned extraction windows following a moving feature. Hollow orange markers show continuous centres and navy dots their nearest native grid points. Native-grid extraction and optional polar point sampling are independent products of the original fields."></a>
+        <figcaption>Native-grid crops follow a geographical centre. Optional polar sampling uses separate target locations.</figcaption>
     </figure>
 </section>
 <section class="home-section" aria-labelledby="capabilities-title">

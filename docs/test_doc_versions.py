@@ -60,6 +60,7 @@ class DocumentationVersionTests(unittest.TestCase):
                 self.assertEqual('docs-development-warning' in html, bool(prefix))
                 if prefix:
                     self.assertIn('unreleased', html.lower())
+                    self.assertLess(html.index('docs-development-warning'), html.index('<article'))
 
     def test_standalone_build_has_no_cross_version_links(self):
         html = (self.root / 'standalone/index.html').read_text()
@@ -190,7 +191,12 @@ class ReferenceSiteTests(unittest.TestCase):
             {code.lower(): (code, f'troubleshooting/{topic}.html#{code.lower()}')
              for code, topic in registry.items()},
         )
-        self.assertEqual(sum(issue['kind'] == 'symptom' for issue in issues.values()), 6)
+        self.assertEqual(
+            {identifier for identifier, issue in issues.items() if issue['kind'] == 'symptom'},
+            {'results-that-look-wrong', 'no-product', 'missing-polar',
+             'the-run-stopped-without-a-code', 'the-job-is-pending-or-the-run-is-quiet',
+             'the-command-does-not-start', 'checks-are-deferred'},
+        )
         self.assertIn('missing files', issues['e1201']['aliases'])
         self.assertIn('incomplete track', issues['w1502']['aliases'])
         self.assertIn('reference/inputs.html', issues['e1202']['body'])

@@ -1,14 +1,15 @@
 Sample a polar grid
 ===================
 
-Sample an eastward wind component around a fixed centre. Start in the directory
-from :doc:`generate_fixtures`. Polar processing runs only because this request
-selects it.
+Sample an eastward wind component around a fixed centre. Start in
+``tutorial-data/`` (:doc:`generate_fixtures`). The stationary atmosphere is
+in ``stationary/atmosphere.nc``. Polar processing is selected explicitly.
 
 Select the polar product
 ------------------------
 
-Save :download:`polar-sampling.yaml <../../../example/tutorials/polar-sampling.yaml>`:
+Save :download:`polar-sampling.yaml <../../../example/tutorials/polar-sampling.yaml>`
+in this directory:
 
 .. literalinclude:: ../../../example/tutorials/polar-sampling.yaml
    :language: yaml
@@ -24,6 +25,12 @@ polar sample locations do not make it radial wind or subtract centre motion.
 
 Run
 ----
+
+.. code-block:: bash
+
+   frameit validate polar-sampling.yaml --cli
+
+Confirm the native and polar products are planned. Run using either interface:
 
 .. container:: frameit-tabs
 
@@ -46,17 +53,41 @@ Run
 
          config = SimulationConfig.from_yaml_with_model_preset("polar-sampling.yaml")
          result = execute_simulation(config)
+         assert result.ok
          print(result.products)
 
 View the output
 ----------------
 
-The run exports native-grid and polar files. Copy this into ``plot_polar_sampling.py``:
+Check ``results/polar-sampling/run-status.yaml`` for ``state: completed``.
+The inventory lists native-grid and polar products. Reopen the polar file
+and examine the coordinates and quality variables:
 
-.. literalinclude:: ../../../example/plots/plot_polar_sampling.py
-   :language: python
+.. code-block:: python
 
-Optional: :download:`script file <../../../example/plots/plot_polar_sampling.py>`.
+   import xarray as xr
+
+   path = "results/polar-sampling/products/polar-sampling.atmosphere.polar.nc"
+   with xr.open_dataset(path) as ds:
+       print(dict(ds.sizes))
+       print(ds.radius.values[[0, -1]], ds.radius.attrs["units"])
+       print(ds.sizes["azimuth"], ds.azimuth.attrs["units"])
+       print(ds.u.attrs["units"])
+       print(ds.u_valid.min().item(), ds.u_support_fraction.min().item())
+       print(ds.u_interpolation_status.max().item(), ds.u_full_ring_valid.min().item())
+
+Expect three times, radii from 0 to 20 km, and 16 azimuth samples in radians,
+clockwise from north. ``u`` remains eastward wind in m/s.
+This finite fixture has validity and support fraction 1, interpolation status 0
+and full-ring validity 1 throughout the sampled area.
+Use these quality fields before interpreting ring statistics; see
+:doc:`../concepts/missingness_and_status`.
+
+.. rubric:: Optional plot
+
+Download :download:`plot_polar_sampling.py <../../../example/plots/plot_polar_sampling.py>`
+to ``tutorial-data/`` (:ref:`plotting requirements <tutorial-plotting-requirements>`)
+and run:
 
 .. code-block:: bash
 
@@ -70,26 +101,29 @@ Optional: :download:`script file <../../../example/plots/plot_polar_sampling.py>
    First output time. The circular display retains the eastward component;
    it does not turn it into radial wind.
 
-Use the output's validity, support-fraction and interpolation-status variables
-when analysing missing samples; see :doc:`../concepts/missingness_and_status`.
-
 .. _polar-coverage-check:
 
 Check coverage before using a ring
 ----------------------------------
 
-For this separate exercise, save
+Optional exercise: save
 :download:`analytic-missing.yaml <../../../example/tutorials/analytic-missing.yaml>`
-and run ``frameit run analytic-missing.yaml``. It uses a fixture with a missing
-wind sample. The strict policy leaves a target missing when a required source
-value is missing. The ``surface_type`` category uses nearest-neighbour sampling.
+in ``tutorial-data/``. It uses a fixture with a missing wind sample. The
+strict policy leaves a target missing when a required source value is missing.
+The ``surface_type`` category uses nearest-neighbour sampling.
 
-Copy this into ``check_polar_coverage.py`` and run ``python check_polar_coverage.py``:
+.. code-block:: bash
 
-.. literalinclude:: ../../../example/tutorials/check_polar_coverage.py
-   :language: python
+   frameit validate analytic-missing.yaml --cli
+   frameit run analytic-missing.yaml
 
-Optional: :download:`script file <../../../example/tutorials/check_polar_coverage.py>`.
+Check ``strict-results/run-status.yaml`` for ``state: completed``.
+Download :download:`check_polar_coverage.py <../../../example/tutorials/check_polar_coverage.py>`
+to ``tutorial-data/`` and run:
+
+.. code-block:: bash
+
+   python check_polar_coverage.py
 
 The script finds a point on mapped geometry where ``u`` is missing.
 Status ``2`` means that a contributing source value is missing. The
@@ -106,3 +140,17 @@ analysis. Use input evidence for the wind basis. Select nearest interpolation
 for category codes that do not have categorical metadata.
 See :doc:`../user_guide/configuration_file` for field options and
 :doc:`../reference/polar` for methods, budgets and limitations.
+For two sources on a shared polar target, see :doc:`analytical_event`.
+
+Example scripts
+---------------
+
+.. rubric:: Plotting script
+
+.. literalinclude:: ../../../example/plots/plot_polar_sampling.py
+   :language: python
+
+.. rubric:: Coverage check
+
+.. literalinclude:: ../../../example/tutorials/check_polar_coverage.py
+   :language: python

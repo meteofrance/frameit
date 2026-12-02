@@ -1,5 +1,5 @@
 <nav class="view-nav" aria-label="Reference views">
-  {% for name, label in [('atlas', 'Atlas'), ('yaml', 'YAML anatomy'), ('methods', 'Method explorer'), ('outputs', 'Output explorer')] %}
+  {% for name, label in [('atlas', 'Atlas'), ('yaml', 'YAML keys'), ('methods', 'Methods'), ('outputs', 'Outputs')] %}
     <a href="{{ content_root }}{{ name }}.html"{% if pagename == name %} aria-current="page"{% endif %}>{{ label }}</a>
   {% endfor %}
 </nav>

@@ -6,14 +6,69 @@ choices belong under ``sources``. Shared geographical and output choices belong
 at the top level. Paths in the YAML are relative to that file's directory,
 including auxiliary files and the output directory.
 
-Start with the example below. For every public key and its alternatives, use the
-:doc:`annotated all-options reference <../reference/all_keys>`.
+* **Create a request:** choose a command from the :ref:`starter-catalogue`
+  below, edit the source paths and use :ref:`inspection <inspect-sample>` to
+  select fields. For native FA, start with :doc:`fa_inputs`.
+* **Look up a setting:** use the :doc:`annotated YAML and detailed references
+  <../reference/all_keys>`, or jump to :ref:`source settings <config-identity>`,
+  :ref:`field selection <config-level-selection>`,
+  :ref:`regions <config-regions>`, :ref:`products <config-products>` or
+  :ref:`output <output-resources-and-metadata>`.
+* **Check a request:** see :ref:`config-validation` and
+  :ref:`config-effective-views` for check commands, reports and setting origins.
+
+.. _starter-catalogue:
+
+Starter catalogue
+------------------
+
+``frameit init`` writes ``frameit.yaml`` unless ``--output`` selects another
+file. It refuses an existing file unless ``--force`` is supplied.
+
+.. list-table:: Named starters and equivalent compositions
+   :header-rows: 1
+   :class: config-table
+
+   * - Named starter
+     - Equivalent command
+   * - ``arome-pressure-wind``
+     - ``frameit init arome``
+   * - ``mesonh-pressure-wind``
+     - ``frameit init mesonh``
+   * - ``arome-fixed-scalar``
+     - ``frameit init arome --tracking fixed_box``
+   * - ``nemo-native``
+     - ``frameit init nemo``
+   * - ``croco-native``
+     - ``frameit init croco``
+   * - ``arome-nemo``
+     - ``frameit init arome --coupling nemo``
+   * - ``mesonh-croco``
+     - ``frameit init mesonh --coupling croco``
+
+Use a model selector to compose ``--tracking`` and ``--coupling``. A named
+starter rejects those flags. Coupling starters support AROME+NEMO or
+Meso-NH+CROCO, with fixed geometry by default. They also accept
+``prescribed_track``, ``pressure_wind``, ``pressure_centroid``,
+``mslp_centroid`` and ``mvc``. The last two are experimental surface trackers
+for atmospheric NetCDF, with the same selectors available for standalone
+AROME and Meso-NH. See :doc:`../tracker/surface_pressure` for their input
+requirements and starter commands. Inspect the files and replace instructional
+paths, positions and scientific declarations before running a starter.
+
+.. _config-minimal-example:
 
 Minimal example
 ---------------
 
-This complete request extracts a scalar on its original model grid. Replace
-the example path and field name with those in your data.
+Save this complete request as ``frameit.yaml`` to extract a scalar on its
+original model grid. For your data, replace the path and field name using
+inspection. To reproduce the example exactly, generate its dimensionless,
+instructional input in a fresh directory first:
+
+.. code-block:: bash
+
+   python -m frameit.testing.documentation_example --output data/first-run.nc
 
 .. code-block:: yaml
 
@@ -33,21 +88,32 @@ Omitted ``products`` requests only model-grid output. Omitted ``region`` keeps
 the full domain without calculating a track. The output directory must be fresh
 unless you explicitly request replacement.
 
+.. _config-validation:
+
 Read the validation report
 --------------------------
 
-Check the same request before running it:
+An optional quick check examines the YAML without opening any data:
+
+.. code-block:: bash
+
+   frameit validate frameit.yaml --schema-only
+
+Check the request against the input files before running:
 
 .. code-block:: bash
 
    frameit validate frameit.yaml
-   frameit validate frameit.yaml --json
-   frameit validate frameit.yaml --schema-only --json
 
-``--schema-only`` checks controls without opening inputs. Ordinary validation
-checks metadata, coordinates, dependencies and declared static analysis support.
-It does not check requested scientific field values; execution-dependent checks
-remain deferred.
+This checks metadata, coordinates, dependencies and required declared static
+analysis support. The requested scientific field values and other
+execution-dependent checks remain deferred. Use ``--cli`` for a text report or
+``--json`` for one structured report instead of the interactive terminal view;
+these options also work with ``--schema-only``.
+
+Resolve errors and review warnings and deferred checks before running
+``frameit run frameit.yaml``. See
+:ref:`output-status-and-readers` after execution.
 
 The JSON report has ``report_version: 1``, ``command``, ``status``, ``data``,
 ``warnings``, ``errors`` and ``deferred_checks``. Standard output contains one
@@ -60,6 +126,10 @@ repairs. Each error has a ``code`` and a ``help`` path relative to the docs for
 that FrameIt version. Warnings remain strings and start with a code in brackets.
 Find a code in :doc:`../troubleshooting/codes`.
 For failed or blocked checks, see :doc:`../troubleshooting`.
+
+If full validation can bind the workload, **Overview** and the text report
+show a RAM recommendation. In JSON, see ``data.plan.memory_estimate``.
+See :ref:`estimate-run-ram` for how to use it.
 
 Resolve missing field metadata
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -83,9 +153,12 @@ resolves them on its own. Input files and YAML are not rewritten.
 FrameIt does not combine catalogue values for one field across different
 producer releases. It also withholds values that conflict with the input or
 that the selected operation cannot use. For example, a grid-relative CF name
-cannot label an Earth-relative wind. If the selected method requires native
-headers, correct those upstream. An unlisted tracer or custom diagnostic is
-not an error by itself.
+cannot label an Earth-relative wind. If required metadata are still missing,
+complete them under :ref:`field_metadata <config-source-settings>` from
+producer evidence and validate again. If the selected method requires native
+headers, obtain corrected inputs upstream. See :ref:`W1307 <w1307>` when the
+catalogue cannot be used. An unlisted tracer or custom diagnostic is not an
+error by itself.
 
 The installed offline catalogue is release 0.2.1. The :ref:`Meso-NH ZTOP policy
 <mesonh-ztop>` is reference metadata, not a catalogue value supplied to a run.
@@ -97,10 +170,6 @@ release before using it and rebuilds a damaged index. The disposable index is
 stored under ``$XDG_CACHE_HOME/frameit/metadata-catalogue`` (default
 ``~/.cache/frameit/metadata-catalogue``). Schema-only validation and inspection
 do not open the catalogue or create that index.
-
-If full validation can bind the workload, **Overview** and the text report
-show a RAM recommendation. In JSON, see ``data.plan.memory_estimate``.
-See :ref:`estimate-run-ram` for how to use it.
 
 Terminal view
 ~~~~~~~~~~~~~
@@ -196,6 +265,8 @@ smooth scrolling, run for example:
 If the terminal cannot display Braille, set ``NO_COLOR=1`` to use text
 activity feedback. These settings do not change the check or its report.
 
+.. _config-effective-views:
+
 Authored and effective views
 ----------------------------
 
@@ -231,6 +302,8 @@ the YAML file. Overwrite flags are mutually exclusive. For example:
 
 Keep fields, times, methods and other scientific selections in the YAML.
 
+.. _config-capabilities:
+
 Capabilities and editor assistance
 ----------------------------------
 
@@ -245,44 +318,7 @@ editor's schema setting at the displayed JSON Schema file to check structure;
 do not add it as a YAML control. Field names, units, geometry and scientific
 eligibility still require input inspection and validation.
 
-.. _starter-catalogue:
-
-Starter catalogue
-------------------
-
-``frameit init`` writes ``frameit.yaml`` unless ``--output`` selects another
-file. It refuses an existing file unless ``--force`` is supplied.
-
-.. list-table:: Named starters and equivalent compositions
-   :header-rows: 1
-   :class: config-table
-
-   * - Named starter
-     - Equivalent command
-   * - ``arome-pressure-wind``
-     - ``frameit init arome``
-   * - ``mesonh-pressure-wind``
-     - ``frameit init mesonh``
-   * - ``arome-fixed-scalar``
-     - ``frameit init arome --tracking fixed_box``
-   * - ``nemo-native``
-     - ``frameit init nemo``
-   * - ``croco-native``
-     - ``frameit init croco``
-   * - ``arome-nemo``
-     - ``frameit init arome --coupling nemo``
-   * - ``mesonh-croco``
-     - ``frameit init mesonh --coupling croco``
-
-Use a model selector to compose ``--tracking`` and ``--coupling``. A named
-starter rejects those flags. Coupling starters support AROME+NEMO or
-Meso-NH+CROCO, with fixed geometry by default. They also accept
-``prescribed_track``, ``pressure_wind``, ``pressure_centroid``,
-``mslp_centroid`` and ``mvc``. The last two are experimental surface trackers
-for atmospheric NetCDF, with the same selectors available for standalone
-AROME and Meso-NH. See :doc:`../tracker/surface_pressure` for their input
-requirements and starter commands. Inspect the files and replace instructional
-paths, positions and scientific declarations before running a starter.
+.. _config-identity:
 
 Identity and input
 ------------------
@@ -295,7 +331,8 @@ is not valid. ``run.name`` defaults to ``analysis`` and controls product names.
 identify a model or physical type. Each source accepts:
 
 * ``model``: ``arome``, ``mesonh``, ``nemo`` or ``croco``.
-* ``format``: ``netcdf``, ``grib`` or the admitted native ``fa`` format.
+* ``format``: ``netcdf`` for all four models; AROME also supports GRIB and the
+  supported native ``fa`` profiles. See :doc:`../reference/inputs`.
 * ``files``: a path, glob, or list of paths and globs.
 * ``exclude``: explicit path/glob exclusions.
 * ``time``, ``variables``, scientific declarations and reader settings below.
@@ -316,12 +353,15 @@ Competing providers of the same field, level, time and cycle fail. Resolve
 them with ``files``, ``exclude`` or an exact cycle selection; there is no
 first/last-provider choice. See :doc:`input_files` for input handling.
 
+.. _config-time-selection:
+
 Time selection
 ~~~~~~~~~~~~~~
 
 Omit source ``time`` to keep all available times. A window uses inclusive
-``start`` and ``end`` bounds. Alternatively, ``values`` lists exact existing
-timestamps; every requested value must exist. Times are processed chronologically.
+``start`` and ``end`` bounds. Use ``values`` instead of ``start``, ``end`` and
+``stride`` for an exact timestamp list; every requested value must exist.
+Times are processed chronologically.
 
 ``stride`` is a positive integer. It keeps every Nth available record after the
 window, starting at its first record. It does not interpolate or make a regular
@@ -352,6 +392,8 @@ such as ``u_GRIB_startStep``; interval fields use their own auxiliary time and
 bounds. Missing interval evidence stays missing. Multi-field polar output does
 not attach one field's bounds to shared ``time``; single-field output keeps its
 native time-bounds link.
+
+.. _config-level-selection:
 
 Variables and vertical levels
 -----------------------------
@@ -408,13 +450,18 @@ numbers already use them, without rescaling. Missing units with or without a
 declaration produce a warning and are recorded. Other physical checks may still
 require units. See :doc:`../task_guides/field_selection`.
 
+.. _config-source-settings:
+
 Source meaning and reader settings
 -----------------------------------
 
 ``field_metadata.<field>`` fills gaps in scientific metadata. Keys include
-``units``, ``kind: continuous | categorical`` and ``temporal_kind``. These describe
-stored values; they do not convert them. Contradictions with reliable metadata
-fail. Metadata records distinguish observed facts from user declarations.
+``units``, ``kind: continuous | categorical`` and
+``temporal_kind: instantaneous | mean | accumulated``. FA physical records
+require explicit units, kind and ``temporal_kind: instantaneous``.
+Declarations describe stored values; they do not convert them.
+Contradictions with reliable metadata fail. Metadata records distinguish
+observed facts from user declarations.
 Different known units cannot be replaced by a new label; any numerical conversion
 needs an explicit transform. Unit symbols retain their case; unknown spellings
 do not establish equivalence. A declaration alone does not select a field.
@@ -439,14 +486,16 @@ See :doc:`fa_inputs`, :doc:`fa_contracts` and :doc:`fa_atmosphere`.
 
 Technical settings belong under source ``reader``:
 
-* ``engine`` selects a supported NetCDF reader: ``h5netcdf``, ``netcdf4`` or
-  ``scipy`` for compatible encodings.
-* ``chunks`` uses input dimension names and element counts.
+* NetCDF only: ``engine`` selects ``h5netcdf``, ``netcdf4`` or ``scipy`` for
+  compatible encodings; ``chunks`` uses input dimension names and element
+  counts (``-1`` means a whole axis). See :ref:`input-reader-settings`.
 * ``python_executable``, ``timeout_seconds`` and ``max_points`` are FA-only:
   the helper interpreter, transaction timeout and decode-size guard.
 
 A small crop may still require decoding a full native FA record.
 A point guard or estimate is not a peak-memory ceiling.
+
+.. _config-transforms:
 
 Transforms and derived fields
 -----------------------------
@@ -502,6 +551,8 @@ See :doc:`../task_guides/scalars_and_vectors` for base-component declarations an
 :ref:`explicit-polar-wind-methods` for signs, reference frame, origin and validation
 limits.
 
+.. _config-regions:
+
 Regions and tracks
 -------------------
 
@@ -515,7 +566,9 @@ Choose at most one of:
   directly under ``tracker``.
 
 ``region.width_km: {x, y}`` gives full crop widths along each native grid's x/y
-directions, not necessarily an east/north rectangle. Native samples are retained.
+directions, not necessarily an east/north rectangle. A model-grid crop needs
+both positive widths in addition to the centre provider. Without widths,
+model-grid extraction retains the full domain. Native samples are retained.
 Partially covered crops are padded with missing values. A centre outside a
 required source footprint fails rather than moving.
 
@@ -537,17 +590,23 @@ interpolate them silently.
 
 ``region.sources_coupling_time_association`` defaults to ``exact``: each selected
 source sample needs a centre, but independent source timelines may differ.
-``common`` explicitly selects common times for the operation needing association
-and reports exclusions. ``preceding_hour`` retains the narrow admitted AROME/NEMO
+``common`` keeps only shared timestamps for the operation needing association,
+reports exclusions in ``time_alignment`` in run status/provenance, and fails
+if none remain. See :ref:`W1401 <w1401>` and :ref:`E1404 <e1404>`.
+``preceding_hour`` retains the narrow admitted AROME/NEMO
 instantaneous/hourly-mean contract; it is not nearest-time matching.
-See :doc:`../concepts/time_support` and :doc:`../task_guides/moving_region`.
+See :ref:`choose-a-coupled-policy` and :doc:`../task_guides/moving_region`.
+
+.. _config-products:
 
 Products and polar sampling
 ---------------------------
 
 ``products`` requests ``model_grid``, ``polar`` and/or ``track``. Omission means
 model-grid output only; an explicit empty mapping is invalid. List only requested
-products. ``model_grid: true`` and ``track: true`` are complete requests.
+products. An explicit ``products`` mapping replaces that default; include
+``model_grid: true`` when requesting both model-grid and polar fields.
+``model_grid: true`` and ``track: true`` are complete product selections.
 A centre provider alone does not request an exported trajectory.
 
 Without a product ``fields`` map, field products use source ``variables`` and
@@ -557,6 +616,8 @@ with input files rejects missing or ambiguous fields. Use a qualified name to ke
 the levels declared for its group. A product-only dotted name fails if it
 matches both a literal input name and a qualified group field. Unlisted fields
 are not exported; required internal inputs can still be read.
+
+.. _config-polar-geometry:
 
 Polar geometry
 ~~~~~~~~~~~~~~~
@@ -578,6 +639,8 @@ These are point samples, not area averages or conservative remapping.
 ``shared_grid: true`` opts into common target coordinates. Automatic shared
 spacing uses the coarsest participating source. Source masks, vertical axes,
 quantities and time-association choices remain distinct.
+
+.. _config-polar-options:
 
 Interpolation and field options
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -628,6 +691,8 @@ Wind speed is the magnitude of U/V sampled at polar points, not an interpolation
 of speed calculated earlier. Polar W stays native unless its own option requests
 supported mass-point remapping.
 
+.. _config-polar-processing:
+
 Polar processing controls
 ~~~~~~~~~~~~~~~~~~~~~~~~~
 
@@ -637,6 +702,8 @@ Advanced polar ``processing`` keys are ``chunks``, ``max_target_points``,
 ``profile`` enables performance measurements, not extra scientific diagnostics.
 When false, optional polar timings and graph/RSS measurements are unmeasured;
 cache activity and retention counters remain available.
+
+.. _config-diagnostics:
 
 Post-run diagnostics
 --------------------
@@ -674,6 +741,8 @@ Precision and missing values are preserved. See :doc:`output_files`.
 Storage keys use the :ref:`exported coordinate names <model-grid-coordinate-names>`,
 not source reader dimension names. Naming preserves distinct sampling grids;
 it is not a numerical remap.
+
+.. _config-resources:
 
 Resources and metadata
 -----------------------

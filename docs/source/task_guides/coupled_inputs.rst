@@ -2,12 +2,14 @@ Process coupled sources
 =======================
 
 Extract atmosphere and ocean fields without forcing them onto one grid or
-clock. Start in the directory from :doc:`generate_fixtures`.
+clock. Start in ``tutorial-data/`` (:doc:`generate_fixtures`). This example
+uses the two inputs ``coupled-atmosphere.nc`` and ``coupled-ocean.nc``.
 
 Select independent sources
 --------------------------
 
-Save :download:`coupled-inputs.yaml <../../../example/tutorials/coupled-inputs.yaml>`:
+Save :download:`coupled-inputs.yaml <../../../example/tutorials/coupled-inputs.yaml>`
+in this directory:
 
 .. literalinclude:: ../../../example/tutorials/coupled-inputs.yaml
    :language: yaml
@@ -20,13 +22,22 @@ request selects its own surface rho index.
 
 .. _choose-the-reference-and-time-policy:
 
+Choose a centre and time policy
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
 A fixed centre covers each source's actual times. A supplied or calculated
 track instead needs centres at every required time under the default exact
 association. See :doc:`moving_region` and :doc:`../concepts/time_support`.
-To pair AROME snapshots with NEMO hourly means, see :doc:`coupled_clocks`.
 
 Run
 ----
+
+.. code-block:: bash
+
+   frameit validate coupled-inputs.yaml --cli
+
+Confirm the planned native-grid products for both sources. Run using either
+interface:
 
 .. container:: frameit-tabs
 
@@ -49,18 +60,42 @@ Run
 
          config = SimulationConfig.from_yaml_with_model_preset("coupled-inputs.yaml")
          result = execute_simulation(config)
+         assert result.ok
          print(result.products)
 
 View the output
 ----------------
 
-The inventory lists separate atmosphere and ocean NetCDF files. Copy this into
-``plot_coupled_inputs.py``:
+Check ``results/coupled-inputs/run-status.yaml`` for ``state: completed``.
+The inventory lists separate atmosphere and ocean NetCDF files. Reopen both:
 
-.. literalinclude:: ../../../example/plots/plot_coupled_inputs.py
-   :language: python
+.. code-block:: python
 
-Optional: :download:`script file <../../../example/plots/plot_coupled_inputs.py>`.
+   from pathlib import Path
+   import xarray as xr
+
+   products = Path("results/coupled-inputs/products")
+   with xr.open_dataset(products / "coupled-inputs.atmosphere.model_grid.nc") as air, \
+        xr.open_dataset(products / "coupled-inputs.ocean.model_grid.nc") as ocean:
+       print(air.time.values, ocean.time.values)
+       print(dict(air.sizes), dict(ocean.sizes))
+       print(air.height.values, ocean.s_rho.values)
+       print(air["height.temperature"].attrs["units"], ocean.temp.attrs["units"])
+       print(air["height.temperature"].isel(time=0, y=9, x=9).values)
+       print(ocean.temp.isel(time=0, y_rho=5, x_rho=5).values)
+
+Both products retain 00:00, 01:00 and 02:00 on 1 January 2000. The air product
+has a 19×19 crop and the 10 m layer; the ocean product has an 11×11 rho crop
+and the single surface-labelled sample (``s_rho = 0``).
+Temperature is in kelvin in both cases. At the initial centre,
+the air temperature is approximately 301.9201 K and SST is 298 K.
+The two grids remain independent.
+
+.. rubric:: Optional plot
+
+Download :download:`plot_coupled_inputs.py <../../../example/plots/plot_coupled_inputs.py>`
+to ``tutorial-data/`` (:ref:`plotting requirements <tutorial-plotting-requirements>`)
+and run:
 
 .. code-block:: bash
 
@@ -86,3 +121,10 @@ Adapt to real inputs
 
 Replace both adapters, paths, quantities and vertical selections. Inspect each
 stream independently and declare the required time association explicitly.
+For different temporal supports, see :doc:`coupled_clocks`.
+
+Plotting script
+---------------
+
+.. literalinclude:: ../../../example/plots/plot_coupled_inputs.py
+   :language: python

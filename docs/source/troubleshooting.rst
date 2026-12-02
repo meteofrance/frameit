@@ -7,9 +7,12 @@ Troubleshooting
 * **I have no code.** If the command does not start, see
   :doc:`troubleshooting/start`. If the run stopped or went quiet, see
   :doc:`troubleshooting/run`.
-* **My result looks wrong.** Start with the
-  :doc:`saved run status <troubleshooting/outputs>`. Then check the
+* **My output is missing or looks wrong.** Start with
+  :doc:`troubleshooting/outputs` and its saved run status. Then check the
   :doc:`fields <troubleshooting/fields>` or :doc:`polar values <troubleshooting/polar>`.
+
+Use the documentation for the version reported by ``frameit info --short``.
+Warnings need to be understood before using a result.
 
 .. toctree::
    :maxdepth: 1
@@ -17,7 +20,6 @@ Troubleshooting
    troubleshooting/codes
    troubleshooting/start
    troubleshooting/configuration
-   reference/all_keys
    troubleshooting/inputs
    troubleshooting/fields
    troubleshooting/time
@@ -30,23 +32,30 @@ Troubleshooting
 Quick checks
 ------------
 
+Use your own YAML in place of ``frameit.yaml`` in these commands.
+
 1. Run ``frameit --help`` to check that FrameIt starts. Run
    ``frameit info --short`` to see the version.
-2. Run ``frameit validate frameit.yaml --schema-only`` to check the
-   YAML without opening data.
-3. Run ``frameit inspect frameit.yaml`` to see what is in the files.
-   Run ``frameit validate frameit.yaml`` to check the request against
-   those files. Use ``--json`` for one structured report.
-4. Try a small run in a new output directory. Check the exit status
-   and read ``frameit status path/to/run``. Replace ``path/to/run``
-   with your output directory. Validation is not proof that the
-   result is scientifically valid.
+2. Run ``frameit validate frameit.yaml --schema-only --cli`` to check
+   the YAML without opening data. Correct any errors.
+3. Run ``frameit inspect frameit.yaml --cli`` to list the files, fields
+   and times, then ``frameit validate frameit.yaml --json`` to check
+   the request against those files. Read ``errors``, ``warnings`` and
+   ``deferred_checks`` in the report.
+4. After the checks, try a small request in a fresh output directory,
+   for example with ``frameit run frameit.yaml --output-directory ./retry``.
+   After the process exits, run ``frameit status ./retry`` and read the
+   recorded state and ``products`` inventory. A completed run is not
+   proof that its result is scientifically valid.
 
 Configuration fails before inputs open
 --------------------------------------
 
-See :doc:`troubleshooting/configuration`. Fix an error before trying
-any check it blocked. A deferred check still needs to run.
+See :doc:`troubleshooting/configuration` and the
+:doc:`YAML key reference <reference/all_keys>` for allowed settings.
+
+A deferred check has not run yet. Fix blocking errors first and see
+:ref:`checks-are-deferred` for the next check.
 
 Input or metadata validation fails
 ----------------------------------
@@ -66,7 +75,8 @@ No common times or a shortened track
 ------------------------------------
 
 See :ref:`e1404` when the source or track times do not match. If
-tracking stopped early, see :ref:`e1504` or :ref:`w1501`.
+tracking stopped early, see :ref:`e1504` for a rejected incomplete track
+or :ref:`w1501` for an accepted shorter track.
 
 Missing polar values or unexpected vector components
 ----------------------------------------------------
@@ -83,9 +93,10 @@ See :doc:`troubleshooting/outputs` before retrying a failed write.
 What to share when you ask for help
 ------------------------------------------
 
-Send the command, the first relevant message and its code, your FrameIt
-and Python versions, and the final exit number. Include just the YAML
-settings, input headers, and run records needed to explain the problem.
+Send the command, the first relevant message and its code, the output of
+``frameit info --short`` and ``python --version``, and the exit status
+(``echo $?`` immediately after the failed command). Include just the
+YAML settings, input headers, and run records needed to explain the problem.
 Remove secrets and private paths. Do not share a whole data archive.
 
 If the code is not listed, check that you opened the docs for your

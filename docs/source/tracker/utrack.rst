@@ -1,10 +1,16 @@
-Utrack (AI) tracker
-===================
+.. _utrack-ai-tracker:
 
-.. note::
+UTrack wind-structure tracker (beta)
+====================================
 
-   This beta adapter runs on AROME NetCDF and GRIB inputs only. Meso-NH and
-   FA inputs are not supported.
+Select ``region.tracker.method: utrack`` for cyclone wind-structure inference
+on AROME NetCDF/GRIB with the required fields, the optional ``torch`` and
+``utrack`` packages, and a compatible trusted checkpoint. The weights are
+not publicly distributed; contact the model authors before configuring this
+method. Meso-NH and FA inputs are not supported.
+
+Use :doc:`../reference/tracking` to choose another method if the required
+checkpoint or input fields are unavailable.
 
 Overview
 --------
@@ -16,6 +22,9 @@ areas, in AROME convective-scale forecasts.
 
 The model was trained and evaluated on a dataset of 400 hand-labeled AROME forecasts over the
 West Indies domain, covering Atlantic hurricane seasons 2016–2018.
+The adapter's generalisation beyond these training conditions is unestablished.
+It uses the first returned detection's maximum-wind centre at each time, not
+a researcher-seeded association of multiple detections.
 
 Required input fields
 ---------------------
@@ -27,13 +36,15 @@ export. Supply all three fields at every selected time on the same grid:
 - Raw signed absolute vorticity (``absv``), in inverse seconds, at exactly
   850 hPa. FrameIt does not interpolate to 850 hPa.
 
-FrameIt checks the recorded wind basis in each component's source file and
+All wind and vorticity samples must be finite and collocated across the
+input grid. FrameIt checks the recorded wind basis in each component's source file and
 rejects height metadata that do not support 10 m above ground. The dataset
 must also carry latitude (``latitude`` or ``lat``) and longitude (``longitude``
 or ``lon``) on the input grid. FrameIt converts geography to degrees before
 inference and uses the same named axes to locate the track centres. UTrack
 uses latitude to reverse the sign of raw absolute vorticity south of the
 equator. Do not apply this correction to the input.
+See :ref:`wind-grid-contract` for the wind basis and sampling conventions.
 
 Output
 ------
@@ -41,7 +52,7 @@ Output
 The tracker uses the first detection's maximum-wind centre at each time.
 Fractional pixel coordinates are truncated to native row and column indices,
 as in the original adapter. Select ``products.track: true`` to publish the
-ordinary FrameIt trajectory with geographic coordinates. If no centre is
+NetCDF track with geographic coordinates. If no centre is
 detected at a selected time, the run fails without publishing a track.
 
 Configuration and usage
@@ -58,9 +69,13 @@ Add the following to an AROME configuration:
        use_gpu: false
        batch_size: 16
 
-Run ``frameit validate`` before ``frameit run``. Validation checks input
+Set the actual source and output paths, and the trusted checkpoint path
+relative to the YAML file. Run ``frameit validate frameit.yaml`` before
+``frameit run frameit.yaml``. Validation checks input
 metadata, the checkpoint path and availability of the optional modules. It
 does not load the checkpoint or test whether the cyclone will be detected.
+See :ref:`e1502` for input or checkpoint admission errors and :ref:`e1503`
+for failed detections or missing samples during execution.
 
 .. list-table::
    :header-rows: 1

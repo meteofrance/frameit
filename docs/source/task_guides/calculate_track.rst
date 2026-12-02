@@ -1,14 +1,15 @@
 Calculate and check a cyclone track
 ===================================
 
-Find a centre at each time and extract pressure around it. Start in the
-directory from :doc:`generate_fixtures`. The input is a synthetic vortex with
-three known positions, not a model run.
+Find a centre at each time and extract pressure around it using the
+``pressure_wind`` tracker. Start in ``tutorial-data/`` (:doc:`generate_fixtures`).
+The input is a synthetic vortex with three known positions, not a model run.
 
 Choose the tracker
 ------------------
 
-Save :download:`calculate-track.yaml <../../../example/tutorials/calculate-track.yaml>`:
+Save :download:`calculate-track.yaml <../../../example/tutorials/calculate-track.yaml>`
+in this directory:
 
 .. literalinclude:: ../../../example/tutorials/calculate-track.yaml
    :language: yaml
@@ -27,12 +28,12 @@ Check and run
 
 .. code-block:: bash
 
-   frameit inspect calculate-track.yaml
-   frameit validate calculate-track.yaml
+   frameit inspect calculate-track.yaml --cli
+   frameit validate calculate-track.yaml --cli
    frameit config show calculate-track.yaml --effective
 
 Check the fields, times, and requested products. These checks do not calculate
-the centres.
+the centres. Run using either interface:
 
 .. container:: frameit-tabs
 
@@ -55,25 +56,39 @@ the centres.
 
          config = SimulationConfig.from_yaml_with_model_preset("calculate-track.yaml")
          result = execute_simulation(config)
+         assert result.ok
          print(result.products)
 
 Check the track
 ---------------
 
 Check ``results/calculate-track/run-status.yaml`` for ``state: completed``.
-It lists the track and pressure crop. The track has points at 00:00, 01:00 and
+It lists the track and pressure crop. Reopen both listed products:
+
+.. code-block:: python
+
+   from pathlib import Path
+   import xarray as xr
+
+   products = Path("results/calculate-track/products")
+   with xr.open_dataset(products / "calculate-track.track.nc") as track, \
+        xr.open_dataset(products / "calculate-track.atmosphere.model_grid.nc") as ds:
+       print(track.time.values, track.latitude.values, track.longitude.values)
+       print(track.cy.values, track.cx.values)
+       print(ds.prmsl.isel(y=5, x=5).values, ds.prmsl.attrs["units"])
+
+The track has points at 00:00, 01:00 and
 02:00 on 1 January 2000. Check for latitude −20° and longitudes 60°, 60.1° and
 60.2°. The native grid indices are ``cy = [12, 12, 12]`` and
 ``cx = [12, 14, 16]``. These are the rows and columns of the same points.
 The tracker does not find positions between grid points. Pressure at the
 centre cell of the crop is 96000 Pa at all three times.
 
-Copy this into ``plot_calculate_track.py``:
+.. rubric:: Optional plot
 
-.. literalinclude:: ../../../example/plots/plot_calculate_track.py
-   :language: python
-
-Optional: :download:`script file <../../../example/plots/plot_calculate_track.py>`.
+Download :download:`plot_calculate_track.py <../../../example/plots/plot_calculate_track.py>`
+to ``tutorial-data/`` (:ref:`plotting requirements <tutorial-plotting-requirements>`)
+and run:
 
 .. code-block:: bash
 
@@ -92,10 +107,11 @@ Optional: :download:`script file <../../../example/plots/plot_calculate_track.py
 Try a seed outside the grid
 ---------------------------
 
-Copy the request to ``bad-seed.yaml``. In the copy, set the longitude under
+Optional exercise: copy the request to ``bad-seed.yaml``. In the copy, set the longitude under
 ``region.tracker.initial_guess`` to ``50`` and ``output.directory`` to
-``./results/bad-seed``. Run ``frameit run bad-seed.yaml``. There is no finite
-pressure inside that search circle, so the tracker stops without a track.
+``./results/bad-seed``. Run ``frameit run bad-seed.yaml``. Expect the error
+``initial guess search circle contains no finite MSLP`` and ``state: failed``
+in ``results/bad-seed/run-status.yaml``. The tracker stops without a track.
 
 Adapt to your data
 ------------------
@@ -107,3 +123,12 @@ fall back to searching the full domain, which may find a different disturbance.
 See :doc:`../tracker/pressure_wind_tracker` for the search rules. The
 :doc:`../tracker/pressure_centroid` method needs other fields and wider valid
 coverage; it is not used here.
+
+For a post-run observational comparison, see :doc:`best_track_comparison`
+and its separate field and temporal-support requirements.
+
+Plotting script
+---------------
+
+.. literalinclude:: ../../../example/plots/plot_calculate_track.py
+   :language: python

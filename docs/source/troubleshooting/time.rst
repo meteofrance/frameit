@@ -14,27 +14,34 @@ E1401: FrameIt could not read a consistent clock
 Check the named time variable, calendar, units, and bounds in the file
 header. Check that all selected files use a compatible clock. Ask the
 producer if the meaning is unclear. Do not give dates to undecoded
-numbers by guessing. Run inspection again and check the decoded labels.
+numbers by guessing. Run ``frameit inspect frameit.yaml --cli`` again
+and check the decoded labels.
 
 .. _e1402:
 
 E1402: The time selection left no usable records
 -----------------------------------------------------------
 
-Check that the exact requested times are present in the selected
-files. For a range, check its start, end, and stride. Compare against
-the source's sample times, not its forecast start. Run validation and
-check the retained times. Do not round labels to make a match.
+Compare the requested ``values``, or ``start``, ``end`` and ``stride``
+under ``sources.<id>.time`` with the source's sample times, not its
+forecast start. To inspect available times when this selection fails,
+save ``probe.yaml`` beside the original with the time range or value
+selection removed (keep the intended forecast cycle). Run
+``frameit inspect probe.yaml --cli``. Do not round labels to make a match. Run
+``frameit validate frameit.yaml --json`` and check ``selected_times``
+under ``data.plan.sources.<id>``.
 
 .. _e1403:
 
 E1403: The forecast cycle is missing, unclear, or disagrees
 -----------------------------------------------------------
 
-Read the forecast reference times in inspection. If more than one
-cycle is present, select the intended one with ``sources.<name>.time.cycle``.
+Run ``frameit inspect frameit.yaml --cli`` and read the forecast
+reference times. If more than one cycle is present, select the
+intended one with ``sources.<id>.time.cycle``.
 If paired sources disagree, check the producer's forecast records.
-Validate and confirm which cycle is selected.
+Run ``frameit validate frameit.yaml --json`` and confirm the retained
+records belong to the selected cycle.
 
 .. _e1404:
 
@@ -42,21 +49,29 @@ E1404: Required sample times or centres do not match
 -----------------------------------------------------------
 
 Read the missing times in the error. Compare the source labels and,
-if used, the track's time coverage. Use requests with the needed exact
-times, or choose a different explicit policy only if it suits the data.
-Validate and check the paired times. Do not shift a clock to hide gaps.
-See :doc:`../concepts/time_support`.
+if used, the track's time coverage with ``frameit inspect frameit.yaml --cli``
+and the track file. For operations needing centres, check
+``region.sources_coupling_time_association``. The default ``exact`` requires
+a centre at every selected source time. ``common`` retains matching
+timestamps only; no common times is still an error. Choose a policy only
+if it suits the data. Do not shift a clock to hide gaps.
+Run ``frameit validate frameit.yaml --json`` and check each source's
+``region.associations`` under ``data.plan.sources``. See
+:ref:`choose-a-coupled-policy`.
 
 .. _e1405:
 
 E1405: The preceding-hour rule cannot pair the input records
 ----------------------------------------------------------------------
 
-Check for an AROME reference and NEMO means over the preceding hour.
-Each mean needs one interval with the correct bounds and end time.
+The ``preceding_hour`` policy under ``region.sources_coupling_time_association``
+requires instantaneous AROME NetCDF fields and NEMO NetCDF means over
+the preceding hour. Use ``frameit inspect frameit.yaml --json`` to check
+both clocks and each mean's decoded interval bounds and end time.
 Do not use this rule for a snapshot or invent missing bounds.
-Run validation and check the pairings in the report.
-See :doc:`../concepts/time_support` for the exact rule.
+Run ``frameit validate frameit.yaml --json`` and check the source
+``region.associations`` under ``data.plan.sources``.
+See :ref:`choose-a-coupled-policy` for the exact rule.
 
 .. _e1406:
 
@@ -66,8 +81,8 @@ E1406: The prescribed track could not be read
 Check the path under ``region.track.file`` and the error's coordinate
 name. The track needs valid times and geographic coordinates on the
 same trajectory. Use :doc:`../tracker/prescribed_track` to check the
-file, then validate the request. A valid track file can still lack
-some source times; see :ref:`e1404`.
+file, then run ``frameit validate frameit.yaml --cli``. A valid track
+file can still lack some source times; see :ref:`e1404`.
 
 .. _w1401:
 
@@ -75,8 +90,9 @@ W1401: Common-time selection skipped samples
 -----------------------------------------------------------
 
 The result uses only the shared sample times. Read the skipped times
-in the log and ``time_alignment`` in provenance. Check that the
-remaining times are enough for your analysis before using the data.
+in the log and ``time_alignment.sources`` in ``run-status.yaml`` or
+``run-provenance.yaml``. Check that the remaining times are enough for
+your analysis before using the data.
 
 .. _w1402:
 
@@ -84,6 +100,7 @@ W1402: Some preceding-hour pairs were left out
 -----------------------------------------------------------
 
 At least one source lacked a match for each omitted pair. Check
-``time_alignment`` in provenance for the times and sources. If the
-analysis needs those times, get the missing intervals or revise the
-request. The warning does not say that missing samples were filled.
+``time_alignment.omitted_pairings`` in ``run-status.yaml`` or
+``run-provenance.yaml`` for the times and sources. If the analysis
+needs those times, get the missing intervals or revise the request.
+The warning does not say that missing samples were filled.

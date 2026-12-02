@@ -1,24 +1,24 @@
-import { replaceLocation } from "./common.js";
 import { researchSummary, researchReferences } from "./research.js";
 
 function showDiagnosticMethod() {
     const toggle = document.getElementById("best-track-toggle");
     const panel = document.getElementById("best-track");
+    const heading = document.getElementById("best-track-detail");
 
     function setOpen(open) {
         if (open) panel.removeAttribute("hidden");
         else panel.setAttribute("hidden", "until-found");
         toggle.setAttribute("aria-expanded", String(open));
-        toggle.textContent = open ? "Close method details" : "Explore the method →";
+        toggle.textContent = open ? "Close method summary" : "Show method summary";
     }
 
     function openRequested() {
         const target = document.getElementById(location.hash.slice(1));
         if (target && panel.contains(target)) {
             setOpen(true);
-            if (target === panel) document.getElementById("best-track-detail").focus();
+            if (target === panel) heading.focus();
             else target.scrollIntoView({block: "start"});
-        } else if (!location.hash) {
+        } else {
             setOpen(false);
         }
     }
@@ -29,11 +29,17 @@ function showDiagnosticMethod() {
         const url = new URL(location.href);
         if (open) url.hash = panel.id;
         else if (panel.contains(document.getElementById(url.hash.slice(1)))) url.hash = "";
-        replaceLocation(url);
+        if (url.href !== location.href) history.pushState(null, "", url);
+        if (open) heading.focus();
     });
     panel.addEventListener("beforematch", () => setOpen(true));
     window.addEventListener("hashchange", openRequested);
+    window.addEventListener("popstate", openRequested);
+    toggle.hidden = false;
     openRequested();
+    window.addEventListener("load", () => {
+        if (location.hash === "#best-track" && document.activeElement === document.body) heading.focus();
+    }, {once: true});
 }
 
 document.getElementById("diagnostic-research-summary").append(researchSummary("best_track"));

@@ -30,10 +30,18 @@ Check the installation
 
    python -m pip check
    frameit --help
+   frameit info
 
-Run ``frameit info`` to show the imported FrameIt file and environment details.
-Check this path when more than one checkout or installation is available.
-If the command does not start, see :doc:`../troubleshooting/start`.
+Installation is ready when ``pip check`` reports no broken requirements,
+``frameit --help`` lists the commands and ``frameit info`` reports Python
+3.13 and the intended FrameIt checkout. If a check fails, see
+:doc:`../troubleshooting/start`.
+
+Continue with :doc:`first_run` for a generated example, or :doc:`quick_start`
+if you already know your data. Activate ``frameit_env`` in each new terminal.
+
+If you manage your own Python environment or need native-library troubleshooting,
+see :doc:`../user_guide/fa_environment`. For cluster use, see :doc:`hpc`.
 
 Refresh editable metadata after a Git update
 --------------------------------------------
@@ -55,8 +63,3 @@ interpreter's environment before reinstalling. It uses the build tools
 already in that environment, leaves dependencies alone, and verifies the
 result with a fresh ``pip show``. A wheel install uses the version recorded in
 its package metadata; upgrade it through the usual pip installation path.
-
-Continue with :doc:`first_run` for a small processing example.
-
-If you manage your own Python environment or need native-library troubleshooting,
-see :doc:`../user_guide/fa_environment`. For cluster use, see :doc:`hpc`.

@@ -24,6 +24,7 @@
       "status": "Per source",
       "description": "Choose existing fields, vertical samples and timestamps. Each source keeps its own grid, clock and field definitions.",
       "keys": [
+        "variables-2d",
         "level-values",
         "level-units",
         "time-stride",
@@ -50,7 +51,7 @@
       ],
       "note": "A centre is a geographic location, not a guarantee of available native coverage. The required input fields and scientific assumptions depend on the tracking method.",
       "reference": "reference/tracking.html",
-      "output": "track",
+      "output": "saved-trajectory",
       "next": [
         "Compare centre providers and trackers",
         "methods.html"
@@ -63,6 +64,7 @@
       "description": "Copy selected samples on the source's native grid, optionally cropped. Explicit transforms can change sampling location, vector basis or compatible units.",
       "keys": [
         "model-grid",
+        "wind-pairs",
         "source-transforms",
         "level-values",
         "output-format"
@@ -361,6 +363,7 @@
       "example": "sources:\n  atmosphere:\n    variables:\n      3d: [temperature]\n      levels:\n        values: [850, 700]\n        units: hPa",
       "note": "The example uses a flat field list with an unambiguous source field. Grouped 3-D requests put the selector under each group instead. Choose values, indices or domain; vertical selection never interpolates new levels.",
       "reference": "reference/vertical_levels.html",
+      "output": "model-grid",
       "keywords": "pressure levels altitude height depth 850 hpa pa isobaric",
       "related": [
         "level-units",
@@ -389,6 +392,7 @@
       "example": "sources:\n  atmosphere:\n    variables:\n      levels:\n        values: [850]\n        units: hPa",
       "note": "850 hPa can select a stored 85000 Pa label. The conversion changes coordinate values and metadata, not the field values. Missing source units require a recorded assumption.",
       "reference": "reference/vertical_levels.html",
+      "output": "model-grid",
       "keywords": "pressure level conversion pa hpa height depth"
     },
     "source-transforms": {
@@ -745,7 +749,7 @@
         ],
         [
           "common",
-          "Select common times and report excluded samples."
+          "Keep only shared timestamps for the operation requiring association. Report exclusions; fail if no common time remains."
         ],
         [
           "preceding_hour",
@@ -783,6 +787,7 @@
       "example": "region:\n  width_km:\n    x: 400.0\n    y: 400.0",
       "note": "These are full widths, not half-widths or radial limits. The polar radius and its required source support are independent.",
       "reference": "user_guide/configuration_file.html#regions-and-tracks",
+      "output": "model-grid",
       "keywords": "region crop box size domain width km"
     },
     "model-grid": {
@@ -980,6 +985,7 @@
       "example": "products:\n  model_grid: true\n  track: true",
       "note": "A centre provider is required. Calculating centres does not automatically request public trajectory export; internal trajectory records are independent.",
       "reference": "user_guide/configuration_file.html#products-and-polar-sampling",
+      "output": "track",
       "keywords": "track trajectory file status records"
     },
     "diagnostic-input": {
@@ -1248,6 +1254,7 @@
         "track-product"
       ],
       "guide": "guides.html#fixed-region",
+      "guideLabel": "Fixed-region tutorial →",
       "source": "tracker/fixed_box.html"
     },
     "prescribed_track": {
@@ -1281,6 +1288,7 @@
         "track-product"
       ],
       "guide": "guides.html#moving-region",
+      "guideLabel": "Moving-region tutorial →",
       "source": "tracker/prescribed_track.html"
     },
     "pressure_wind": {
@@ -1315,6 +1323,7 @@
         "region-width"
       ],
       "guide": "guides.html#calculate-track",
+      "guideLabel": "Calculate and check a track →",
       "source": "tracker/pressure_wind_tracker.html"
     },
     "pressure_centroid": {
@@ -1327,7 +1336,7 @@
         "mesonh/netcdf"
       ],
       "summary": "Use an adaptive pressure-deficit centroid and an iterative motion calculation.",
-      "inputs": "MSLP, surface winds, vertical U/V and physical height/pressure support; at least two increasing times.",
+      "inputs": "MSLP, surface winds and pressure/winds at 2 km above mean sea level, with brackets, a 500-km reference ring and at least two strictly increasing associated centre times.",
       "centre": "Calculated geographic centre",
       "details": [
         [
@@ -1336,11 +1345,11 @@
         ],
         [
           "Geometry and fields",
-          "AROME isobaric support or admitted Meso-NH native pressure and altitude brackets, prepared physical east/north winds."
+          "AROME isobaric pressure and geopotential height or admitted Meso-NH native pressure and geometric altitude brackets, with prepared east/north winds."
         ],
         [
           "Limits",
-          "Full required ring support; no vertical extrapolation. The selected centre association must retain at least two increasing times."
+          "Full reference-ring and R80 samples; integration uses at least 16 finite native pressure points with positive total deficit. No vertical extrapolation. Native-grid Meso-NH qualification and mask/terrain sensitivity remain open."
         ]
       ],
       "figure": [
@@ -1356,6 +1365,7 @@
         "time-association"
       ],
       "guide": "guides.html#calculate-track",
+      "guideLabel": "Pressure–wind tutorial (alternative method) →",
       "source": "tracker/pressure_centroid.html"
     },
     "mslp_centroid": {
@@ -1367,7 +1377,7 @@
         "mesonh/netcdf"
       ],
       "summary": "Weight native positions by mean sea-level pressure deficit using adaptive wind support.",
-      "inputs": "Instantaneous MSLP and collocated Earth-relative 10 m winds.",
+      "inputs": "Instantaneous MSLP, collocated east/north 10 m winds and a supported 500-km reference ring.",
       "centre": "Calculated geographic centre",
       "details": [
         [
@@ -1388,6 +1398,7 @@
         "wind-pairs"
       ],
       "guide": "guides.html#calculate-track",
+      "guideLabel": "Pressure–wind tutorial (alternative method) →",
       "source": "tracker/surface_pressure.html#mslp-centroid"
     },
     "mvc": {
@@ -1419,6 +1430,7 @@
         "tracker-method"
       ],
       "guide": "guides.html#calculate-track",
+      "guideLabel": "Pressure–wind tutorial (alternative method) →",
       "source": "tracker/surface_pressure.html#minimum-pressure-variance-centre-mvc"
     },
     "multifield_vortex": {
@@ -1431,7 +1443,7 @@
         "mesonh/netcdf"
       ],
       "summary": "Follow one seeded lower-tropospheric mass/circulation disturbance using multiple centre estimates and quality checks.",
-      "inputs": "MSLP, 10 m winds, wind and height/pressure support at required levels, explicit initial position and motion.",
+      "inputs": "MSLP, 10 m winds, required pressure-level wind/height fields, explicit initial position and motion, and a 1,000-km steering footprint for nonterminal positions.",
       "centre": "Combined geographic centre",
       "details": [
         [
@@ -1452,7 +1464,7 @@
         ],
         [
           "Applicability",
-          "Explicit seed and motion; stationary regional structured grid; required stencils and steering coverage. Structural and continuity checks may reject fixes."
+          "Explicit seed and motion; stationary regional structured grid; required stencils and steering coverage. Structural and continuity checks may reject fixes. The default incomplete-track policy is error."
         ],
         [
           "Qualification",
@@ -1491,7 +1503,7 @@
       "details": [
         [
           "Dependencies",
-          "torch and utrack, with a separately supplied compatible trusted checkpoint."
+          "torch and utrack, with a separately supplied compatible trusted checkpoint. The trained weights are not publicly distributed."
         ],
         [
           "Defaults",
@@ -1517,10 +1529,11 @@
       "title": "Extract a fixed geographical region",
       "area": "centres",
       "description": "Select a stationary centre and crop the native model grid.",
+      "keywords": "first-run scalar native extraction fixed box zero missing sample NaN",
       "steps": [
-        "Use the stationary instructional atmosphere.",
+        "Use first-run.nc, the dimensionless instructional scalar.",
         "Declare a fixed geographic centre and full crop widths.",
-        "Read the exported native-grid fields and coordinates."
+        "Check the five-by-five crop, valid zero and preserved missing sample."
       ],
       "command": "frameit run fixed-region.yaml",
       "note": "A crop retains native points; it does not create a new grid or require a public track export.",
@@ -1533,7 +1546,7 @@
         "tutorial-fixed-region.svg",
         345.6,
         259.2,
-        "Native-grid crop from the stationary instructional atmosphere",
+        "Native-grid crop of the instructional scalar with a valid zero and a missing sample",
         "Instructional extraction result; select for a full-size view."
       ],
       "source": "task_guides/fixed_region.html"
@@ -1542,17 +1555,21 @@
       "title": "Build a request from a forecast archive",
       "area": "selection",
       "description": "Resolve competing forecast cycles and select valid sample times.",
+      "keywords": "forecast reference time lead valid time MSLP pressure",
       "steps": [
         "Inspect the archive's reference times and valid times.",
         "Choose the exact intended cycle and field selection.",
-        "Validate and inspect the retained records."
+        "Validate, run and check the retained timestamps and pressure values."
       ],
       "command": "frameit inspect forecast-archive.yaml --cli\nframeit validate forecast-archive.yaml",
       "note": "Equal valid timestamps do not make different forecast cycles interchangeable.",
       "keys": [
         "source-files",
-        "time-cycle",
-        "time-stride"
+        "time-cycle"
+      ],
+      "next": [
+        "Time selection reference →",
+        "user_guide/configuration_file.html#time-selection"
       ],
       "source": "task_guides/forecast_archive.html"
     },
@@ -1560,6 +1577,7 @@
       "title": "Select fields and vertical levels",
       "area": "selection",
       "description": "Choose existing pressure and height samples, with independent vertical groups.",
+      "keywords": "pressure temperature MSLP altitude height levels hPa values indices",
       "steps": [
         "Inspect the actual field names, groups and coordinate units.",
         "Select existing 850 and 700 hPa labels and the requested height positions.",
@@ -1585,6 +1603,7 @@
       "title": "Follow a moving region",
       "area": "centres",
       "description": "Use an existing trajectory to crop around known positions.",
+      "keywords": "moving box trajectory NetCDF prescribed track pressure MSLP",
       "steps": [
         "Inspect the prescribed track and input times.",
         "Associate required centres with source samples.",
@@ -1611,6 +1630,7 @@
       "title": "Calculate and check a cyclone track",
       "area": "centres",
       "description": "Calculate native pressure–wind centres for a synthetic vortex and compare them with known positions.",
+      "keywords": "MSLP mean sea level pressure wind speed cyclone pressure_wind",
       "steps": [
         "Inspect MSLP and 10-m wind inputs.",
         "Validate the pressure–wind request and the selected crop.",
@@ -1639,13 +1659,14 @@
     "scalars-and-vectors": {
       "title": "Choose scalar and vector representations",
       "area": "products",
-      "description": "Distinguish stored samples from explicitly collocated or rotated vectors.",
+      "description": "Calculate wind speed from collocated components, then compare native and prepared staggered winds.",
+      "keywords": "wind speed magnitude components staggered Meso-NH UT VT W mass interface rotation",
       "steps": [
-        "Inspect the field definitions and sampling positions.",
-        "Declare evidenced wind-pair directions and any requested transform.",
-        "Compare native and prepared representations and their metadata."
+        "Declare the collocated U/V components and calculate their speed.",
+        "Inspect the staggered Meso-NH winds and declare their grid-aligned basis.",
+        "Compare native faces with collocated eastward and northward components."
       ],
-      "command": "frameit inspect staggered-winds-earth.yaml\nframeit run staggered-winds-native.yaml\nframeit run staggered-winds-earth.yaml",
+      "command": "frameit run scalars-and-vectors.yaml\nframeit inspect staggered-winds-earth.yaml --cli\nframeit run staggered-winds-native.yaml\nframeit run staggered-winds-earth.yaml",
       "note": "Changing sample locations, rotating vector basis and subtracting centre motion are different operations.",
       "keys": [
         "wind-pairs",
@@ -1665,6 +1686,7 @@
       "title": "Sample a polar grid",
       "area": "products",
       "description": "Sample an eastward wind component on concentric rings around a fixed centre.",
+      "keywords": "radial azimuth radius wind speed xESMF coverage interpolation support",
       "steps": [
         "Request the native and polar products with a declared centre and radius.",
         "Use admitted native spacing and explicit interpolation or missing-data options where needed.",
@@ -1694,18 +1716,19 @@
     "coupled-inputs": {
       "title": "Process coupled sources",
       "area": "coupled",
-      "description": "Select atmosphere and ocean fields while preserving their independent representations.",
+      "description": "Crop atmospheric and ocean fields around one geographical centre on their independent native grids.",
+      "keywords": "AROME CROCO SST sea surface temperature atmosphere ocean coupled native crop",
       "steps": [
         "Declare each source, its files and physical field selection.",
         "Associate centres only where requested operations need them.",
         "Read each source's products independently, checking its grid, clock and units."
       ],
       "command": "frameit run coupled-inputs.yaml",
-      "note": "Shared centres or common polar targets do not imply equivalent masks, variables, vertical axes or time support.",
+      "note": "A shared centre does not imply equivalent masks, quantities, vertical axes or time support.",
       "keys": [
         "source-model",
         "time-association",
-        "polar-shared"
+        "region-width"
       ],
       "figure": [
         "tutorial-coupled-inputs.svg",
@@ -1720,10 +1743,11 @@
       "title": "Pair atmosphere and ocean samples on different clocks",
       "area": "coupled",
       "description": "Pair AROME snapshots with evidenced preceding-hour NEMO means.",
+      "keywords": "interval bounds hourly ocean mean SST atmosphere snapshots center_time",
       "steps": [
         "Inspect the sample labels and interval bounds.",
         "Apply the explicitly admitted preceding-hour association.",
-        "Check omitted pairings and the preserved sample times and centre_time coordinates."
+        "Check omitted pairings, preserved sample times and center_time coordinates."
       ],
       "command": "frameit inspect coupled-clocks.yaml --cli\nframeit validate coupled-clocks.yaml\nframeit run coupled-clocks.yaml",
       "note": "The fixture has no mean ending at 07:00. The whole 07:00 pair is omitted; no gap is filled.",
@@ -1749,12 +1773,13 @@
       "title": "Choose storage and resource limits",
       "area": "resources",
       "description": "Select NetCDF or sharded Zarr layout and estimate execution memory for a small task.",
+      "keywords": "Zarr sharding chunks storage compression RAM memory CPU",
       "steps": [
         "Use compatible readers and the exported dimension names for storage settings.",
         "Set the intended CPU budget and run input-aware validation.",
-        "Review memory estimates and check a representative pilot before scaling."
+        "Review the memory estimate, run the example and reopen its Zarr product."
       ],
-      "command": "frameit validate storage-and-resources.yaml --cli",
+      "command": "frameit validate storage-and-resources.yaml --cli\nframeit run storage-and-resources.yaml",
       "note": "The RAM recommendation is a modelled estimate, not measured runtime peak or a memory limit.",
       "keys": [
         "output-format",
@@ -1769,23 +1794,29 @@
         "Validate Overview showing the RAM estimate and recommended allocation for the instructional fixture",
         "Instructional validation report. The RAM section appears after the workload has been bound."
       ],
+      "next": [
+        "Prepare an HPC pilot →",
+        "getting_started/hpc.html"
+      ],
       "source": "task_guides/storage_and_resources.html"
     },
     "analytical-event": {
-      "title": "Process a small prescribed event",
+      "title": "Combine source selections and shared polar sampling",
       "area": "centres",
-      "description": "Work with an instructional translating event and its known analytical fields.",
+      "description": "Select independent atmosphere/ocean times and levels, retaining full native grids and using a prescribed moving centre for shared polar sampling.",
+      "keywords": "moving event coupled polar shared grid analytical full domain temperature wind speed",
       "steps": [
         "Use the provided translating fixture and prescribed positions.",
-        "Choose the documented moving request and products.",
-        "Check output fields and geometry against the instructional definitions."
+        "Choose source-specific times and levels and an explicit shared polar target.",
+        "Check each product's sample times, levels, field selection and geometry."
       ],
       "command": "frameit run analytic-moving.yaml",
       "note": "The prescribed event is a teaching construction, not a balanced simulation or producer qualification.",
       "keys": [
         "region-track",
-        "region-width",
-        "polar-radius"
+        "level-values",
+        "polar-radius",
+        "polar-shared"
       ],
       "source": "task_guides/analytical_event.html"
     },
@@ -1793,10 +1824,11 @@
       "title": "Compare a model track with RSMC La Réunion",
       "area": "diagnostics",
       "description": "Request the experimental best-track comparison using saved centres from a completed extraction.",
+      "keywords": "RSMC MSLP pressure maximum wind speed RMW radius of maximum wind observation CSV",
       "steps": [
-        "Select the completed parent and the actual original or model-grid input fields.",
-        "Declare the diagnostic, search controls, physical evidence and wind-time policy.",
-        "Check admission, run the diagnostic and read its independent NetCDF, CSV products and flags."
+        "Check the completed extraction, saved centres and eligible input fields.",
+        "Declare the search controls, wind-time policy and optional observation archive.",
+        "Check admission, run the diagnostic and read its status, NetCDF and CSV files."
       ],
       "command": "frameit run-diag frameit.yaml --check --json\nframeit run-diag frameit.yaml",
       "note": "This optional method is experimental. Successful execution is not observational equivalence or forecast-skill validation.",
@@ -1815,6 +1847,7 @@
       "title": "Run on HPC and Slurm",
       "area": "resources",
       "description": "Choose bounded resources, site-specific environment setup and a representative pilot.",
+      "keywords": "HPC Slurm sbatch CPU RAM OOM memory cluster array",
       "steps": [
         "Use the approved site environment and make the checkout available on compute nodes.",
         "Run a small one-task, one-node pilot using the declared configuration.",
@@ -1854,7 +1887,7 @@
           "products",
           "List",
           "—",
-          "Observed complete publications, relative paths and recorded size_bytes."
+          "Completed products (NetCDF files or Zarr stores), with relative paths and recorded size_bytes."
         ],
         [
           "planned_products",
@@ -2254,7 +2287,7 @@
           "CF-1.8, product identification and version metadata."
         ]
       ],
-      "note": "Native axes are not universal physical distances. Equal array shapes, matching formats or names do not establish equivalent grids or vector bases; preserve missing values and inspect each field.",
+      "note": "Native axes are not universal physical distances. Equal shapes or names do not establish equivalent grids or vector bases. Derived speed can retain an input component's standard_name; identify it by the requested alias and derivation.",
       "reader": "import xarray as xr\n\n# Use the actual product path listed in run-status.yaml.\nwith xr.open_dataset('results/products/scalar.atmosphere.model_grid.nc', engine='netcdf4') as ds:\n    print(ds.sizes, ds.coords)\n    print(ds['instructional_scalar'].attrs)\n\n# Sharded Zarr v3 requires compatible readers.\nwith xr.open_zarr('results/products/scalar.atmosphere.model_grid.zarr', consolidated=False) as ds:\n    print(ds.sizes, ds.coords)",
       "keys": [
         "model-grid",
@@ -2268,6 +2301,10 @@
         [
           "Grid and vector preparation references",
           "methods.html#grid-references"
+        ],
+        [
+          "Wind preparation and derived-speed metadata",
+          "user_guide/output_files.html#wind-grid-contract"
         ],
         [
           "Scalar and vector guide",
@@ -2526,7 +2563,7 @@
           "state / products",
           "Record fields",
           "—",
-          "Recorded child state and actual published files; a completed receipt commits the child."
+          "Diagnostic attempt state and published files. Check for state: completed."
         ],
         [
           "diagnostic_attempt_id / parent_attempt_id",
@@ -2615,7 +2652,7 @@
       "source": "diagnostics/index.html"
     },
     "best-track": {
-      "title": "Canonical model best-track comparison",
+      "title": "Model estimates for best-track comparison",
       "file": "best_track/model_best_track.nc",
       "kind": "Diagnostic dataset",
       "format": "NetCDF",
@@ -3273,19 +3310,22 @@
     },
     {
       "kind": "Page",
-      "title": "YAML anatomy",
+      "title": "YAML keys",
+      "aliases": ["YAML anatomy"],
       "detail": "Configuration keys, defaults and accepted values.",
       "href": "yaml.html"
     },
     {
       "kind": "Page",
-      "title": "Method explorer",
+      "title": "Methods",
+      "aliases": ["Method explorer"],
       "detail": "Centre providers, trackers and scientific references.",
       "href": "methods.html"
     },
     {
       "kind": "Page",
-      "title": "Output explorer",
+      "title": "Outputs",
+      "aliases": ["Output explorer"],
       "detail": "Output files, variables, dimensions, metadata and quality flags.",
       "href": "outputs.html"
     },
@@ -3404,18 +3444,14 @@
       ]
     },
     "e1102": {
-      "keys": [
-        "schema-version"
-      ],
+      "keys": [],
       "next": [
-        "Explore YAML anatomy →",
+        "Find YAML keys →",
         "yaml.html"
       ]
     },
     "e1103": {
-      "keys": [
-        "source-files"
-      ],
+      "keys": [],
       "next": [
         "Explore YAML anatomy →",
         "yaml.html"
@@ -3430,7 +3466,7 @@
         "tracker-method"
       ],
       "next": [
-        "Explore YAML anatomy →",
+        "Find YAML keys →",
         "yaml.html"
       ]
     },
@@ -3478,6 +3514,10 @@
       "next": [
         "Coupled clocks guide →",
         "guides.html#coupled-clocks"
+      ],
+      "aliases": [
+        "no common times",
+        "no matching timestamps"
       ]
     },
     "e1502": {
@@ -3526,13 +3566,13 @@
         "guides.html#storage-and-resources"
       ],
       "aliases": [
-        "out of memory"
+        "out of memory",
+        "OOM"
       ]
     },
     "e1801": {
       "keys": [
-        "output-directory",
-        "output-overwrite"
+        "output-directory"
       ],
       "next": [
         "Run records in the atlas →",
@@ -3553,13 +3593,10 @@
       ]
     },
     "e2002": {
-      "keys": [
-        "diagnostic-input",
-        "track-product"
-      ],
+      "keys": [],
       "next": [
-        "Diagnostic prerequisites →",
-        "diagnostics.html#best-track"
+        "Saved trajectory and completion records →",
+        "outputs.html#saved-trajectory"
       ]
     },
     "e2004": {
@@ -3581,6 +3618,13 @@
       "aliases": [
         "incomplete track",
         "shortened track"
+      ]
+    },
+    "w1301": {
+      "keys": ["wind-pairs"],
+      "next": [
+        "Wind sampling and component directions →",
+        "concepts/sampling_and_frames.html#wind-component-directions"
       ]
     },
     "w1502": {
@@ -3606,8 +3650,61 @@
         "track-product"
       ],
       "next": [
-        "Run records in the atlas →",
-        "atlas.html?topic=records#topic-panel"
+        "Run status and product inventory →",
+        "outputs.html#run-status"
+      ],
+      "aliases": [
+        "no output",
+        "missing product",
+        "output file not found"
+      ]
+    },
+    "the-command-does-not-start": {
+      "aliases": [
+        "command not found",
+        "frameit not found",
+        "cannot start FrameIt",
+        "cannot find conda"
+      ]
+    },
+    "the-run-stopped-without-a-code": {
+      "aliases": [
+        "run stopped",
+        "no error code",
+        "job killed",
+        "time limit"
+      ]
+    },
+    "the-job-is-pending-or-the-run-is-quiet": {
+      "aliases": [
+        "hang",
+        "run hangs",
+        "run stuck",
+        "no progress",
+        "job pending",
+        "quiet run"
+      ]
+    },
+    "checks-are-deferred": {
+      "aliases": [
+        "deferred checks",
+        "validation deferred",
+        "deferred"
+      ],
+      "next": [
+        "Read the validation report →",
+        "user_guide/configuration_file.html#read-the-validation-report"
+      ]
+    },
+    "w2002": {
+      "aliases": [
+        "empty CSV",
+        "header-only RSMC CSV",
+        "no synoptic samples"
+      ],
+      "next": [
+        "RSMC comparison CSV →",
+        "outputs.html#rsmc-csv"
       ]
     },
     "missing-polar": {

@@ -1,22 +1,22 @@
-# Reference only: alternatives appear together, not a runnable starter.
-# Sizes, fields, positions and declarations below are instructional examples.
+# Annotated overview: alternatives appear together, not a runnable starter.
+# Paths, fields, dates, positions and scientific declarations are illustrative.
 # Omit optional controls for defaults; explicit null is invalid outside metadata.extra.
 schema_version: 3
 run:
-  name: analysis
-  description: ""
+  name: analysis                 # Default filename prefix.
+  description: ""                # Optional annotation.
 sources:
   atmosphere:
     model: arome                  # arome | mesonh | nemo | croco; omit only for reliable detection.
-    format: fa                    # netcdf | grib | fa; must agree with input evidence.
+    format: fa                    # AROME: netcdf | grib | fa; other models: netcdf.
     files: [./data/input.fa]       # Path, glob, or list of paths/globs, relative to this YAML.
     exclude: []                   # Explicit path/glob exclusions; no provider-priority option.
-    profile: arome_history        # FA only: arome_history | surfex_history.
+    profile: arome_history        # Required for FA: arome_history | surfex_history.
     time:
       cycle: "2026-01-01T00:00:00" # Exact forecast reference time when cycles compete.
       start: "2026-01-01T00:00:00" # Inclusive bounds; source calendar is retained.
       end: "2026-01-02T00:00:00"
-      stride: 2                   # Every Nth available record after the window.
+      stride: 2                   # Example; every Nth available record after the window.
       # Instead of start/end/stride: values: ["2026-01-01T00:00:00"]
     variables:
       2d: [sample_field]          # No selectable vertical axis; time is not a spatial axis.
@@ -26,8 +26,9 @@ sources:
       levels:
         indices: [0]             # Original zero-based positions, in explicit list order.
         # Or indices: {start: 0, end: 20, step: 2}, inclusive.
-        # Or values: [850, 700], values: {min: 700, max: 850}, or domain: physical.
-      # Optional units: hPa; compatible coordinate conversion, not field conversion.
+        # Or values: [850, 700] or values: {min: 700, max: 850} (example pressure labels).
+        # FA values use native full/interface labels. domain: physical is not supported for FA.
+        # units: hPa              # Optional for compatible pressure labels; not FA native indices.
     # GRIB/NetCDF only: allow_initial_gaps: [sample_field]
     # Explicit whole-field absence at the first selected time; no physical fill.
     # Requires proven unchanged geometry; later gaps and required support still fail.
@@ -35,7 +36,7 @@ sources:
       sample_field:
         units: K
         kind: continuous         # continuous | categorical; no name-based inference.
-        temporal_kind: instantaneous
+        temporal_kind: instantaneous # Only FA choice; other sources also admit mean | accumulated.
         allow_unscaled: false    # FA only; true needs producer-specific justification.
         long_name: Example temperature
         standard_name: air_temperature # Only when the quantity matches the CF definition.
@@ -51,9 +52,9 @@ sources:
         # Wind cubes may declare vector_basis: earth | grid and
         # component_scaling: physical_velocity, within the admitted FA contract.
     fa:
-      subdomain: CI              # CI | C; exclude spectral extension zones.
-      earth_radius_m: 6371229.0  # Example only: use independently evidenced source geometry.
-      expected_source:          # Exact assertions, never replacement producer metadata.
+      subdomain: CI              # Default CI; C only for supported tangent Lambert.
+      earth_radius_m: 6371229.0  # Default for supported tangent Lambert only; verify producer radius.
+      expected_source:          # Optional exact assertions; replace example values from headers.
         PROGRAM: REPLACE_FROM_HEADER
         VERSION: 0
         BUG: 0
@@ -61,12 +62,12 @@ sources:
         BUGFIX: 0
     reader:
       python_executable: ./environment/bin/python # Optional FA helper; symlinks are preserved.
-      timeout_seconds: 120.0
-      max_points: 20000000       # Full-record decode guard, not a memory ceiling.
-      # NetCDF instead: engine: h5netcdf | netcdf4 | scipy
+      timeout_seconds: 120.0     # Default seconds per FA transaction.
+      max_points: 20000000       # Default full-record point guard, not a memory ceiling.
+      # NetCDF instead: engine: h5netcdf (default) | netcdf4 | scipy
       # NetCDF input chunks: {time: 1}; native dimension names, positive counts or -1.
     # For eligible Meso-NH NetCDF fields only: interpretation: mesonh_surfex_sea
-    # For wind operations, using actual source names and evidenced basis:
+    # Meso-NH wind operation examples; use actual source names and evidenced basis:
     # wind_pairs:
     #   - {u: UT, v: VT, basis: grid, rotation: {method: mesonh_projection}}
     # rotation alternatives: {method: geolocation} or
@@ -83,6 +84,7 @@ sources:
     # Select aliases only in products.polar.fields; explicitly filter model_grid fields.
     # Both inputs need matching prepared grid/options and strict joint masks, not a kind label.
 region:
+  # Calculated trackers require supported atmospheric NetCDF/GRIB, not FA.
   tracker:
     method: pressure_wind
     search_width_km: 200.0       # Full square width; default 200 km.
@@ -109,52 +111,54 @@ region:
     # quality: {minimum_parameters: 2, pressure_rise_pa: 50.0, vt850_min_m_s: 1.5,
     #           max_separation_km: 425.0, max_speed_m_s: 30.866666666666667,
     #           speed_check_interval_hours: 6.0}
-    # UTrack settings are reserved; its v3 execution binding is unavailable.
-    # Obtaining weights/dependencies does not enable execution:
-    # weights_file: ./model.ckpt
+    # Beta UTrack: AROME NetCDF/GRIB, required input fields, torch and utrack.
+    # method: utrack
+    # weights_file: ./model.ckpt  # Required trusted checkpoint.
     # use_gpu: false
     # batch_size: 16
   # Instead of tracker, use center: {latitude: -20.0, longitude: 60.0}
   # or track: {file: ./track.nc}. These three providers are mutually exclusive.
-  sources_coupling_time_association: exact # exact | common | admitted preceding_hour.
-  width_km: {x: 400.0, y: 400.0} # Full widths along native grid directions.
+  sources_coupling_time_association: exact # Default exact; common keeps shared times; preceding_hour requires AROME/NEMO NetCDF.
+  width_km: {x: 400.0, y: 400.0} # Example full widths along native grid directions.
 products:
   model_grid:
     fields: {atmosphere: [sample_field, sample_cube]} # Exact input fields or derived results by source.
     processing:
       chunks: {}                 # Computation chunks, not input or storage chunks.
   polar:
-    radius_km: 200.0             # Required; independent of the model-grid crop.
+    radius_km: 200.0             # Required example radius; independent of the model-grid crop.
     radial_step_km: 5.0          # Example, not default; cannot be finer than supported native spacing.
     azimuth_count: 180           # Omit for automatic outer-ring spacing.
     shared_grid: false           # Common target is opt-in; masks/vertical axes remain distinct.
     fields: {atmosphere: [sample_field, sample_cube]}
-    missing_data_policy: strict  # strict | renormalize.
-    # renormalize also requires an explicit min_valid_weight_fraction.
+    missing_data_policy: strict  # Default strict; alternative renormalize.
+    # With missing_data_policy: renormalize, also set:
+    # min_valid_weight_fraction: 0.75  # Example required threshold > 0 and <= 1.
     field_options:
       atmosphere:
         sample_field:
           interpolation: bilinear # bilinear | nearest; use nearest for category codes.
           missing_data_policy: strict
+          # For bilinear renormalize: min_valid_weight_fraction: 0.75
           # sampling: native | mass, only where admitted.
           # units: K  # Exported base field only; compatible conversion before sampling.
           # basis: native  # Or earth for an explicitly declared, collocated wind pair.
     processing:
       chunks: {}                 # Exported polar dimensions; positive integers or -1.
-      max_target_points: 2000000 # Geometry guard, not a whole-run memory limit.
-      plan_cache: {entries: 8, max_bytes: 134217728}
-      source_halo_points: 1      # Must support the selected method; never extrapolate.
-      weight_zero_tolerance: 1.0e-14 # Numerical stencil-weight tolerance, not a field cutoff.
-      profile: false             # Performance measurements, not extra diagnostics.
+      max_target_points: 2000000 # Default geometry guard, not a whole-run memory limit.
+      plan_cache: {entries: 8, max_bytes: 134217728} # Default cache limits.
+      source_halo_points: 1      # Default; must support the method, never extrapolate.
+      weight_zero_tolerance: 1.0e-14 # Default numerical weight tolerance, not a field cutoff.
+      profile: false             # Default off; performance measurements only.
   track: true                    # Reusable NetCDF trajectory; never implied by a centre provider.
-diagnostics: {}                 # Post-run analysis is opt-in; extraction does not compute it.
+diagnostics: {}                 # Default off; best_track settings: docs/source/task_guides/best_track_comparison.rst.
 output:
-  directory: ./output            # YAML-relative run root.
-  format: netcdf                 # netcdf | zarr; one field format per run.
+  directory: ./output            # Default YAML-relative run root.
+  format: netcdf                 # Default netcdf; zarr is the alternative field format.
   overwrite: false               # Default false; source inputs remain protected.
   writer:
-    engine: netcdf4              # NetCDF only: netcdf4 | h5netcdf.
-    unlimited_time: true         # NetCDF only; no append/resume promise.
+    engine: netcdf4              # Default NetCDF writer; alternative h5netcdf.
+    unlimited_time: true         # NetCDF-only default; does not enable append/resume.
     compression:
       level: 1                   # Default 1, lossless; integer 0..9.
       coordinates: false         # Default false.
@@ -162,13 +166,13 @@ output:
     # Zarr only: shards: {time: 8, radius: 64, azimuth: 180}
 resources:
   cpus: 4                        # Example budget; omission uses allocation/affinity limits.
-  scheduler: threads             # threads | synchronous.
+  scheduler: threads             # Default threads; alternative synchronous.
   compute_workers: 2             # Omit for automatic workers within the CPU budget.
   export_workers: 1              # Omit for automatic workers within the same budget.
   native_threads: 1              # Default 1; nested pools cannot multiply the CPU budget.
   synchronous_export: false      # Default false; true writes in the controlling process.
 logging:
-  level: INFO                    # DEBUG | INFO | WARNING | ERROR.
+  level: INFO                    # Default INFO; DEBUG | INFO | WARNING | ERROR.
 metadata:
   institution: Example institute # Optional; no institutional default.
   extra: {}                      # Arbitrary annotations cannot override generated provenance.

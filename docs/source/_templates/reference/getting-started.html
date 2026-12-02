@@ -2,8 +2,13 @@
 {% block body %}
         <div class="page-intro">
             <h1 id="main-title" tabindex="-1">Getting started with FrameIt</h1>
-            <p>Extract fixed or moving regions from model outputs, using an explicit YAML request and ordinary NetCDF or Zarr products.</p>
+            <p>Extract fixed or moving regions from model outputs. Choose the guide that fits your next task.</p>
         </div>
+        <nav class="reverse-grid" aria-label="Choose where to start">
+            <a class="reverse-card" href="getting_started/installation.html"><strong>Install FrameIt →</strong><span>Set up and check the reference environment.</span></a>
+            <a class="reverse-card" href="getting_started/first_run.html"><strong>Your first run →</strong><span>Learn the YAML and terminal tools with a generated example. No model archive needed.</span></a>
+            <a class="reverse-card" href="getting_started/quick_start.html"><strong>Quick start →</strong><span>Choose a starter and process your own data after installation.</span></a>
+        </nav>
         <section class="panel section-panel" id="installation" aria-labelledby="install-title">
             <div class="panel-heading">
                 <div><p class="eyebrow">01 / Environment</p><h2 id="install-title">Install FrameIt</h2><p>Linux · Python 3.13 · Git and Conda or mamba</p></div>
@@ -16,14 +21,14 @@
 cd frameit
 conda env create -f environment.yaml --solver libmamba
 conda activate frameit_env</code></pre>
-                    <p class="example-caption">The reference environment installs FrameIt and the admitted native and polar dependencies.</p>
+                    <p class="example-caption">The reference environment installs FrameIt and the FA, GRIB, NetCDF, Zarr and polar dependencies.</p>
                 </div>
                 <div class="soft-panel">
                     <h3>Check your installation</h3>
                     <pre tabindex="0" role="region" aria-label="Installation checks"><code>python -m pip check
 frameit --help
 frameit info</code></pre>
-                    <p class="small-text">FrameIt is editable: keep the checkout and check its imported location if you use several installations.</p>
+                    <p>Expect no broken requirements, a command list and Python 3.13 with the intended FrameIt location. Keep the editable checkout and activate this environment in each new terminal.</p>
                 </div>
             </div>
         </section>
@@ -35,18 +40,17 @@ frameit info</code></pre>
             <div class="content-split first-run-layout">
                 <div>
                     <ol class="step-list">
-                        <li><h3>Create a small input and starter</h3><pre tabindex="0" role="region" aria-label="First-run setup"><code>mkdir frameit-first-run
+                        <li><h3>Create a small input and starter</h3><p>Use a new directory and the instructional <code>arome-fixed-scalar</code> starter. Choose another directory name if this one exists.</p><pre tabindex="0" role="region" aria-label="First-run setup"><code>conda activate frameit_env
+mkdir frameit-first-run
 cd frameit-first-run
 python -m frameit.testing.documentation_example --output data/first-run.nc
 frameit init arome-fixed-scalar
-frameit inspect frameit.yaml</code></pre></li>
-                        <li><h3>Name the attempt</h3><p>Edit the existing <a href="yaml.html#run-name"><code>run.name</code></a> and <a href="yaml.html#output-directory"><code>output.directory</code></a> to <code>first-run</code> and <code>./results</code>. Keep the example's fixed centre and native crop.</p></li>
-                        <li><h3>Validate, then run</h3><pre tabindex="0" role="region" aria-label="First-run validation and execution"><code>frameit validate --schema-only
-frameit validate
-frameit config show frameit.yaml --effective
-frameit run
-frameit status ./results</code></pre></li>
-                        <li><h3>Read the result</h3><p>The documented example exports <code>results/products/first-run.atmosphere.model_grid.nc</code>. Read its status and open the field with an ordinary NetCDF reader. A valid zero differs from a missing sample.</p></li>
+frameit inspect frameit.yaml --cli</code></pre></li>
+                        <li><h3>Edit the YAML (required)</h3><p>Open <code>frameit.yaml</code>. Set the existing <a href="yaml.html#run-name"><code>run.name</code></a> to <code>first-run</code> and <a href="yaml.html#output-directory"><code>output.directory</code></a> to <code>./results</code>. Keep the other settings and save.</p></li>
+                        <li><h3>Validate</h3><pre tabindex="0" role="region" aria-label="First-run validation"><code>frameit validate --schema-only --cli
+frameit validate --cli
+frameit config show frameit.yaml --effective</code></pre><p>Expect <code>OK: validate</code> in both validation reports. Continue if the plan shows one scalar product at two times, with a fixed 4 × 4 km crop.</p></li>
+                        <li><h3>Run and check the result</h3><pre tabindex="0" role="region" aria-label="First-run execution"><code>frameit run</code></pre><p>After a successful exit:</p><pre tabindex="0" role="region" aria-label="First-run status"><code>frameit status ./results</code></pre><p>Expect <code>state: completed</code> and <code>tracking_complete: true</code>, with one product, <code>results/products/first-run.atmosphere.model_grid.nc</code>. <a href="getting_started/first_run.html#run-and-check-the-result">Open and check the values with xarray.</a> Plotting is optional.</p></li>
                     </ol>
                 </div>
                 <div class="soft-panel">
@@ -56,7 +60,7 @@ frameit status ./results</code></pre></li>
                         <a href="_static/figures/first-run.png"><img src="_static/figures/first-run.png" alt="Instructional scalar input grid and its five-by-five exported crop; grey identifies the missing sample" width="1350" height="558" loading="lazy"></a>
                         <figcaption>Instructional data, not a simulation. The missing sample is retained in the crop. Select the figure for a full-size view.</figcaption>
                     </figure>
-                    <p class="small-text">This request exports the native scalar window. A fixed centre does not itself request a public track.</p>
+                    <p>Units are <code>1</code>. At the first time, the central sample is zero and one other sample is missing. The centres are saved as a run record; this request does not export a public track product.</p>
                 </div>
             </div>
             <div class="panel-actions"><a class="secondary" href="atlas.html">Explore the reference atlas</a><a class="text-link" href="outputs.html#model-grid">Understand the exported dataset →</a><a class="text-link" href="guides.html">Choose another tutorial →</a></div>
@@ -68,27 +72,38 @@ frameit status ./results</code></pre></li>
             </div>
             <div class="content-split">
                 <div>
-                    <pre tabindex="0" role="region" aria-label="Quick-start commands"><code>conda activate frameit_env
-frameit init mesonh --tracking fixed_box --output region.yaml
-# Edit region.yaml for your data and task.
-frameit inspect region.yaml
-frameit validate region.yaml --schema-only
-frameit validate region.yaml
-frameit config show region.yaml --effective
-frameit run region.yaml</code></pre>
+                    <h3>Choose a starter</h3>
+                    <p>Use the <a href="user_guide/configuration_file.html#starter-catalogue">starter catalogue</a> to select a model and centre provider first. This command creates a fixed Meso-NH region example; choose a different starter if your task differs.</p>
+                    <pre tabindex="0" role="region" aria-label="Quick-start starter creation"><code>conda activate frameit_env
+frameit init mesonh --tracking fixed_box --output region.yaml</code></pre>
+                    <h3>Set input paths and inspect</h3>
+                    <p>Open <code>region.yaml</code>. Replace the source paths and formats, then save and inspect the full inventory:</p>
+                    <pre tabindex="0" role="region" aria-label="Quick-start inspection"><code>frameit inspect region.yaml --cli</code></pre>
                 </div>
                 <div class="soft-panel">
-                    <h3>Review the YAML</h3>
+                    <h3>Finish the YAML edits (required)</h3>
+                    <p>Use the inspected inventory and your source metadata to set:</p>
                     <ul class="check-list">
-                        <li><a href="yaml.html#source-files">Input paths and source conventions</a></li>
-                        <li><a href="yaml.html#level-values">Fields and vertical levels</a></li>
-                        <li><a href="methods.html">Centre provider or tracker</a></li>
-                        <li><a href="yaml.html#model-grid">Requested products</a></li>
-                        <li><a href="yaml.html#output-directory">Fresh output directory</a></li>
+                        <li><a href="yaml.html#source-files">Input paths and source conventions</a>, selected times</li>
+                        <li><a href="yaml.html#level-values">Fields and vertical levels</a>, wind/current component directions when needed</li>
+                        <li><a href="methods.html">Centre provider or tracker</a>, full widths in km</li>
+                        <li><a href="yaml.html#model-grid">Requested products</a> (polar sampling is opt-in)</li>
+                        <li><a href="yaml.html#output-directory">Fresh output directory</a> (use <code>./results</code> here) and chosen field format</li>
                     </ul>
-                    <p class="small-text">Read the saved run status before analysing products. Validation alone does not establish scientific validity.</p>
+                    <p>Save your edits and keep <code>overwrite: false</code> unless replacement is intended.</p>
                 </div>
             </div>
+            <h3>Validate the edited request</h3>
+            <p>After saving the completed YAML, check the request:</p>
+            <pre tabindex="0" role="region" aria-label="Quick-start validation"><code>frameit validate region.yaml --schema-only --cli
+frameit validate region.yaml --cli
+frameit config show region.yaml --effective</code></pre>
+            <h3>Run and check the result</h3>
+            <p>Continue only if both checks pass and the plan matches your request:</p>
+            <pre tabindex="0" role="region" aria-label="Quick-start execution"><code>frameit run region.yaml</code></pre>
+            <p>After a successful exit, use your configured output directory:</p>
+            <pre tabindex="0" role="region" aria-label="Quick-start status"><code>frameit status ./results</code></pre>
+            <p>Require <code>state: completed</code> and <code>tracking_complete: true</code> for a complete run. Open the listed products and check times, units, dimensions and masks. See <a href="user_guide/output_files.html#completion-provenance-and-ordinary-readers">completion records and ordinary readers</a>.</p>
         </section>
         <section class="next-section" aria-labelledby="next-title">
             <h2 id="next-title">Continue according to your task</h2>

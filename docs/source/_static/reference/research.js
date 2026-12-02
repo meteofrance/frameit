@@ -11,23 +11,23 @@ function paperLink(id, fullTitle = false) {
 
 export function researchSummary(group) {
     const summary = element("p", undefined, "research-summary");
-    summary.append(element("strong", "Research: "));
     const record = researchGroups[group];
-    if (!record.papers.length) {
-        summary.append(record.note);
-    } else {
-        record.papers.forEach(([id], index) => {
-            if (index) summary.append(" · ");
-            summary.append(paperLink(id));
-        });
-    }
+    summary.append(record.note);
+    if (!record.papers.length) return summary;
+    const label = group === "best_track" ? "Related research: " :
+        record.papers.length === 1 ? "Method reference: " : "Research references: ";
+    summary.append(" ", element("strong", label));
+    record.papers.forEach(([id], index) => {
+        if (index) summary.append(" · ");
+        summary.append(paperLink(id));
+    });
     return summary;
 }
 
-export function researchReferences(group) {
+export function researchReferences(group, includeNote = true) {
     const block = element("div", undefined, "research-references");
     const record = researchGroups[group];
-    block.append(element("p", record.note, "small-text"));
+    if (includeNote) block.append(element("p", record.note, "small-text"));
     if (record.papers.length) {
         const list = element("ul", undefined, "key-preview-list");
         list.setAttribute("role", "list");

@@ -3,8 +3,8 @@
 <div id="explorer" hidden>
 <div class="reference-header">
     <div class="page-intro">
-        <h1 id="main-title" tabindex="-1">YAML anatomy</h1>
-        <p>Find common settings by YAML path or scientific choice. For every documented option, use the <a href="reference/all_keys.html">annotated all-keys example</a> and the <a href="user_guide/configuration_file.html">complete configuration reference</a>.</p>
+        <h1 id="main-title" tabindex="-1">YAML keys</h1>
+        <p>Find common settings by YAML path or scientific choice, then select a key for its values and default. Use the <a href="reference/all_keys.html">annotated YAML overview</a> for structure and the <a href="user_guide/configuration_file.html">complete configuration reference</a> for all documented options.</p>
     </div>
     {% include "reference/view-nav.html" %}
 </div>
@@ -19,19 +19,27 @@
         </div>
         <search class="tree-search">
             <label class="scan-start" for="key-query">Filter keys or concepts</label>
-            <input type="search" id="key-query" placeholder="e.g. 850 hPa, chunks, polar" spellcheck="false" autocapitalize="none" autocorrect="off">
+            <input type="search" id="key-query" placeholder="e.g. output.format, 850 hPa" aria-describedby="key-search-hint" spellcheck="false" autocapitalize="none" autocorrect="off">
+            <p class="filter-hint" id="key-search-hint"><code>&lt;id&gt;</code> stands for a source name; <code>&lt;field&gt;</code> stands for a field name.</p>
             <p class="filter-status" id="filter-status" role="status"></p>
         </search>
         <nav class="tree-body" id="key-tree" aria-label="Configuration key hierarchy"></nav>
-        <p class="empty-state" id="no-keys" hidden>No matching key in this navigator. Try a shorter term or search the <a href="reference/all_keys.html">complete annotated YAML</a>.</p>
-        <p class="tree-hint"><code>&lt;id&gt;</code> is your source name; <code>&lt;field&gt;</code> is a selected field name. Expand an indented branch, then select a key.</p>
+        <p class="empty-state" id="no-keys" hidden>No matching key in this navigator. Try a shorter term, the <a href="reference/all_keys.html">annotated YAML overview</a> or the <a href="user_guide/configuration_file.html">complete configuration reference</a>.</p>
+        <p class="tree-hint">Expand a YAML branch, then select a key.</p>
     </section>
-    <article class="panel key-panel" id="key-panel" aria-labelledby="key-title">
+    <div class="selection-prompt" id="key-prompt">
+        <h2>Select a key</h2>
+        <p id="key-prompt-text">Filter or expand the configuration tree to see a key's values, default, example and related settings.</p>
+    </div>
+    <article class="panel key-panel" id="key-panel" aria-labelledby="key-title" hidden>
         <div class="key-top">
             <p class="eyebrow" id="key-topic"></p>
             <span class="tag" id="key-status"></span>
         </div>
-        <h2 id="key-title" tabindex="-1"></h2>
+        <div class="topic-heading">
+            <h2 id="key-title" tabindex="-1"></h2>
+            <a class="primary button-link full-tutorial-link" id="key-full-reference" href="user_guide/configuration_file.html">Read detailed reference →</a>
+        </div>
         <p class="key-path"><code id="key-path"></code></p>
         <p class="key-description" id="key-description"></p>
         <dl class="facts">
@@ -52,8 +60,8 @@
                 <h3 id="example-title">YAML fragment</h3>
                 <button class="copy-button" type="button" id="copy-example">Copy fragment</button>
             </div>
-            <pre tabindex="0" role="region" aria-labelledby="example-title"><code id="key-example"></code></pre>
             <p class="example-caption">Insert in a complete, input-specific configuration. Example values are not defaults.</p>
+            <pre tabindex="0" role="region" aria-labelledby="example-title"><code id="key-example"></code></pre>
             <p id="copy-status" role="status"></p>
         </section>
         <section class="related" aria-labelledby="related-title">
@@ -61,10 +69,10 @@
             <ul class="related-links" id="related-keys" role="list"></ul>
         </section>
         <div class="panel-actions">
-            <a class="secondary" id="key-atlas" href="atlas.html">← Locate in the atlas</a>
+            <a class="secondary" href="#key-query">Choose another key</a>
+            <a class="text-link" id="key-atlas" href="atlas.html">Locate in the atlas →</a>
             <a class="text-link" id="key-reference" href="guides.html">Related task guide →</a>
             <a class="text-link" id="key-output" href="outputs.html" hidden>Related output →</a>
-            <a class="text-link" id="key-full-reference" href="user_guide/configuration_file.html">Detailed reference →</a>
         </div>
     </article>
 </div>
