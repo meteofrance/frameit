@@ -51,6 +51,8 @@
             ["YAML anatomy", "yaml.html"],
             ["Method explorer", "methods.html"],
             ["Tracking methods", "methods.html"],
+            ["Polar point sampling and derived wind components", "atlas.html#polar-references"],
+            ["Native grid and vector preparation", "atlas.html#grid-references"],
             ["Output explorer", "outputs.html"],
         ]) {
             search(query, term);
@@ -134,6 +136,18 @@
         checkVisitedColors(doc);
         assert(doc.getElementById("topic-output").href === new URL("outputs.html#saved-trajectory", root).href,
             "Centre providers point to the optional public track instead of saved centres");
+        for (const fragment of ["polar-references", "grid-references"]) {
+            doc = await load(`atlas.html#${fragment}`);
+            const references = doc.getElementById(fragment);
+            assert(references?.closest("details")?.open && references.querySelector(".research-references li"),
+                `The atlas did not open the relocated ${fragment}`);
+            await load(`methods.html#${fragment}`);
+            await waitFor(() => frame.contentWindow.location.pathname.endsWith("/atlas.html") &&
+                !frame.contentDocument.getElementById("explorer")?.hidden,
+                `Old ${fragment} link did not reach the atlas`);
+            assert(frame.contentDocument.getElementById(fragment)?.closest("details")?.open,
+                "The old method link did not open the relocated reference");
+        }
         doc = await load("outputs.html?q=u10_support_fraction");
         checkVisitedColors(doc);
         assert(doc.querySelector('a[href="#polar--9"]:not([hidden])'), "Output search did not link to the field");
@@ -238,6 +252,8 @@
 
         doc = await load("methods.html");
         assert(doc.getElementById("main-title").textContent === "Tracking methods", "Tracking page title is ambiguous");
+        assert(!doc.querySelector('section[aria-labelledby="numerical-methods-title"], a[href="#polar-references"], a[href="#grid-references"]'),
+            "Tracking methods still contains unrelated sampling or vector references");
         assert(doc.querySelectorAll(".method-wheel").length === 3, "Expected three input filter wheels");
         const slice = (wheel, value) => doc.querySelector(`#method-${wheel} button[data-value="${value}"]`);
         function expectMethods(ids) {
@@ -385,6 +401,12 @@
             assert([...doc.querySelectorAll(`a[href="${destination}"]`)]
                 .some(link => link.getClientRects().length), `Diagnostic link unavailable without JavaScript: ${destination}`);
         }
+        const legacyLoaded = new Promise(resolve => frame.onload = resolve);
+        frame.src = new URL("methods.html#polar-references", root).href;
+        await legacyLoaded;
+        doc = frame.contentDocument;
+        assert(doc.querySelector('#polar-references a[href="atlas.html#polar-references"]')?.getClientRects().length,
+            "Old polar reference has no relocation link without JavaScript");
     } finally {
         frame.remove();
     }

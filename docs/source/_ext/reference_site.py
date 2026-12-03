@@ -315,10 +315,19 @@ class ReferenceSite:
             }
         for group in {
             "atlas": ("topics",), "yaml": ("topics",), "guides": ("guides", "guideAreas"),
-            "methods": ("methods", "methodInputTypes", "researchPapers", "researchGroups"),
+            "methods": ("methods", "methodInputTypes"),
             "diagnostics": ("researchPapers", "researchGroups"), "outputs": ("outputs",),
         }.get(name, ()):
             data[group] = catalogue[group]
+        if name in ("atlas", "methods"):
+            research_ids = ("polar", "grid") if name == "atlas" else catalogue["methods"]
+            data["researchGroups"] = {
+                identifier: catalogue["researchGroups"][identifier] for identifier in research_ids
+            }
+            data["researchPapers"] = {
+                paper: catalogue["researchPapers"][paper]
+                for group in data["researchGroups"].values() for paper, _ in group["papers"]
+            }
         if name in ("atlas", "yaml"):
             data["outputLabels"] = {
                 identifier: output["title"] for identifier, output in catalogue["outputs"].items()

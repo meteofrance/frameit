@@ -1,4 +1,5 @@
-import { data, element, put, relatedKeys, matchesPath, matchesQuery, mountExplorer, updateLocation } from "./common.js";
+import { data, element, put, relatedKeys, matchesPath, matchesQuery, mountExplorer, updateLocation, revealFragment } from "./common.js";
+import { researchReferences } from "./research.js";
 
 const { topics, keys } = data;
 
@@ -10,6 +11,9 @@ function showOutput(link, id) {
 }
 
 function showAtlas() {
+    for (const group of ["polar", "grid"]) {
+        document.getElementById(`${group}-references`).append(researchReferences(group));
+    }
     const nodes = [...document.querySelectorAll("[data-topic]")];
     const heading = document.getElementById("topic-title");
     const panel = document.getElementById("topic-panel");
@@ -47,6 +51,7 @@ function showAtlas() {
     }
 
     openRequested();
+    revealFragment();
     window.addEventListener("load", () => {
         if (selected && location.hash === "#topic-panel" && document.activeElement === document.body) heading.focus();
     }, {once: true});

@@ -2316,7 +2316,7 @@
       "related": [
         [
           "Grid and vector preparation references",
-          "methods.html#grid-references"
+          "atlas.html#grid-references"
         ],
         [
           "Wind preparation and derived-speed metadata",
@@ -2442,7 +2442,7 @@
       "related": [
         [
           "Polar method research",
-          "methods.html#polar-references"
+          "atlas.html#polar-references"
         ],
         [
           "Polar sampling guide",
@@ -3362,13 +3362,13 @@
       "kind": "Method",
       "title": "Polar point sampling and derived wind components",
       "detail": "Bilinear and nearest sampling, radial bearing, coverage and research evidence.",
-      "href": "methods.html#polar-references"
+      "href": "atlas.html#polar-references"
     },
     {
       "kind": "Method",
       "title": "Native grid and vector preparation",
       "detail": "Collocation, basis rotation, C grids and map projections.",
-      "href": "methods.html#grid-references"
+      "href": "atlas.html#grid-references"
     }
   ],
   "commands": [

@@ -8,10 +8,8 @@
     </div>
     {% include "reference/view-nav.html" %}
 </div>
-<nav class="panel-actions" aria-label="Method reference sections">
+<nav class="panel-actions" aria-label="Tracking reference">
     <a class="text-link" href="reference/tracking.html">Complete tracking reference →</a>
-    <a class="text-link" href="#polar-references">Polar sampling methods →</a>
-    <a class="text-link" href="#grid-references">Native-grid and vector preparation →</a>
 </nav>
 <search class="lookup catalog-filters" aria-labelledby="method-filter-title">
     <div class="filter-heading"><h2 class="scan-start" id="method-filter-title">Filter by inputs</h2><button class="secondary" type="button" id="method-reset">Clear filters</button></div>
@@ -100,21 +98,7 @@
 </section>
 </div>
 {% include "reference/fallback.html" %}
-<section class="section-panel" aria-labelledby="numerical-methods-title">
-    <h2 id="numerical-methods-title">Sampling and vector methods</h2>
-    <details class="content-detail">
-        <summary>Polar point sampling and derived wind components</summary>
-        <div id="polar-references">
-            <p><a class="primary button-link full-tutorial-link" href="polar_projection/xESMF_proj.html">Read method and equations →</a> <a class="text-link" href="polar_projection/scientific_qualification.html">Scientific qualification →</a></p>
-        </div>
-        <a class="text-link" href="outputs.html#polar">Polar coordinates and quality fields →</a>
-    </details>
-    <details class="content-detail">
-        <summary>Native grid, collocation and vector preparation</summary>
-        <div id="grid-references">
-            <p><a class="primary button-link full-tutorial-link" href="concepts/sampling_and_frames.html">Read sampling and vector conventions →</a> <a class="text-link" href="user_guide/input_files.html">Input preparation →</a></p>
-        </div>
-        <a class="text-link" href="outputs.html#model-grid">Model-grid coordinate contracts →</a>
-    </details>
-</section>
+{% for anchor in ["numerical-methods-title", "polar-references", "grid-references"] %}
+<p class="relocated-reference" id="{{ anchor }}">This reference has moved to the <a href="atlas.html#{{ anchor }}">Reference atlas</a>.</p>
+{% endfor %}
 {% endblock %}

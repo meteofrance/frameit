@@ -11,7 +11,8 @@ Choose the reference for the question you need to answer:
 * **What do my files and outputs mean?** Use :doc:`inputs`,
   :doc:`vertical_levels` and :ref:`output-status-and-readers`.
 * **Which method applies?** Use :doc:`tracking` or :doc:`polar` for inputs,
-  equations and limits.
+  equations and limits. The `Reference atlas <../atlas.html#numerical-methods-title>`_
+  collects sampling and vector method references.
 * **Why do apparently similar results differ?** Use :doc:`concepts`;
   for an error code, warning, or confusing result, use :doc:`../troubleshooting`.
 

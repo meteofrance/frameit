@@ -430,6 +430,7 @@ pre code, pre span { white-space: inherit; overflow-wrap: normal; }
 .route-card > p:not(.eyebrow) { color: var(--muted); }
 .route-card > .primary, .route-card > .secondary, .route-card > .text-link { margin-block-start: auto; }
 .section-panel { margin-block: 1.2rem; border: 0; border-block-start: 1px solid var(--line); border-radius: 0; background: transparent; padding-inline: 0; scroll-margin-block-start: 1rem; }
+.relocated-reference:not(:target) { display: none; }
 .content-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; align-items: start; }
 @container reference (min-width: 52rem) {
     .content-split { grid-template-columns: repeat(2, minmax(0, 1fr)); }

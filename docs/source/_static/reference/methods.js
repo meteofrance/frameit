@@ -203,6 +203,12 @@ function showMethods() {
     }
 
     function openRequested() {
+        const requested = location.hash.slice(1);
+        const relocated = document.getElementById(requested);
+        if (relocated?.classList.contains("relocated-reference")) {
+            location.replace(relocated.querySelector("a").href);
+            return;
+        }
         const params = new URLSearchParams(location.search);
         for (const [name, wheel] of Object.entries(wheels)) {
             wheel.selected.clear();
@@ -211,7 +217,6 @@ function showMethods() {
             }
         }
         onlyCandidates.checked = params.get("candidates") !== "0";
-        const requested = location.hash.slice(1);
         if (activeId && activeId !== requested) cards.get(activeId).details.open = false;
         const entry = cards.get(requested);
         activeId = entry ? requested : null;
@@ -241,9 +246,4 @@ function showMethods() {
     window.addEventListener("popstate", openRequested);
 }
 
-mountExplorer(() => {
-    showMethods();
-    document.getElementById("polar-references").append(researchReferences("polar"));
-    document.getElementById("grid-references").append(researchReferences("grid"));
-    revealFragment();
-});
+mountExplorer(showMethods);
