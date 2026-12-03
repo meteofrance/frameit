@@ -147,8 +147,10 @@ Shared tokens live in ``_static/custom.css``:
 
 Keep normal text/link contrast at least 4.5:1 and large text/relevant control
 boundaries at least 3:1. Retain underlined links and visible keyboard focus.
+Keep visited links in the same colors as unvisited links.
 The shared ``_templates/layout.html`` extends Sphinx's basic theme and provides
 the site navigation, version switch, search, article outline and footer.
+Reserve the same wordmark space on the landing page to keep navigation aligned.
 Keep native controls labelled and check navigation and detail panels at narrow
 widths, including enlarged text.
 Notes, warnings and errors keep distinct labels and contrast-tested headings;

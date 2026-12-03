@@ -29,6 +29,9 @@ body {
 button, input { font: inherit; }
 button, summary { cursor: pointer; }
 a { color: var(--teal); text-decoration: underline; text-underline-offset: .2em; }
+a:visited { color: var(--teal); }
+a:visited:where(.primary, .button-link) { color: var(--white); }
+a:visited:where(.site-search-result, .reverse-card, .guide-link, .issue-link, .output-link, .full-tutorial-link) { color: var(--navy); }
 a:hover { color: var(--navy); }
 :focus-visible { outline: 3px solid var(--orange); outline-offset: 3px; }
 code { font-family: var(--mono); }
@@ -49,8 +52,8 @@ p { margin-block-end: .65rem; }
     align-items: center;
     gap: .5rem 1.5rem;
 }
-.wordmark { display: block; flex: 0 0 auto; }
-.wordmark img { display: block; inline-size: 9rem; block-size: auto; max-inline-size: 100%; }
+.wordmark { display: block; flex: 0 0 auto; inline-size: 9rem; aspect-ratio: 3 / 1; }
+.wordmark img { display: block; inline-size: 100%; block-size: auto; }
 .site-navigation { min-inline-size: 0; max-inline-size: 100%; }
 .site-links { display: flex; flex-wrap: wrap; gap: .3rem .2rem; align-items: center; }
 .site-links a { display: inline-block; padding: .4rem .45rem; border-radius: .35rem; color: var(--muted); font-size: .9rem; }
@@ -778,7 +781,7 @@ select { font: inherit; font-size: 1rem; color: var(--navy); background: white; 
     .header-inner { gap: .45rem .6rem; padding: .45rem min(1rem, 4vw); }
     .docs-versions { margin-inline-start: 0; }
     .docs-versions a { padding-inline: .3rem; }
-    .wordmark img { inline-size: min(7rem, 38vw); }
+    .wordmark { inline-size: min(7rem, 28vw); }
     .site-links { gap: .12rem .2rem; }
     .site-links a { font-size: .84rem; padding: .3rem .35rem; }
     .search-row .primary { inline-size: 100%; }

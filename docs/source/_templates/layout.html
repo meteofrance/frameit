@@ -11,7 +11,9 @@
   <a class="skip-link" href="#main-content">Skip to content</a>
   <header class="site-header">
     <div class="header-inner">
-      {% if not (reference_site and pagename == root_doc) %}
+      {% if reference_site and pagename == root_doc %}
+        <span class="wordmark" aria-hidden="true"></span>
+      {% else %}
         <a class="wordmark" href="{{ pathto(root_doc) }}"><img src="{{ logo_url }}" alt="FrameIt documentation" width="2172" height="724"></a>
       {% endif %}
       {% if reference_site %}

@@ -26,6 +26,7 @@
         query.value = "[E1201]";
         query.dispatchEvent(new Event("input", {bubbles: true}));
         await waitFor(() => document.querySelector(".site-search-result"));
+        checkVisitedColors(document);
         assert(document.querySelector(".site-search-result").href ===
             new URL("troubleshooting.html#e1201", root).href, "Exact error code lost search priority");
         query.value = "missing files";
@@ -89,8 +90,31 @@
             box.bottom <= outline.getBoundingClientRect().top,
             "Full tutorial link is not visible before the outline");
     }
+    function checkVisitedColors(doc) {
+        // Computed styles intentionally conceal visited history. Exercise the
+        // same stylesheet rules with an equivalent synthetic link state.
+        const rules = [...doc.styleSheets].flatMap(sheet => [...sheet.cssRules])
+            .filter(rule => rule.selectorText?.includes(":visited"));
+        const selectors = rules.map(rule => rule.selectorText);
+        const links = [...doc.querySelectorAll("a[href]")];
+        try {
+            rules.forEach((rule, index) => {
+                rule.selectorText = selectors[index].replaceAll(":visited", "[data-test-visited]");
+            });
+            const colors = links.map(link => getComputedStyle(link).color);
+            links.forEach(link => link.setAttribute("data-test-visited", ""));
+            links.forEach((link, index) => {
+                assert(getComputedStyle(link).color === colors[index],
+                    `Visited link changed color: ${link.textContent.trim() || link.getAttribute("href")}`);
+            });
+        } finally {
+            rules.forEach((rule, index) => rule.selectorText = selectors[index]);
+            links.forEach(link => link.removeAttribute("data-test-visited"));
+        }
+    }
     try {
         let doc = await load("yaml.html?q=unrelated#polar-policy");
+        checkVisitedColors(doc);
         assert(!doc.getElementById("polar-policy").hidden &&
             doc.getElementById("key-query").value === "", "Explicit key link lost to a conflicting filter");
         search(doc.getElementById("key-query"), "output.format");
@@ -107,9 +131,11 @@
                 `YAML setting ${id} points to the wrong output`);
         }
         doc = await load("atlas.html?topic=centres#topic-panel");
+        checkVisitedColors(doc);
         assert(doc.getElementById("topic-output").href === new URL("outputs.html#saved-trajectory", root).href,
             "Centre providers point to the optional public track instead of saved centres");
         doc = await load("outputs.html?q=u10_support_fraction");
+        checkVisitedColors(doc);
         assert(doc.querySelector('a[href="#polar--9"]:not([hidden])'), "Output search did not link to the field");
         doc = await load("outputs.html?q=center_time");
         assert(doc.getElementById("track").hidden, "Output search matched a description before the actual field");
@@ -129,12 +155,14 @@
             assert(!doc.querySelector(".output-link:not([hidden])"), `Unknown query matched an output: ${term}`);
         }
         doc = await load("guides.html");
+        checkVisitedColors(doc);
         assert(!doc.getElementById("guide-results").hidden &&
             doc.querySelectorAll(".guide-link:not([hidden])").length === 13,
             "Initial task list hides available guides");
         search(doc.getElementById("guide-query"), "staggered");
         assert(!doc.getElementById("scalars-and-vectors").hidden, "Task search omitted a worked exercise");
         doc = await load("troubleshooting.html#e1201");
+        checkVisitedColors(doc);
         const panel = doc.getElementById("issue-panel");
         assert(!panel.hidden && doc.getElementById("issue-code").textContent === "E1201",
             "Error deep link did not open its detail");
@@ -299,6 +327,24 @@
             doc = await load(`guides.html#${id}`);
             checkTutorialLink(doc.getElementById("guide-panel"), doc.getElementById("guide-full-reference"),
                 doc.getElementById("guide-steps"), target);
+        }
+        function headerPositions(doc) {
+            return [".site-navigation", "#open-site-search"].flatMap(selector => {
+                const box = doc.querySelector(selector).getBoundingClientRect();
+                return [box.left, box.top];
+            });
+        }
+        for (const width of [1260, 923, 320]) {
+            frame.style.width = `${width}px`;
+            doc = await load("index.html");
+            const homePositions = headerPositions(doc);
+            const homeInline = doc.getElementById("site-menu-toggle").hidden;
+            if (width === 1260) checkVisitedColors(doc);
+            doc = await load("methods.html");
+            assert(headerPositions(doc).every((value, index) => Math.abs(value - homePositions[index]) < 1) &&
+                homeInline === doc.getElementById("site-menu-toggle").hidden,
+                `Header navigation shifts between the home and reference pages at ${width}px`);
+            if (width === 1260) checkVisitedColors(doc);
         }
         doc = await load("index.html");
         assert(doc.querySelector(".home-actions .primary").getBoundingClientRect().bottom <= frame.contentWindow.innerHeight,
