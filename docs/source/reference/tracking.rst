@@ -2,8 +2,10 @@ Tracking methods
 ================
 
 Choose a centre provider from the positions and atmospheric fields you have.
-Use the `method explorer <../methods.html>`_ to filter by model and input
-format. Each method document specifies its equations, inputs and limits.
+Use the `tracking methods explorer <../methods.html>`_ to filter by model,
+file format and variable type. Select or deselect one or more slices per
+wheel; matches must satisfy every wheel with a selection. Each method document
+specifies its complete input requirements, equations and limits.
 
 .. list-table::
    :header-rows: 1

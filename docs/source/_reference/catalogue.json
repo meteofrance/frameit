@@ -1222,11 +1222,20 @@
       "keywords": "parallel threads workers hpc performance memory"
     }
   },
+  "methodInputTypes": {
+    "surface": "Surface only",
+    "altitude": "Altitude / levels",
+    "pressure": "Pressure",
+    "wind": "Wind speed",
+    "vorticity": "Vorticity",
+    "positions": "Positions only"
+  },
   "methods": {
     "fixed_box": {
       "title": "Fixed geographical centre",
       "selector": "region.center",
       "maturity": "Centre provider",
+      "inputTypes": ["positions"],
       "formats": [
         "arome/netcdf",
         "arome/grib",
@@ -1261,6 +1270,7 @@
       "title": "Prescribed track",
       "selector": "region.track.file",
       "maturity": "Centre provider",
+      "inputTypes": ["positions"],
       "formats": [
         "arome/netcdf",
         "arome/grib",
@@ -1295,6 +1305,7 @@
       "title": "Pressure–wind tracker",
       "selector": "pressure_wind",
       "maturity": "Implemented",
+      "inputTypes": ["surface", "pressure", "wind"],
       "formats": [
         "arome/netcdf",
         "arome/grib",
@@ -1330,6 +1341,7 @@
       "title": "Adaptive pressure centroid",
       "selector": "pressure_centroid",
       "maturity": "Implemented",
+      "inputTypes": ["altitude", "pressure", "wind"],
       "formats": [
         "arome/netcdf",
         "arome/grib",
@@ -1372,6 +1384,7 @@
       "title": "MSLP centroid",
       "selector": "mslp_centroid",
       "maturity": "Experimental",
+      "inputTypes": ["surface", "pressure", "wind"],
       "formats": [
         "arome/netcdf",
         "mesonh/netcdf"
@@ -1405,6 +1418,7 @@
       "title": "Minimum pressure variance centre",
       "selector": "mvc",
       "maturity": "Experimental",
+      "inputTypes": ["surface", "pressure"],
       "formats": [
         "arome/netcdf",
         "mesonh/netcdf"
@@ -1437,6 +1451,7 @@
       "title": "Multi-field vortex tracker",
       "selector": "multifield_vortex",
       "maturity": "Experimental",
+      "inputTypes": ["altitude", "pressure", "wind"],
       "formats": [
         "arome/netcdf",
         "arome/grib",
@@ -1448,7 +1463,7 @@
       "details": [
         [
           "Method",
-          "Native-grid adaptation of Marchok's ALL_NO_THICK profile. Nine estimates use MSLP, surface/850/700-hPa relative vorticity and circulation, and 850/700-hPa geopotential height."
+          "Native-grid adaptation of Marchok's ALL_NO_THICK profile. Nine estimates use MSLP, surface/850/700-hPa relative vorticity and circulation derived from winds, and 850/700-hPa geopotential height."
         ],
         [
           "AROME inputs",
@@ -1493,6 +1508,7 @@
       "title": "UTrack (AI) adapter",
       "selector": "utrack",
       "maturity": "Beta",
+      "inputTypes": ["altitude", "wind", "vorticity"],
       "formats": [
         "arome/netcdf",
         "arome/grib"
@@ -3317,8 +3333,8 @@
     },
     {
       "kind": "Page",
-      "title": "Methods",
-      "aliases": ["Method explorer"],
+      "title": "Tracking methods",
+      "aliases": ["Methods", "Method explorer"],
       "detail": "Centre providers, trackers and scientific references.",
       "href": "methods.html"
     },
@@ -3526,14 +3542,14 @@
         "tracker-weights"
       ],
       "next": [
-        "Method explorer →",
+        "Tracking methods →",
         "methods.html"
       ]
     },
     "e1504": {
       "keys": [],
       "next": [
-        "Method explorer →",
+        "Tracking methods →",
         "methods.html"
       ],
       "aliases": [
@@ -3612,7 +3628,7 @@
     "w1501": {
       "keys": [],
       "next": [
-        "Method explorer →",
+        "Tracking methods →",
         "methods.html"
       ],
       "aliases": [

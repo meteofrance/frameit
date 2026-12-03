@@ -49,6 +49,7 @@
             ["`forecast-archive.atmosphere.model_grid.nc`", "outputs.html#model-grid"],
             ["YAML anatomy", "yaml.html"],
             ["Method explorer", "methods.html"],
+            ["Tracking methods", "methods.html"],
             ["Output explorer", "outputs.html"],
         ]) {
             search(query, term);
@@ -207,23 +208,85 @@
                 `${page}: Forward lost the later selection`);
         }
 
+        doc = await load("methods.html");
+        assert(doc.getElementById("main-title").textContent === "Tracking methods", "Tracking page title is ambiguous");
+        assert(doc.querySelectorAll(".method-wheel").length === 3, "Expected three input filter wheels");
+        const slice = (wheel, value) => doc.querySelector(`#method-${wheel} button[data-value="${value}"]`);
+        function expectMethods(ids) {
+            assert([...doc.querySelectorAll(".method-card:not([hidden])")].map(card => card.id).join() === ids.join(),
+                `Expected matching methods: ${ids.join(", ") || "none"}`);
+        }
+        function toggleSlice(wheel, value) {
+            const button = slice(wheel, value);
+            assert(button, `Missing ${wheel} slice for ${value}`);
+            const pressed = button.getAttribute("aria-pressed");
+            button.click();
+            assert(button.getAttribute("aria-pressed") !== pressed, "Slice selection did not toggle");
+        }
+        const allMethods = ["fixed_box", "prescribed_track", "pressure_wind", "pressure_centroid",
+            "mslp_centroid", "mvc", "multifield_vortex", "utrack"];
+        expectMethods(allMethods);
+        toggleSlice("model", "arome");
+        toggleSlice("format", "grib");
+        toggleSlice("variable", "surface");
+        expectMethods(["pressure_wind"]);
+        toggleSlice("variable", "altitude");
+        expectMethods(["pressure_wind", "pressure_centroid", "multifield_vortex", "utrack"]);
+        toggleSlice("variable", "surface");
+        expectMethods(["pressure_centroid", "multifield_vortex", "utrack"]);
+        toggleSlice("model", "arome");
+        toggleSlice("model", "mesonh");
+        expectMethods([]);
+        assert(!doc.getElementById("method-empty").hidden, "Unsupported model/format pair has no empty-state message");
+        toggleSlice("model", "arome");
+        expectMethods(["pressure_centroid", "multifield_vortex", "utrack"]);
+        assert(new URL(frame.contentWindow.location.href).searchParams.getAll("model").join() === "mesonh,arome",
+            "URL lost a selected model");
+        toggleSlice("format", "netcdf");
+        toggleSlice("variable", "altitude");
+        toggleSlice("variable", "vorticity");
+        expectMethods(["utrack"]); // The multifield tracker derives vorticity from winds.
+        doc.getElementById("method-reset").click();
+        expectMethods(allMethods);
+        assert(!doc.querySelector('.method-wheel button[aria-pressed="true"]'), "Clear filters left a slice selected");
+        assert(doc.documentElement.scrollWidth <= doc.documentElement.clientWidth, "Narrow wheels overflow the page");
+        doc.documentElement.style.fontSize = "200%";
+        await new Promise(resolve => frame.contentWindow.requestAnimationFrame(() =>
+            frame.contentWindow.requestAnimationFrame(resolve)));
+        const variableLabel = doc.createRange();
+        variableLabel.selectNodeContents(slice("variable", "vorticity").querySelector("strong"));
+        assert(variableLabel.getClientRects().length === 1 &&
+            doc.documentElement.scrollWidth <= doc.documentElement.clientWidth,
+            "Enlarged input labels break within words or overflow");
+
+        doc = await load("methods.html?model=arome&model=mesonh&format=netcdf&variable=surface&variable=vorticity");
+        expectMethods(["pressure_wind", "mslp_centroid", "mvc", "utrack"]);
+        assert(slice("model", "mesonh").getAttribute("aria-pressed") === "true" &&
+            slice("variable", "vorticity").getAttribute("aria-pressed") === "true", "URL did not restore wheel selections");
+
+        frame.style.width = "923px";
+        doc = await load("methods.html");
+        const wheels = [...doc.querySelectorAll(".method-wheel")];
+        assert(wheels.every(wheel => Math.abs(wheel.getBoundingClientRect().top - wheels[0].getBoundingClientRect().top) < 2 &&
+            getComputedStyle(wheel.querySelector(".wheel-ring")).display !== "none"), "Desktop wheels are not circular and in one row");
+        frame.style.width = "320px";
+
         doc = await load("methods.html#pressure_wind");
         const method = doc.getElementById("pressure_wind");
         const methodDetails = method.querySelector("details");
         assert(methodDetails.open, "Requested method did not expand");
-        const model = doc.getElementById("method-model");
-        const candidates = doc.getElementById("method-candidates");
-        model.value = "nemo";
-        model.dispatchEvent(new Event("change", {bubbles: true}));
-        candidates.checked = true;
-        candidates.dispatchEvent(new Event("change", {bubbles: true}));
+        assert(methodDetails.compareDocumentPosition(method.querySelector(".panel-actions")) & Node.DOCUMENT_POSITION_FOLLOWING,
+            "Method disclosure appears after its related guide");
+        toggleSlice("model", "nemo");
         assert(method.hidden && !methodDetails.open, "Filtered method retained expanded details");
-        candidates.checked = false;
-        candidates.dispatchEvent(new Event("change", {bubbles: true}));
+        doc.getElementById("method-candidates").click();
         assert(!method.hidden && !methodDetails.open, "Showing all methods restored a stale selection");
         frame.contentWindow.history.back();
         await waitFor(() => frame.contentWindow.location.hash === "#pressure_wind" && methodDetails.open,
             "Browser Back did not restore the selected method");
+        doc = await load("methods.html?model=nemo&format=netcdf&candidates=1#utrack");
+        assert(!doc.getElementById("utrack").hidden && doc.getElementById("utrack").querySelector("details").open,
+            "An explicit method link was hidden by conflicting filters");
 
         doc = await load("getting-started.html#first-run");
         const firstRun = doc.getElementById("first-run");

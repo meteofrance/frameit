@@ -3,7 +3,7 @@
 <div id="explorer" hidden>
 <div class="reference-header">
     <div class="page-intro">
-        <h1 id="main-title" tabindex="-1">Methods</h1>
+        <h1 id="main-title" tabindex="-1">Tracking methods</h1>
         <p>Choose fixed or supplied centres, or compare methods that calculate centres. A full-domain model-grid copy needs no centre.</p>
     </div>
     {% include "reference/view-nav.html" %}
@@ -13,16 +13,70 @@
     <a class="text-link" href="#polar-references">Polar sampling methods →</a>
     <a class="text-link" href="#grid-references">Native-grid and vector preparation →</a>
 </nav>
-<search class="lookup catalog-filters">
-    <div class="filter-heading"><h2 class="scan-start">Filter by inputs</h2><span class="tag">Tracking · v3</span></div>
-    <div class="filter-grid">
-        <div><label for="method-model">Model</label><select id="method-model"><option value="">Any model</option><option value="arome">AROME</option><option value="mesonh">Meso-NH</option><option value="nemo">NEMO</option><option value="croco">CROCO</option></select></div>
-        <div><label for="method-format">Input format</label><select id="method-format"><option value="">Any format</option><option value="netcdf">NetCDF</option><option value="grib">GRIB</option><option value="fa">Native FA</option></select></div>
-        <label class="checkbox-label"><input type="checkbox" id="method-candidates"> Show only matches</label>
+<search class="lookup catalog-filters" aria-labelledby="method-filter-title">
+    <div class="filter-heading"><h2 class="scan-start" id="method-filter-title">Filter by inputs</h2><button class="secondary" type="button" id="method-reset">Clear filters</button></div>
+    <p class="filter-hint" id="method-filter-hint">Click a slice to select or deselect it. Filters combine across wheels; multiple slices in one wheel are alternatives.</p>
+    <div class="method-filter-wheels">
+        {% for name, label in [('model', 'Model'), ('format', 'File format'), ('variable', 'Variable type')] %}
+        <section class="method-wheel-group">
+            <h3 id="method-{{ name }}-title">{{ label }}</h3>
+            <div class="guide-wheel method-wheel" id="method-{{ name }}" role="group" aria-labelledby="method-{{ name }}-title" aria-describedby="method-filter-hint"></div>
+        </section>
+        {% endfor %}
     </div>
-    <p class="filter-status" id="method-count" role="status"></p>
-    <p class="filter-hint">These filters check model and format only. Check each method's fields, geometry, dependencies and scientific limits before selecting it.</p>
+    <div class="method-filter-status">
+        <p class="filter-status" id="method-count" role="status"></p>
+        <label class="checkbox-label"><input type="checkbox" id="method-candidates" checked> Show only matches</label>
+    </div>
+    <p class="filter-hint">Surface-only methods need no upper-air fields; altitude/levels includes pressure-level inputs. Wind speed requires wind components, and vorticity refers to a supplied field. Check each match's complete field requirements, geometry and scientific limits.</p>
 </search>
+<svg class="guide-icon-library" xmlns="http://www.w3.org/2000/svg" width="0" height="0" aria-hidden="true" focusable="false">
+    <symbol id="method-icon-arome" viewBox="0 0 32 32">
+        <path d="M4 13h18a4 4 0 1 0-4-4M4 19h23M4 25h12a3 3 0 1 0-3 3"/>
+    </symbol>
+    <symbol id="method-icon-mesonh" viewBox="0 0 32 32">
+        <path d="m3 26 10-17 8 13 3-5 5 9ZM9 16l4 3 4-3M4 5h24"/>
+    </symbol>
+    <symbol id="method-icon-nemo" viewBox="0 0 32 32">
+        <path d="M3 9q6-6 13 0t13 0M3 16q6-6 13 0t13 0M3 23q6-6 13 0t13 0"/>
+    </symbol>
+    <symbol id="method-icon-croco" viewBox="0 0 32 32">
+        <path d="M5 3v7l8 5-2 8 6 6M20 7q4-4 9 0M20 15q4-4 9 0M20 23q4-4 9 0"/>
+    </symbol>
+    <symbol id="method-icon-netcdf" viewBox="0 0 32 32">
+        <rect x="5" y="5" width="22" height="22" rx="2"/>
+        <path d="M12 5v22M20 5v22M5 12h22M5 20h22"/>
+    </symbol>
+    <symbol id="method-icon-grib" viewBox="0 0 32 32">
+        <path d="M7 3h12l6 6v20H7ZM19 3v6h6M10 15q6-5 12 0M10 20q6-5 12 0M10 25q6-5 12 0"/>
+    </symbol>
+    <symbol id="method-icon-fa" viewBox="0 0 32 32">
+        <ellipse cx="16" cy="7" rx="10" ry="4"/>
+        <path d="M6 7v17c0 5 20 5 20 0V7M6 15c0 5 20 5 20 0M6 20c0 5 20 5 20 0"/>
+    </symbol>
+    <symbol id="method-icon-surface" viewBox="0 0 32 32">
+        <path d="M3 25h26M3 21l7-6 6 3 6-5 7 5M16 4v9m-4-4 4 4 4-4"/>
+    </symbol>
+    <symbol id="method-icon-altitude" viewBox="0 0 32 32">
+        <path d="M4 26h20M4 17h20M4 8h20M28 26V5m-4 4 4-4 3 4"/>
+    </symbol>
+    <symbol id="method-icon-pressure" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="12"/>
+        <path d="M8 19v-3M16 6v4M24 16v3m-8-3 5-5"/>
+        <circle cx="16" cy="16" r="2"/>
+    </symbol>
+    <symbol id="method-icon-wind" viewBox="0 0 32 32">
+        <path d="M5 9h21m-5-5 5 5-5 5M5 22h17m-5-5 5 5-5 5"/>
+    </symbol>
+    <symbol id="method-icon-vorticity" viewBox="0 0 32 32">
+        <path d="M16 4a12 12 0 1 0 12 12M28 16l-5 3m5-3 2 5M16 10a6 6 0 1 0 6 6"/>
+        <circle cx="16" cy="16" r="1.5"/>
+    </symbol>
+    <symbol id="method-icon-positions" viewBox="0 0 32 32">
+        <path d="M16 28S5 19 5 12a11 11 0 0 1 22 0c0 7-11 16-11 16Z"/>
+        <circle cx="16" cy="12" r="4"/>
+    </symbol>
+</svg>
 <div class="callout">
     <h3>Method maturity</h3>
     <p>Implemented: supported execution path, with documented scientific limits. Experimental: qualification remains open. Beta: optional adapter with stated dependencies. Execution support is not independent scientific validation.</p>
@@ -42,7 +96,7 @@
             <div class="method-grid" id="tracker-grid"></div>
         </section>
     </div>
-    <p class="empty-state" id="method-empty" hidden>No matches for this model and format. Change an input filter or show all methods.</p>
+    <p class="empty-state" id="method-empty" hidden>No methods match these inputs. Change or clear the filters to see other methods.</p>
 </section>
 </div>
 {% include "reference/fallback.html" %}

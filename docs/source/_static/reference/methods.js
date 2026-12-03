@@ -1,7 +1,66 @@
 import { data, element, put, relatedKeys, scientificFigure, mountExplorer, updateLocation, revealFragment } from "./common.js";
 import { researchSummary, researchReferences } from "./research.js";
 
-const { methods, researchGroups } = data;
+const { methods, methodInputTypes, researchGroups } = data;
+
+function svgElement(tag, attributes) {
+    const node = document.createElementNS("http://www.w3.org/2000/svg", tag);
+    for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
+    return node;
+}
+
+function inputWheel(name, choices, onChange) {
+    const wheel = document.getElementById(`method-${name}`);
+    const ring = svgElement("svg", {
+        class: "wheel-ring", viewBox: "0 0 360 360", "aria-hidden": "true", focusable: "false",
+        "shape-rendering": "geometricPrecision",
+    });
+    const hub = element("div", undefined, "wheel-hub");
+    hub.setAttribute("aria-hidden", "true");
+    const hubCount = element("strong", "Any");
+    const hubLabel = element("small", "input");
+    hub.append(hubCount, hubLabel);
+    wheel.append(ring, hub);
+    const selected = new Set();
+    const controls = new Map();
+    const step = 2 * Math.PI / Object.keys(choices).length;
+    const point = (angle, radius) => [180 + radius * Math.sin(angle), 180 - radius * Math.cos(angle)];
+    for (const [index, [value, title]] of Object.entries(choices).entries()) {
+        const angle = index * step;
+        const start = point(angle - step / 2, 178).join(" ");
+        const end = point(angle + step / 2, 178).join(" ");
+        const segment = svgElement("path", {
+            class: "wheel-segment", d: `M180 180L${start}A178 178 0 0 1 ${end}Z`,
+        });
+        ring.append(segment);
+        const button = element("button", undefined, "wheel-category");
+        button.type = "button";
+        button.dataset.value = value;
+        button.setAttribute("aria-pressed", "false");
+        button.setAttribute("aria-controls", "method-grid");
+        const [x, y] = point(angle, 115.2);
+        button.style.setProperty("--wheel-x", `${x / 3.6}%`);
+        button.style.setProperty("--wheel-y", `${y / 3.6}%`);
+        const icon = svgElement("svg", {
+            class: "guide-icon", viewBox: "0 0 32 32", "aria-hidden": "true", focusable: "false",
+        });
+        icon.append(svgElement("use", {href: `#method-icon-${value}`}));
+        button.append(icon, element("strong", title));
+        wheel.append(button);
+        button.addEventListener("click", () => {
+            if (selected.has(value)) selected.delete(value);
+            else selected.add(value);
+            onChange();
+        });
+        segment.addEventListener("click", () => {
+            button.focus();
+            button.click();
+        });
+        controls.set(value, {button, segment});
+    }
+    ring.append(svgElement("circle", {cx: "180", cy: "180", r: "178", fill: "none", stroke: "var(--line)", "stroke-width": "1.2"}));
+    return {selected, controls, hubCount, hubLabel};
+}
 
 function factsList(pairs) {
     const list = element("dl", undefined, "method-facts");
@@ -14,8 +73,12 @@ function factsList(pairs) {
 }
 
 function showMethods() {
-    const model = document.getElementById("method-model");
-    const format = document.getElementById("method-format");
+    const wheels = {
+        model: inputWheel("model", {arome: "AROME", mesonh: "Meso-NH", nemo: "NEMO", croco: "CROCO"}, filter),
+        format: inputWheel("format", {netcdf: "NetCDF", grib: "GRIB", fa: "Native FA"}, filter),
+        variable: inputWheel("variable", methodInputTypes, filter),
+    };
+    const {model, format, variable} = wheels;
     const onlyCandidates = document.getElementById("method-candidates");
     const centreGrid = document.getElementById("centre-grid");
     const trackerGrid = document.getElementById("tracker-grid");
@@ -65,16 +128,21 @@ function showMethods() {
         guide.href = method.guide;
         const actions = element("div", undefined, "panel-actions");
         actions.append(guide);
-        details.append(element("summary", "Method details and configuration"), optional);
+        const summary = element("summary", "Method details and configuration");
+        const cue = element("span", "Expand", "method-detail-cue");
+        cue.setAttribute("aria-hidden", "true");
+        summary.append(" ", cue);
+        details.append(summary, optional);
         card.append(titleRow, header, description, factsList([
             ["Inputs", method.inputs],
             ...method.details.filter(([name]) => leadingFacts.has(name)),
         ]));
         if (!provider) card.append(researchSummary(id));
-        card.append(actions, details);
+        card.append(details, actions);
         (provider ? centreGrid : trackerGrid).append(card);
         cards.set(id, {card, availability, details, title});
         details.addEventListener("toggle", () => {
+            cue.textContent = details.open ? "Collapse" : "Expand";
             const url = new URL(location.href);
             if (details.open && !card.hidden) {
                 activeId = id;
@@ -90,30 +158,42 @@ function showMethods() {
     function filter(keepRequested = false) {
         let count = 0;
         let shown = 0;
-        const filtering = Boolean(model.value || format.value);
+        const filtering = Object.values(wheels).some(wheel => wheel.selected.size);
+        for (const {selected, controls, hubCount, hubLabel} of Object.values(wheels)) {
+            for (const [value, {button, segment}] of controls) {
+                const pressed = selected.has(value);
+                button.setAttribute("aria-pressed", String(pressed));
+                segment.toggleAttribute("data-selected", pressed);
+            }
+            hubCount.textContent = selected.size || "Any";
+            hubLabel.textContent = selected.size ? "selected" : "input";
+        }
         for (const [id, entry] of cards) {
             const candidate = methods[id].formats.some(pair => {
                 const [name, input] = pair.split("/");
-                return (!model.value || name === model.value) && (!format.value || input === format.value);
-            });
+                return (!model.selected.size || model.selected.has(name)) &&
+                    (!format.selected.size || format.selected.has(input));
+            }) && (!variable.selected.size || methods[id].inputTypes.some(type => variable.selected.has(type)));
             if (candidate) count++;
             entry.card.hidden = onlyCandidates.checked && !candidate;
             if (entry.card.hidden) entry.details.open = false;
             if (!entry.card.hidden) shown++;
             entry.availability.hidden = !filtering;
-            entry.availability.textContent = candidate ? "Model/format match · checks required" : "Unavailable for selection";
+            entry.availability.textContent = candidate ? "Input match · checks required" : "Outside input filters";
             entry.availability.classList.toggle("unavailable", !candidate);
         }
-        const matchStatus = filtering ? `; ${count} match input filters` : "";
+        const matchStatus = filtering ? ` · ${count} input ${count === 1 ? "match" : "matches"}` : "";
         put("method-count", `Showing ${shown} of ${cards.size} centre providers and trackers${matchStatus}.`);
         document.getElementById("method-empty").hidden = shown !== 0;
         centreGrid.parentElement.hidden = !centreGrid.querySelector(".method-card:not([hidden])");
         trackerGrid.parentElement.hidden = !trackerGrid.querySelector(".method-card:not([hidden])");
         const url = new URL(location.href);
-        for (const [name, value] of [["model", model.value], ["format", format.value], ["candidates", onlyCandidates.checked ? "1" : ""]]) {
-            if (value) url.searchParams.set(name, value);
-            else url.searchParams.delete(name);
+        for (const [name, wheel] of Object.entries(wheels)) {
+            url.searchParams.delete(name);
+            for (const value of wheel.selected) url.searchParams.append(name, value);
         }
+        if (onlyCandidates.checked) url.searchParams.delete("candidates");
+        else url.searchParams.set("candidates", "0");
         const cleared = !keepRequested && cards.get(url.hash.slice(1))?.card.hidden;
         if (cleared) {
             activeId = null;
@@ -124,11 +204,13 @@ function showMethods() {
 
     function openRequested() {
         const params = new URLSearchParams(location.search);
-        for (const [control, name] of [[model, "model"], [format, "format"]]) {
-            const value = params.get(name) || "";
-            control.value = [...control.options].some(option => option.value === value) ? value : "";
+        for (const [name, wheel] of Object.entries(wheels)) {
+            wheel.selected.clear();
+            for (const value of params.getAll(name)) {
+                if (wheel.controls.has(value)) wheel.selected.add(value);
+            }
         }
-        onlyCandidates.checked = params.get("candidates") === "1";
+        onlyCandidates.checked = params.get("candidates") !== "0";
         const requested = location.hash.slice(1);
         if (activeId && activeId !== requested) cards.get(activeId).details.open = false;
         const entry = cards.get(requested);
@@ -145,8 +227,11 @@ function showMethods() {
         entry.details.open = true;
         entry.title.focus();
     }
-    model.addEventListener("change", () => filter());
-    format.addEventListener("change", () => filter());
+    document.getElementById("method-reset").addEventListener("click", () => {
+        for (const wheel of Object.values(wheels)) wheel.selected.clear();
+        onlyCandidates.checked = true;
+        filter();
+    });
     onlyCandidates.addEventListener("change", () => filter());
     openRequested();
     window.addEventListener("load", () => {

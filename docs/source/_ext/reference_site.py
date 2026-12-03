@@ -27,7 +27,7 @@ VIEWS = {
     "troubleshooting": ("Troubleshooting", "issues.js"),
     "atlas": ("Reference atlas", "reference.js"),
     "yaml": ("YAML keys", "reference.js"),
-    "methods": ("Methods", "methods.js"),
+    "methods": ("Tracking methods", "methods.js"),
     "outputs": ("Outputs", "outputs.js"),
 }
 ISSUE_TOPICS = {
@@ -36,7 +36,7 @@ ISSUE_TOPICS = {
     "inputs": ("inputs", "Input files and readers", ["Input formats →", "reference/inputs.html"]),
     "fields": ("fields", "Fields, levels and units", ["Field and level selection →", "reference/vertical_levels.html"]),
     "time": ("time", "Times and paired sources", ["Time support and association →", "concepts/time_support.html"]),
-    "regions": ("centres", "Regions and tracks", ["Method explorer →", "methods.html"]),
+    "regions": ("centres", "Regions and tracks", ["Tracking methods →", "methods.html"]),
     "polar": ("polar", "Polar sampling", ["Polar sampling reference →", "polar_projection/xESMF_proj.html"]),
     "run": ("resources", "Running FrameIt", ["Resources and execution →", "getting_started/hpc.html"]),
     "outputs": ("outputs", "Output files, status and retries", ["Output explorer →", "outputs.html"]),
@@ -85,7 +85,7 @@ def validate_catalogue(catalogue):
     relations = {
         "topics": {"keys": "keys", "output": "outputs"},
         "keys": {"topic": "topics", "related": "keys", "output": "outputs"},
-        "methods": {"keys": "keys"},
+        "methods": {"keys": "keys", "inputTypes": "methodInputTypes"},
         "guides": {"keys": "keys", "area": "guideAreas"},
         "outputs": {"keys": "keys", "topic": "topics"},
         "issueHints": {"keys": "keys"},
@@ -96,6 +96,9 @@ def validate_catalogue(catalogue):
                 values = record.get(field, [])
                 require(f"{group}.{identifier}.{field}", target,
                         [values] if isinstance(values, str) else values)
+    for identifier, method in catalogue["methods"].items():
+        if not method.get("inputTypes"):
+            raise SphinxError(f"methods.{identifier}: missing input types")
     require("methods and method references", "researchGroups",
             [*catalogue["methods"], "polar", "grid", "best_track"])
     for identifier, group in catalogue["researchGroups"].items():
@@ -312,7 +315,7 @@ class ReferenceSite:
             }
         for group in {
             "atlas": ("topics",), "yaml": ("topics",), "guides": ("guides", "guideAreas"),
-            "methods": ("methods", "researchPapers", "researchGroups"),
+            "methods": ("methods", "methodInputTypes", "researchPapers", "researchGroups"),
             "diagnostics": ("researchPapers", "researchGroups"), "outputs": ("outputs",),
         }.get(name, ()):
             data[group] = catalogue[group]
