@@ -196,6 +196,10 @@ root-relative ``/_static/...`` links drop the site's hosting prefix and are reje
 Local HTML preview
 ------------------
 
+The displayed release uses ``frameit.__version__``, which reads
+``project.version`` from the checkout's ``pyproject.toml``. There is no
+separate documentation version to update.
+
 The publication build sets ``FRAMEIT_DOCS_CHANNEL=main`` or
 ``FRAMEIT_DOCS_CHANNEL=develop`` to show the version links. Development pages
 include an unreleased-content warning. Leave it unset for a standalone preview

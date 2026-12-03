@@ -5,13 +5,14 @@ from __future__ import annotations
 import os
 import sys
 from datetime import date
-from importlib.metadata import version as get_version
 from pathlib import Path
 
 
 # Make the package importable for autodoc (src layout)
-sys.path.insert(0, os.path.abspath("../../src"))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent / "_ext"))
+
+from frameit import __version__
 
 
 # -- Project information -----------------------------------------------------
@@ -19,7 +20,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent / "_ext"))
 project = "FrameIt"
 author = "Clément Soufflet, Maxence DEFERREZ"
 copyright = f"{date.today().year}, {author}"
-release = get_version("frameit")
+release = __version__
 
 language = "en"
 

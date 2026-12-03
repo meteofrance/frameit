@@ -20,8 +20,17 @@ class DocumentationVersionTests(unittest.TestCase):
         cls.temporary = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.temporary.cleanup)
         cls.root = Path(cls.temporary.name)
-        cls.source = cls.root / 'source'
-        cls.source.mkdir()
+        cls.source = cls.root / 'docs/source'
+        cls.source.mkdir(parents=True)
+        package = cls.root / 'src/frameit'
+        package.mkdir(parents=True)
+        for name in ('__init__.py', '_version.py'):
+            shutil.copyfile(DOCS.parent / 'src/frameit' / name, package / name)
+        (cls.root / 'pyproject.toml').write_text('[project]\nname = "frameit"\nversion = "8.0.0rc1"\n')
+        cls.installed = cls.root / 'installed'
+        metadata = cls.installed / 'frameit-0.0.1.dist-info'
+        metadata.mkdir(parents=True)
+        (metadata / 'METADATA').write_text('Name: frameit\nVersion: 0.0.1\n')
         (cls.source / 'conf.py').write_text(
             (DOCS / 'source/conf.py').read_text() + '\nextensions = []\n')
         shutil.copytree(DOCS / 'source/_templates', cls.source / '_templates')
@@ -44,9 +53,16 @@ class DocumentationVersionTests(unittest.TestCase):
         return subprocess.run(
             [sys.executable, '-m', 'sphinx', '-q', '-W', '-b', 'html',
              str(cls.source), str(output)],
-            env=dict(os.environ, FRAMEIT_DOCS_CHANNEL=channel),
+            env=dict(os.environ, FRAMEIT_DOCS_CHANNEL=channel, PYTHONPATH=str(cls.installed)),
             capture_output=True, text=True,
         )
+
+    def test_documentation_version_uses_checkout_not_stale_install(self):
+        for output in (self.site, self.site / 'develop', self.root / 'standalone'):
+            with self.subTest(output=output):
+                html = (output / 'index.html').read_text()
+                self.assertIn('FrameIt 8.0.0rc1 documentation</title>', html)
+                self.assertIn('FrameIt 8.0.0rc1 documentation', html.split('<footer', 1)[1])
 
     def test_channel_navigation_in_real_html(self):
         from check_doc_versions import check_versions
