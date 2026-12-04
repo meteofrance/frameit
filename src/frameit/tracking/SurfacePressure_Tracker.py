@@ -5,6 +5,7 @@ import xarray as xr
 
 from frameit.processing.derived.wind import align_wind_pair, normalize_winds
 from frameit.processing.requests import resolve_field_metadata, selected_native_indices
+from frameit.utils.run_progress import tracking_progress
 from frameit.utils.units import convert_units, normalize_geography, validity_limits
 
 from .geographic import longitude_difference
@@ -193,6 +194,7 @@ class _SurfacePressureTracker(TcTracker):
         grid = LocalGridIndex(longitude, latitude)
         time_dependent_grid = any("time" in da.dims for da in coords)
         fixes = []
+        tracking_progress(f"calculating {self.name} centres", 0, len(times), "centres")
         for k, stamp in enumerate(times):
             if k and time_dependent_grid:
                 current_lon, current_lat = geography(k)
@@ -216,6 +218,7 @@ class _SurfacePressureTracker(TcTracker):
             cell, offset = grid.nearest(center)
             cy, cx = np.unravel_index(cell, longitude.shape)
             fixes.append((*center, cy + offsets[0], cx + offsets[1], offset, *diagnostics))
+            tracking_progress(f"calculating {self.name} centres", len(fixes), len(times), "centres")
 
         variables = (
             ("lon", "degrees_east", "continuous storm centre longitude"),

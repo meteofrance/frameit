@@ -226,8 +226,26 @@ The run layout under ``output.directory`` is::
         run-status.yaml       # Completion state, runtime/resources, product inventory
         .frameit-run.lock     # Present while an attempt owns this root
 
-Each attempt creates a new log file. An occupied log name gets a numeric suffix;
-existing files and file aliases are never opened for appending.
+Each attempt creates a new text log under ``logs/``. The full path appears in
+the execution report and on errors. An occupied name gets a numeric suffix;
+existing files and file aliases are never opened for appending. Early
+configuration and preparation records start in a private temporary journal;
+they are transferred to the run log only after input/output safety checks
+and exclusive ownership, before writing the new attempt's records. If
+execution fails before that transfer, use the
+temporary log path reported by FrameIt. Keep the log with the run records
+when sharing debugging information.
+
+The log retains FrameIt records and routed Python warnings admitted by the
+configured level, including from spawned export processes. It includes
+exception tracebacks and repeated admitted warnings. The terminal and batch
+output show concise errors and the log path. The final execution report
+includes observed publication sizes; saved status remains the authoritative
+record of completion and products. See :ref:`run-progress-display`.
+Other library messages written directly to stderr can also appear in the
+scheduler log. A native crash or forced termination may interrupt delivery
+of recent records; retain the scheduler log for these failures.
+
 Product and run-record destinations cannot replace an inventoried source file.
 A directory product cannot contain declared input paths, including aliases and
 excluded files: replacing the store would remove those paths.

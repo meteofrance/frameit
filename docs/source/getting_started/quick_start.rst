@@ -79,6 +79,11 @@ running:
 
    frameit run region.yaml
 
+Execution shows live progress in an interactive terminal and timestamped
+text in redirected or Slurm batch output. Use ``--plain`` to force text.
+The final report includes published products and the full log path.
+See :ref:`run-progress-display` for the progress and ETA meanings.
+
 Full validation saves its prepared plan for automatic reuse by ``run``.
 Unchanged requests and matching file/code/reader fingerprints avoid repeating
 metadata discovery and binding. A miss triggers ordinary preparation; runtime

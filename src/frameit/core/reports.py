@@ -470,6 +470,24 @@ def render_run_summary(facts, *, root, recorded=False):
     state = facts["state"]
     label = "Last-recorded state" if recorded else "Run state"
     lines = [f"{label}: {state}", f"Run directory: {root}"]
+    if facts.get("log_path"):
+        from frameit.utils.run_progress import duration, format_size, resource_lines
+
+        lines.append(f"Full run log: {facts['log_path']}")
+        if "elapsed_s" in facts:
+            lines.append(f"Total duration: {duration(facts['elapsed_s'], precise=True)}")
+        lines.extend(resource_lines(facts.get("resource_observations", {})))
+        if facts.get("phase_timings"):
+            lines.append("Time by step:")
+            for phase in facts["phase_timings"]:
+                elapsed = (duration(phase["duration_s"], precise=True)
+                           if phase["duration_s"] is not None else "-")
+                lines.append(f"  {phase['step']}: {elapsed} ({phase['state']})")
+        if "product_report" in facts:
+            lines.append("Product | Size | Status")
+            for item in facts["product_report"]:
+                lines.append(f"  {item['product']} | {format_size(item['size_bytes'])} | "
+                             f"{item['state']}" + (f" | {item['path']}" if item["path"] else ""))
     if state == "incomplete":
         warning = "Accepted incomplete tracking; this is not a complete trajectory."
         lines.append(warning if recorded else format_message("W1501", warning))

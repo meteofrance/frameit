@@ -8,6 +8,13 @@ from frameit.utils.diagnostics import tag_error
 TRAJECTORY_RECORD = "records/trajectory.nc"
 
 
+def selected_publications(items, *, export_cart, export_polar):
+    """Apply publication flags without changing the declared processing plan."""
+    return [item for item in items
+            if (item["product"] != "model_grid" or export_cart)
+            and (item["product"] != "polar" or export_polar)]
+
+
 @dataclass(frozen=True)
 class OutputPaths:
     root: Path

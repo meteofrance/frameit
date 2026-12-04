@@ -855,6 +855,8 @@ def test_publication_filter_keeps_plan_track_callbacks_and_actual_records(
 
     def exporting(runner, **kwargs):
         planned = deepcopy(runner.conf.simulation_parameter["request_plan"]["products"])
+        observed = runner.progress.snapshot()
+        assert (observed["operation"] == "computing/writing exports") == bool(expected)
         published = kwargs["on_published"]
 
         def callback(item):
@@ -1040,7 +1042,7 @@ def test_failed_finalization_does_not_replace_cancellation(tmp_path, monkeypatch
 
 @pytest.mark.parametrize("boundary", ["locked", "initial_record"])
 def test_real_unowned_failure_keeps_old_records_out_of_summary(
-        tmp_path, monkeypatch, capsys, caplog, boundary):
+        tmp_path, monkeypatch, capsys, boundary):
     from frameit.core import run_state
 
     create_first_run_input(tmp_path / "input.nc")
@@ -1063,12 +1065,13 @@ def test_real_unowned_failure_keeps_old_records_out_of_summary(
             return original(path, value, **kwargs)
 
         monkeypatch.setattr(run_state, "write_yaml_atomic", writing)
-    code, out, _ = invoke(capsys, "run", path, "--overwrite", "--log-level", "ERROR")
+    code, out, err = invoke(capsys, "run", path, "--overwrite", "--log-level", "ERROR")
     assert code == 1 and "inventory unavailable" in out.lower()
     assert "owner-attested" not in out.lower() and "STALE-ATTEMPT" not in out
     assert f"code: {'E1801' if boundary == 'locked' else 'E1808'}" in out
     if boundary == "locked":
-        assert "troubleshooting/outputs.html#e1801" in caplog.text
+        assert "troubleshooting/outputs.html#e1801" in err
+        assert "Full error log:" in err
         assert record.read_bytes() == original_bytes
     else:
         assert yaml.safe_load(record.read_text())["state"] == "failed"

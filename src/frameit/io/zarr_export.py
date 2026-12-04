@@ -136,4 +136,7 @@ def write_dataset_zarr(
         with zarr.config.set({"async.concurrency": 1, "threading.max_workers": 1}):
             ds_out.to_zarr(temporary, mode="w", zarr_format=3, consolidated=False,
                            encoding=encoding, safe_chunks=True)
+        from frameit.utils.export_progress import publication_stage
+
+        publication_stage("publishing")
     return path

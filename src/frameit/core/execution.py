@@ -10,7 +10,6 @@ from pathlib import Path
 from frameit.core.reports import error_record, primary_error_code
 from frameit.core.settings_class import SimulationConfig
 from frameit.utils.diagnostics import format_message, tag_error
-from frameit.utils.logging import frameit_logging_scope
 
 DEFAULT_INSTITUTION = ""
 
@@ -282,6 +281,7 @@ def execute_simulation(
     options: ExecutionOptions | None = None,
     *,
     input_files: tuple[Path, ...] | None = None,
+    journal=None,
 ) -> SimulationExecutionResult:
     """Execute one exclusively owned attempt with bounded local concurrency.
 
@@ -289,29 +289,53 @@ def execute_simulation(
     input cleanup complete. A permitted shortened track is marked incomplete;
     strict batch callers may require full tracking explicitly.
     """
-    from contextlib import ExitStack
+    from contextlib import nullcontext
 
     from frameit.utils.logging import _QuietProgress
+    from frameit.utils.run_logging import RunJournal
 
-    options = options or ExecutionOptions.from_config(config)
-    level = options.log_level or ("DEBUG" if config.DEBUG else "INFO")
-    with ExitStack() as logs:
-        logs.enter_context(frameit_logging_scope(None, level=level))
-        progress = _QuietProgress(logging.getLogger("frameit"))
-        logs.callback(progress.stop)
-        progress.start()
+    level = (options.log_level if options is not None else config.log_level) or (
+        "DEBUG" if config.DEBUG else "INFO")
+    with RunJournal(level) if journal is None else nullcontext(journal) as journal:
+        options = options or ExecutionOptions.from_config(config)
+        journal.set_level(level)
+        progress = _QuietProgress(
+            logging.getLogger("frameit"), started=journal.started,
+            display=journal.display if journal.interactive else None)
         try:
-            result = _execute_owned_simulation(config, options, input_files, progress, logs, level)
+            progress.start()
+            result = _execute_owned_simulation(config, options, input_files, progress, journal)
         except BaseException as exc:
             progress.finish("interrupted" if isinstance(exc, (KeyboardInterrupt, SystemExit))
                             else "failed", code=primary_error_code(exc))
             raise
-        progress.finish("complete" if result.tracking_complete else "incomplete",
-                        code=None if result.tracking_complete else "W1501")
-        return result
+        else:
+            progress.finish("complete" if result.tracking_complete else "incomplete",
+                             code=None if result.tracking_complete else "W1501")
+            return result
+        finally:
+            progress.stop()
+            journal.progress_snapshot = progress.snapshot()
+            journal.stop_live()
 
 
-def _execute_owned_simulation(config, options, input_files, progress, logs, level):
+def _execution_phases(config, publication_products):
+    if config.schema_version != 3:
+        return ()
+    products = config.simulation_parameter["request_plan"]["products"]
+    phases = [("prepare", "Resolve request and inspect inputs"),
+              ("views", "Prepare lazy source views")]
+    if config.yaml_config["region"].get("tracker"):
+        phases.append(("tracking", "Calculate trajectory"))
+    if any(item["product"] != "track" for item in products):
+        phases.append(("products", "Prepare selected product graphs"))
+    if publication_products:
+        phases.append(("export", "Compute and publish products"))
+    phases.append(("finalize", "Finalize records and release resources"))
+    return phases
+
+
+def _execute_owned_simulation(config, options, input_files, progress, journal):
     """Keep logging alive through ownership finalization, not just export."""
     from copy import deepcopy
 
@@ -321,9 +345,20 @@ def _execute_owned_simulation(config, options, input_files, progress, logs, leve
         resolve_execution_resources,
         runtime_provenance,
     )
+    from frameit.utils.logging import validate_log_directory
+    from frameit.utils.output_paths import selected_publications
 
     requested = options or ExecutionOptions.from_config(config)
     effective, resources = resolve_execution_resources(requested)
+    publication_products = []
+    if config.schema_version == 3 and effective.export_netcdf:
+        publication_products = selected_publications(
+            config.simulation_parameter["request_plan"]["products"],
+            export_cart=effective.export_cart, export_polar=effective.export_polar)
+    progress.configure(_execution_phases(config, publication_products), resources=resources,
+                        source_total=len(config.sources) if config.schema_version == 3 else None)
+    progress.set_products(publication_products)
+    journal.describe_run(config, resources)
     prepared_sources = None
     selected_plan = None
     if config.schema_version == 3:
@@ -350,12 +385,15 @@ def _execute_owned_simulation(config, options, input_files, progress, logs, leve
                 "Validation cache: %s%s", cache_info["status"],
                 f" ({cache_info['reason']})" if "reason" in cache_info else "")
             if prepared_sources is None:
-                prepared_sources = bind_sources(config, execution_options=effective)
+                prepared_sources = bind_sources(
+                    config, execution_options=effective, progress=progress.metadata_progress)
             config.simulation_parameter["validation_cache"] = cache_info
         except ValueError as exc:
             raise ValueError(f"Cannot bind source requests to metadata: {exc}") from exc
 
         selected_plan = preflight_result(config, prepared_sources[0], command="run")
+        journal.note_warnings(
+            config.simulation_parameter.get("request_plan", {}).get("warnings", ()))
         if selected_plan.errors:
             raise PreflightError(selected_plan.errors, facts=selected_plan.facts,
                                  deferred_checks=selected_plan.deferred_checks)
@@ -394,6 +432,7 @@ def _execute_owned_simulation(config, options, input_files, progress, logs, leve
         from frameit.io.zarr_export import check_zarr_dependencies
 
         check_zarr_dependencies()
+    validate_log_directory(config.output_dir)
     runtime = runtime_provenance(resources)
     initial = {
         "runtime": runtime, "resources": resources,
@@ -417,19 +456,21 @@ def _execute_owned_simulation(config, options, input_files, progress, logs, leve
         initial.update(run_attempt_id=attempt, run_context=summary, records=[])
         request.update(run_attempt_id=attempt, run_context=context)
         provenance["layouts"] = prepared_sources[0].get("layouts")
+    def attach_log():
+        progress.stop()
+        journal.attach_output(config.output_dir, config.simulation_name)
+        progress.start()
+
     owned_status = None
     try:
         with owned_run(config.output_dir, overwrite=effective.overwrite, initial=initial,
-                       request=request, provenance=provenance) as status:
+                       request=request, provenance=provenance, before_records=attach_log) as status:
             owned_status = status
-            progress.stop()
-            log_path = logs.enter_context(frameit_logging_scope(
-                config.output_dir, level=level, simu_name=config.simulation_name))
-            logs.callback(progress.stop)
-            progress.start()
+            log_path = journal.path
             log = logging.getLogger("frameit")
             log.info("Log file: %s", log_path)
-            log.info("Execution resources: %s", status["resources"])
+            log.info("Execution resources: %s", status["resources"],
+                     extra={"frameit_file_only": True})
             if config.schema_version == 3:
                 from frameit.core.configuration import resolved_configuration
                 from frameit.utils.atomic import write_yaml_atomic
@@ -445,6 +486,7 @@ def _execute_owned_simulation(config, options, input_files, progress, logs, leve
                     config, effective, status, runtime, input_files=input_files,
                     prepared_sources=prepared_sources, provenance=provenance,
                     selected_plan=selected_plan, progress=progress, log_path=log_path,
+                    publication_products=publication_products,
                 )
             if not result.ok:
                 raise RuntimeError("Processing returned an unsuccessful result")
@@ -459,11 +501,13 @@ def _execute_owned_simulation(config, options, input_files, progress, logs, leve
                 products=[_recorded_product(product, config.output_dir)
                           for product in result.products],
             )
+            progress.reconcile_products(status["products"])
             progress.update("finalizing run records/ownership")
             return result
     except BaseException as exc:
         if owned_status is not None:
             try:
+                progress.reconcile_products(owned_status.get("products", ()))
                 facts = {key: deepcopy(owned_status[key]) for key in (
                     "products", "pending", "tracking_complete", "tracking_termination_reason",
                     "started_at", "finished_at") if key in owned_status}
@@ -488,7 +532,7 @@ def _execute_owned_simulation(config, options, input_files, progress, logs, leve
 
 def _execute_simulation(config, options, status, runtime, *, input_files=None,
                         prepared_sources=None, provenance=None, selected_plan=None,
-                        progress, log_path):
+                        progress, log_path, publication_products):
     """Execute, export and release one simulation through the shared pipeline.
 
     An explicit inventory is consumed verbatim; ordinary runs discover files
@@ -506,8 +550,10 @@ def _execute_simulation(config, options, status, runtime, *, input_files=None,
     stable_sources = None
 
     def published(product):
-        progress.update("computing/writing exports", published_products=1)
-        status["products"].append(_recorded_product(product, config.output_dir))
+        progress.product_published(product)
+        recorded = _recorded_product(product, config.output_dir)
+        progress.reconcile_products((recorded,))
+        status["products"].append(recorded)
         checkpoint_run(config.output_dir, status, provenance, stable_sources=stable_sources)
 
     if options.benchmark:
@@ -520,7 +566,7 @@ def _execute_simulation(config, options, status, runtime, *, input_files=None,
                                prepared_sources=prepared_sources)
         runner.preflight_result = selected_plan
         runner.progress = progress
-        progress.update("preparing lazy source views/calculations")
+        progress.phase("views", "preparing lazy source views/calculations")
         result = runner.run(benchmark=True) if options.benchmark else runner.run()
         status["pending"].remove("processing")
         layouts = None
@@ -599,7 +645,8 @@ def _execute_simulation(config, options, status, runtime, *, input_files=None,
         if options.export_netcdf:
             from frameit.io.netcdf_export import export_outputs
 
-            progress.update("computing/writing exports")
+            if config.schema_version != 3 or publication_products:
+                progress.phase("export", "computing/writing exports")
             # Source facts are unchanged during publication, not during finalization.
             if provenance is not None and len(status.get("planned_products", ())) > 1:
                 stable_sources = {"value": provenance["sources"]}
@@ -638,7 +685,8 @@ def _execute_simulation(config, options, status, runtime, *, input_files=None,
         else:
             log.info("Product export skipped (--no-export).")
         status["pending"].remove("publication")
-        runner.timer.log_summary(log, title="FrameIt runtime summary")
+        runner.timer.log_summary(logging.LoggerAdapter(log, {"frameit_file_only": True}),
+                                 title="FrameIt runtime summary")
         products = _product_descriptors(exports, runner)
         return SimulationExecutionResult(
             ok=result.ok,
@@ -663,6 +711,7 @@ def _execute_simulation(config, options, status, runtime, *, input_files=None,
         )
     except BaseException as exc:
         failure = exc
+        progress.mark_failure()
         if runner is not None and hasattr(runner, "published_products"):
             status["products"] = [
                 _recorded_product(item, config.output_dir)
@@ -671,7 +720,8 @@ def _execute_simulation(config, options, status, runtime, *, input_files=None,
         raise
     finally:
         progress.reconcile_published(len(getattr(runner, "published_products", ())))
-        progress.update("cleanup")
+        progress.reconcile_products(getattr(runner, "published_products", ()))
+        progress.phase("finalize", "cleanup")
         try:
             with finalize_after(failure, "Input cleanup also failed"):
                 if runner is not None:
@@ -679,6 +729,7 @@ def _execute_simulation(config, options, status, runtime, *, input_files=None,
                 status["pending"].remove("cleanup")
         except BaseException as exc:
             failure = exc
+            progress.mark_failure()
             raise
         finally:
             with finalize_after(failure, "Finalizing execution records also failed"):

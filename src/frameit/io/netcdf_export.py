@@ -926,6 +926,9 @@ def write_dataset_netcdf(
             encoding=encoding,
             unlimited_dims=unlimited_dims,
         )
+        from frameit.utils.export_progress import publication_stage
+
+        publication_stage("publishing")
 
     logger.debug("NetCDF written: %s", str(path))
     return path
@@ -982,7 +985,8 @@ def _write_single_group(args: tuple) -> Path:
     )
 
 
-def _export_pool(group_count, max_workers, dask_scheduler, dask_workers, native_threads):
+def _export_pool(group_count, max_workers, dask_scheduler, dask_workers, native_threads,
+                 progress_queue=None, worker_logging=None):
     from frameit.core.runtime import (
         cpu_budget,
         current_execution_resources,
@@ -997,20 +1001,34 @@ def _export_pool(group_count, max_workers, dask_scheduler, dask_workers, native_
     if per_process > cpus:
         raise tag_error(ValueError("Export thread counts exceed CPU budget"), "E1701")
     workers = min(max_workers or cpus // per_process, group_count, cpus // per_process)
+    initargs = (dask_scheduler, dask_workers, native_threads)
+    if worker_logging is not None:
+        initargs += (progress_queue, worker_logging)
+    elif progress_queue is not None:
+        initargs += (progress_queue,)
     return ProcessPoolExecutor(
         max_workers=workers, mp_context=multiprocessing.get_context("spawn"),
         initializer=initialize_export_worker,
-        initargs=(dask_scheduler, dask_workers, native_threads),
+        initargs=initargs,
     )
 
 
 def _write_product(item, dataset, destination, options):
     """Publish one v3 product and return only its actual reopened field/encoding facts."""
+    from frameit.utils.export_progress import observe_product
+
+    with observe_product((item["source"], item["product"])):
+        return _write_product_data(item, dataset, destination, options)
+
+
+def _write_product_data(item, dataset, destination, options):
     source, product = item["source"], item["product"]
     from frameit.core.run_context import open_product_header, product_identity
+    from frameit.utils.export_progress import publication_stage
 
     engine = options["engine"]
     path = _write_dataset(dataset, destination, **options)
+    publication_stage("verifying")
     fields = {name: {
         "source": source, "path": item["path"], "stored_name": name,
         "dimensions": list(dataset[name].dims), "units": dataset[name].attrs.get("units"),
@@ -1279,14 +1297,21 @@ def export_outputs(
     conf = runner.conf
     simu_name = str(getattr(conf, "simulation_name", "UNKNOWN_SIMU"))
 
-    from frameit.utils.output_paths import OutputPaths
+    from frameit.utils.output_paths import OutputPaths, selected_publications
 
     root = Path(out_dir) if out_dir is not None else Path(runner.output_dir)
     base_out = OutputPaths(root).products
     out_path = base_out / out_subdir if out_subdir else base_out
     out_path.mkdir(parents=True, exist_ok=True)
 
-    logger.info("Exporting products: engine=%s, compression=%d", engine, int(compress_level))
+    planned = (selected_publications(
+        conf.simulation_parameter["request_plan"]["products"],
+        export_cart=export_cart, export_polar=export_polar)
+        if getattr(conf, "schema_version", None) == 3 else None)
+    if planned is None or planned:
+        logger.info("Exporting products: engine=%s, compression=%d", engine, int(compress_level))
+    else:
+        logger.info("Product publication skipped: all declared products suppressed.")
     logger.debug(
         "Export outputs: simu_name=%s, out_path=%s, export_polar=%s, export_cart=%s,"
         " engine=%s, fmt=%s, overwrite=%s, compress_level=%s, max_workers=%s.",
@@ -1306,12 +1331,14 @@ def export_outputs(
     if getattr(conf, "schema_version", None) == 3:
         from frameit.io.trajectory import track_coordinates
         from frameit.io.zarr_export import validate_zarr_sizes
+        from frameit.utils.export_progress import export_sender
+        from frameit.utils.run_logging import worker_logging_scope
 
         results = {}
         runner.published_products = []
-        planned = [item for item in conf.simulation_parameter["request_plan"]["products"]
-                   if (item["product"] != "model_grid" or export_cart)
-                   and (item["product"] != "polar" or export_polar)]
+        progress = getattr(runner, "progress", None)
+        if progress is not None:
+            progress.set_products(planned)
         if not planned:
             return results
         destinations = OutputPaths(root).planned_products(planned)
@@ -1391,19 +1418,49 @@ def export_outputs(
                 on_published(facts)
 
         if synchronous:
-            for args in tasks:
-                published(_write_product(*args))
+            sender = (progress.product_event if progress is not None
+                      and progress.logger.isEnabledFor(logging.INFO) else None)
+            with export_sender(sender):
+                for args in tasks:
+                    try:
+                        facts = _write_product(*args)
+                    except BaseException as exc:
+                        if progress is not None:
+                            progress.product_failed(
+                                args[0], interrupted=isinstance(
+                                    exc, (KeyboardInterrupt, SystemExit)))
+                        raise
+                    published(facts)
         elif tasks:
-            with _export_pool(len(tasks), max_workers, dask_scheduler,
-                              dask_workers, native_threads) as executor:
-                futures = []
+            queue_scope = progress.worker_queue() if progress is not None else nullcontext(None)
+            log_scope = (worker_logging_scope(progress.logger)
+                         if progress is not None else nullcontext(None))
+            with queue_scope as queue, log_scope as worker_logging, _export_pool(
+                len(tasks), max_workers, dask_scheduler, dask_workers,
+                native_threads, progress_queue=queue, worker_logging=worker_logging,
+            ) as executor:
+                futures = {}
                 failure = None
+
+                def receive(future):
+                    try:
+                        facts = future.result()
+                    except BaseException as exc:
+                        # A parent cancellation while waiting is not a worker failure.
+                        if (progress is not None and future.done() and not future.cancelled()
+                                and future.exception() is exc):
+                            progress.product_failed(
+                                futures[future],
+                                interrupted=isinstance(exc, (KeyboardInterrupt, SystemExit)))
+                        raise
+                    published(facts)
+
                 try:
                     for args in tasks:
-                        futures.append(executor.submit(_write_product, *args))
+                        futures[executor.submit(_write_product, *args)] = args[0]
                     for future in as_completed(futures):
                         try:
-                            published(future.result())
+                            receive(future)
                         except BaseException as exc:
                             if failure is None:
                                 failure = exc
@@ -1413,7 +1470,7 @@ def export_outputs(
                     # Graceful interruption still waits for workers; inventory their actual results.
                     for future in futures:
                         try:
-                            published(future.result())
+                            receive(future)
                         except BaseException as exc:
                             if failure is None:
                                 failure = exc

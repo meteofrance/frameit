@@ -5,6 +5,8 @@ from dataclasses import asdict
 import numpy as np
 import xarray as xr
 
+from frameit.utils.run_progress import tracking_progress
+
 from .pressure_centroid import (
     G0,
     CentroidOptions,
@@ -100,6 +102,7 @@ class PressureCentroidTracker(TcTracker):
         records = []
         previous = None
         reference_grid = None
+        tracking_progress("preparing centroid tracking samples", 0, ds.sizes["time"], "samples")
         for k, stamp in enumerate(ds.time.values):
             coords = []
             for name in (self.lon_name, self.lat_name):
@@ -152,6 +155,8 @@ class PressureCentroidTracker(TcTracker):
             guess = min_index(rec["h2000"]["p"], pressure_index, self.half_search)
             rec["guess"] = float(lon[guess]), float(lat[guess])
             records.append(rec)
+            tracking_progress("preparing centroid tracking samples", len(records),
+                              ds.sizes["time"], "samples")
         motion_vectors(records, [r["guess"] for r in records])
         try:
             centers = solve_motion_centroids(records, self.options)

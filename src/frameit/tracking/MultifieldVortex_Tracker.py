@@ -7,6 +7,9 @@ from functools import partial
 import numpy as np
 import xarray as xr
 
+from frameit.utils.diagnostics import format_message, tag_error
+from frameit.utils.run_progress import tracking_progress
+
 from .multifield_inputs import canonical_inputs, iter_fields
 from .multifield_vortex import (
     PARAMETER_FLAGS,
@@ -23,8 +26,6 @@ from .multifield_vortex import (
 )
 from .pressure_centroid import GEOD
 from .tracker_core import TcTracker, register_tracker
-
-from frameit.utils.diagnostics import format_message, tag_error
 
 logger = logging.getLogger(__name__)
 
@@ -72,6 +73,8 @@ class MultifieldVortexTracker(TcTracker):
         grid = None
         speed_anchor = None
         reason = ""
+        tracking_progress("calculating multi-field vortex centres", 0, len(times),
+                          "accepted centres")
         for k, fields in enumerate(iter_fields(ds, self.conf)):
             if grid is None:
                 grid = VortexGrid(fields["lon"], fields["lat"], self.conf.resolution, self.options)
@@ -161,6 +164,8 @@ class MultifieldVortexTracker(TcTracker):
             if speed_anchor is None:
                 speed_anchor = (times[k], center)
             records.append(dict(time=times[k], center=center))
+            tracking_progress("calculating multi-field vortex centres", len(records), len(times),
+                              "accepted centres")
             history.append(error_std)
             if k + 1 < len(times):
                 dt = float((times[k + 1] - times[k]) / np.timedelta64(1, "s"))

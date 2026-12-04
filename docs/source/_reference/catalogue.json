@@ -3423,7 +3423,7 @@
     {
       "kind": "Command",
       "title": "frameit run",
-      "detail": "Execute the declared extraction.",
+      "detail": "Execute the declared extraction with automatic terminal or batch progress; --plain forces text.",
       "href": "getting-started.html#quick-start"
     },
     {

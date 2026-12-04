@@ -4,7 +4,10 @@ Running FrameIt
 The run stopped without a code
 ------------------------------
 
-Check stderr and the run log in the output directory's ``logs/``.
+Check stderr and the log path printed by FrameIt. An owned attempt's full
+log is under the output directory's ``logs/``; an early failure can report
+a temporary log instead. The full log includes Python exception tracebacks
+when FrameIt could record them.
 If ``run-status.yaml`` exists, run ``frameit status ./results`` with
 that run's directory. Read the recorded ``state``, ``pending`` and,
 if present, ``error.code`` and its message.
@@ -31,11 +34,14 @@ The job is pending or the run is quiet
 For a pending Slurm job, run ``squeue -j JOBID`` and read its reason in
 the last column. If the run started, check the latest progress line in
 stderr or the log path printed by FrameIt (under the run's ``logs/``).
-It shows the last activity FrameIt could report, not proof that a
-native call is moving. A saved ``running`` state from
+It shows the current operation and last observed activity. An ETA refers
+to measurable work such as the current source scan or Dask task batch.
+Publication or a native call can remain quiet without an available estimate.
+A saved ``running`` state from
 ``frameit status ./results`` is not proof that the process is alive.
 Check the process or scheduler before retrying, and use a fresh output
-directory. See :doc:`../troubleshooting/outputs` for the recorded
+directory. See :ref:`run-progress-display` for progress meanings and
+:doc:`../troubleshooting/outputs` for the recorded
 products and completion state.
 
 .. _e0002:

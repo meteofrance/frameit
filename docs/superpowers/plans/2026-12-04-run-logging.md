@@ -53,7 +53,7 @@ Rich (already installed with Textual), Dask local scheduler callbacks.
 owns a journal if the caller did not supply one. `_load_config(..., journal=None)`
 uses the supplied scope for `run` only.
 
-- [ ] Write failing journal/CLI tests: `test_complete_journal_transfers_early_records`,
+- [x] Write failing journal/CLI tests: `test_complete_journal_transfers_early_records`,
   `test_early_failure_reports_existing_temporary_log`,
   `test_journal_refuses_log_directory_symlink`,
   `test_console_deduplicates_warnings_but_journal_keeps_all`,
@@ -61,14 +61,14 @@ uses the supplied scope for `run` only.
   are present in the reopened file, occupied logs and source aliases are
   unchanged, terminal errors have a real path without traceback, and handlers
   are restored.
-- [ ] Run `pytest -q src/frameit/testing/numerical/test_run_logging.py` and
+- [x] Run `pytest -q src/frameit/testing/numerical/test_run_logging.py` and
   observe missing behavior.
-- [ ] Reuse the existing scoped logger and exclusive file creation; transfer
+- [x] Reuse the existing scoped logger and exclusive file creation; transfer
   early records only after `owned_run` yields. Add `run --plain`, capability
   detection, run-specific console/file formatting and the Rich view shell.
   Keep plain run summary and other command contracts; avoid double-reporting
   run exceptions in `main`. Preserve the direct API cleanup order.
-- [ ] Run the new tests and `test_logging.py`, `test_v3_cli.py`,
+- [x] Run the new tests and `test_logging.py`, `test_v3_cli.py`,
   `test_v3_execution.py` (especially alias/ownership/finalization assertions).
 
 ### Task 2: Observed progress, timeline and resources
@@ -86,19 +86,19 @@ uses the supplied scope for `run` only.
 `snapshot()`. A scoped tracking callback reports only completed measurable
 units. The journal's optional Rich view consumes snapshots.
 
-- [ ] Add deterministic tests: measured counts give a scoped ETA after two
+- [x] Add deterministic tests: measured counts give a scoped ETA after two
   completions; changed source/batch resets the estimate; an elapsed heartbeat
   never advances counts or last real activity; stale/unknown/complete work
   has no ETA. Test applicable phases, memory/walltime absence and compact view.
-- [ ] Run targeted tests, observe the missing methods/behavior.
-- [ ] Retain the passive owned reporter and 30-second durable notice bound;
+- [x] Run targeted tests, observe the missing methods/behavior.
+- [x] Retain the passive owned reporter and 30-second durable notice bound;
   render live snapshots more frequently only in a terminal. Connect
   `bind_sources`' existing metadata callback, real lazy-view boundaries,
   selected tracking loop observations and graph preparation, and cleanup
   phases. Separate coupled centroid preparation from iterative solution.
   Display effective CPU/workers, optional cgroup/parent memory and known
   Slurm end time. Do not use scientific arrays for a progress denominator.
-- [ ] Run the new tests, `test_v3_progress.py`, tracker and preflight-cache
+- [x] Run the new tests, `test_v3_progress.py`, tracker and preflight-cache
   regressions. Verify no extra field reads and no heartbeat record updates.
 
 ### Task 3: Export observations and actual final product report
@@ -118,18 +118,18 @@ reporter drains it. `set_products`, `product_event`, `product_published` and
 `reconcile_products` consume scalar observations/retained parent descriptors.
 The final report uses existing recorded sizes without a second output scan.
 
-- [ ] Add tests for actual local Dask task callbacks, multiple/stale batches,
+- [x] Add tests for actual local Dask task callbacks, multiple/stale batches,
   unknown writer progress, synchronous and spawned export, no-export, retained
   success on callback failure, and failure trace/path. Assert product rows
   never treat queued work or failed publication as completed; warning counts
   and sizes agree with actual records.
-- [ ] Run the targeted tests and confirm missing behavior.
-- [ ] Instrument writer boundaries without changing `_write_product`'s
+- [x] Run the targeted tests and confirm missing behavior.
+- [x] Instrument writer boundaries without changing `_write_product`'s
   public-to-worker signature or existing draining logic. Display per-batch
   measured work/ETA and publication states; never extrapolate a whole-run
   percentage. Add final interactive product/timing/warning report and compact
   operational facts to the existing plain stdout summary, including log path.
-- [ ] Run export, resource, run-state, progress and CLI regression tests;
+- [x] Run export, resource, run-state, progress and CLI regression tests;
   verify ordinary-reader values/metadata and source hashes using existing
   fixtures.
 
@@ -138,14 +138,64 @@ The final report uses existing recorded sizes without a second output scan.
 **Files:** canonical CLI/configuration, HPC, output and troubleshooting RST
 pages; this plan and design record.
 
-- [ ] Document automatic mode selection, `--plain`, log location and early
+- [x] Document automatic mode selection, `--plain`, log location and early
   fallback, measured ETA scope/limitations, warning/resource reporting and
   final status. Do not claim unavailable telemetry or validation.
-- [ ] Run `conda run --no-capture-output -n frameit_env pytest -q` with a
+- [x] Run `conda run --no-capture-output -n frameit_env pytest -q` with a
   timeout of at least 3,600,000 ms. Diagnose failures and repeat affected
   checks. Exercise real compact runs in pseudo-terminals and redirected
   output, including narrow sizes and failure before/after ownership.
-- [ ] Run strict Sphinx build, publication check, inspect affected rendered
+- [x] Run strict Sphinx build, publication check, inspect affected rendered
   pages in the local GUI preview and keep it available as required by
   `AGENTS.md`. Review the complete diff and observed limitations.
-- [ ] Commit verified, task-related changes locally on `develop`.
+- [x] Commit verified, task-related changes locally on `develop`.
+
+## Implementation and verification record
+
+Implemented in the existing `develop` checkout as requested. The journal
+attaches under exclusive ownership **before** writing new run records, so
+invalid destinations and log-transfer failures preserve previous records.
+Spawned export processes send admitted FrameIt records and Python warnings
+through a separate logging queue; their progress observations remain bounded
+and lossy. Short terminals use a height-bounded text view. The final plain
+report retains its declared plan warnings and actual-product inventory;
+runtime warnings appear once and the final warning summary reports counts.
+Interactive reports show both plan and runtime warnings live.
+
+An independent review identified nine issues. All were addressed, including
+journal transfer/restoration on interruption, escaped filenames, log I/O
+failures, worker-log delivery, telemetry teardown, short-terminal clipping,
+final-report fallback, planned-but-unpublished products and cleanup context.
+The original plain FA default-radius warning regression was also reproduced
+and corrected. Existing scientific calculations, output schemas, publication
+flags and worker budgets remain unchanged.
+
+Final verification in `frameit_env` (Python 3.13.18):
+
+- `conda run --no-capture-output -n frameit_env pytest -q`: **3984 passed,
+  1 skipped, 4 subtests passed** in 1916.58 seconds. The skip requires a
+  separately supplied frozen CI fixture; 11749 warnings were reported,
+  predominantly dependency deprecations and existing fixture warnings.
+- Real compact two-source NetCDF executions in 112×36, 80×24, 52×24 and
+  40×8 pseudo-terminals; redirected and forced plain modes, `NO_COLOR`,
+  dumb terminal, ERROR filtering, suppressed publication, early
+  configuration failure and owned writer failure; spawned Zarr in batch.
+  Separate ordinary xarray readers confirmed identical fixture values
+  (including missing values), dtype, field metadata and times; recorded
+  byte sizes and original source hashes agreed.
+- `conda run --no-capture-output -n frameit_env sphinx-build -q -W --keep-going -b html docs/source build/docs-preview/run-logging-03`
+  and `conda run --no-capture-output -n frameit_env python docs/check_publication.py build/docs-preview/run-logging-03`:
+  passed. The affected rendered articles were inspected in the local GUI
+  at desktop and 320 px widths. Documentation publication/version checks
+  passed (23 and 14 tests); the reference-site browser check passed on
+  the first iteration, and an attempted repeat timed out in an offscreen
+  iframe. No reference-site frontend logic changed.
+- New and changed code passed the targeted Ruff checks and
+  `git diff --check`; `python -m pip check` reported no broken requirements.
+
+No real Slurm allocation or sustained IPC saturation/concurrent external
+filesystem mutation was tested. Two compact actual abrupt-worker-exit
+probes returned the worker-pool error promptly and retained the completed
+first product; forced termination can still lose recent buffered log
+records. The synthetic reader checks establish regression behavior, not
+scientific qualification for new datasets.

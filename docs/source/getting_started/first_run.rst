@@ -216,6 +216,10 @@ Run FrameIt after validation passes:
 
    frameit run
 
+Watch the current step and its observed progress. The final report lists
+published products and the full run log; an unavailable ETA means the current
+work has no reliable measured remaining time. See :ref:`run-progress-display`.
+
 The run automatically reuses the saved validation plan when its freshness
 checks match. Otherwise, it prepares the inputs again. This does not skip
 runtime field-value or output-safety checks. See :ref:`validation-reuse`.

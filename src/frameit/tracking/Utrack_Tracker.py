@@ -7,6 +7,7 @@ import xarray as xr
 
 from frameit.core.settings_class import SimulationConfig
 from frameit.utils.diagnostics import tag_error
+from frameit.utils.run_progress import tracking_progress
 from frameit.utils.units import convert_units
 
 from .tracker_core import TcTracker, register_tracker, utrack_850_position
@@ -164,6 +165,7 @@ class UtrackTracker(TcTracker):
         if not np.isfinite(lon.values).all():
             raise ValueError("UTrack requires finite longitudes on its horizontal grid")
         cx, cy = [], []
+        tracking_progress("calculating UTrack centres", 0, inputs.sizes["time"], "centres")
         for start in range(0, inputs.sizes["time"], self.batch_size):
             batch = inputs.isel(time=slice(start, start + self.batch_size)).compute()
             values = {name: batch[name].values for name in ("u10", "v10", "absv")}
@@ -189,6 +191,8 @@ class UtrackTracker(TcTracker):
                 # Preserve the adapter's historical conversion of fractional pixel centres.
                 cy.append(int(y))
                 cx.append(int(x))
+                tracking_progress("calculating UTrack centres", len(cx),
+                                  inputs.sizes["time"], "centres")
         track = xr.Dataset({"cy": ("time", cy), "cx": ("time", cx)}, coords={"time": ds.time})
         _, y, x = u10.dims
         for name, geo in (("lat", lat), ("lon", lon)):

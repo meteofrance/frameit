@@ -1750,7 +1750,7 @@ def bind_source(conf, name, *, representations=None, required_inputs=(), resourc
     if "interpretation" in binding:
         source["interpretation"] = deepcopy(binding["interpretation"])
     for warning in binding["warnings"]:
-        logging.getLogger(__name__).warning(warning)
+        logging.getLogger(__name__).warning(warning, extra={"frameit_plan_warning": True})
     plan = conf.simulation_parameter["request_plan"]
     plan["warnings"] = list(dict.fromkeys([*plan["warnings"], *binding["warnings"]]))
     if binding["status"] == "bound":

@@ -223,8 +223,8 @@ def directory_lock(root, *, lock_name=".frameit-run.lock"):
 
 
 @contextmanager
-def owned_run(root, *, overwrite, initial, request=None, provenance=None):
-    """Claim a directory before logging/processing; never steal an existing lock."""
+def owned_run(root, *, overwrite, initial, request=None, provenance=None, before_records=None):
+    """Claim a directory; optionally prepare the journal before replacing records."""
     root = Path(root)
     try:
         root.mkdir(parents=True, exist_ok=True)
@@ -260,6 +260,8 @@ def owned_run(root, *, overwrite, initial, request=None, provenance=None):
                 status["retained_trajectory_record"] = retained
         if request is not None:
             status["request_record"] = "run-request.yaml"
+        if before_records is not None:
+            before_records()
         failure = None
         try:
             if request is not None:

@@ -113,6 +113,8 @@ def _build_parser() -> argparse.ArgumentParser:
         help="YAML file (default: frameit.yaml)",
     )
     _operational_arguments(pr)
+    pr.add_argument("--plain", action="store_true",
+                    help="Use timestamped append-only logs instead of the live terminal display")
     pr.add_argument(
         "--no-hdf5-debug-pop",
         action="store_true",
@@ -328,7 +330,7 @@ def _build_parser() -> argparse.ArgumentParser:
     return p
 
 
-def _load_config(path, overrides):
+def _load_config(path, overrides, *, journal=None):
     try:
         from frameit.core.configuration import load_runtime
         from frameit.core.settings_class import SimulationConfig
@@ -338,6 +340,9 @@ def _load_config(path, overrides):
     from frameit.utils.logging import frameit_logging_scope
 
     runtime = load_runtime(path, launch_dir=Path.cwd(), overrides=overrides)
+    if journal is not None:
+        journal.set_level(runtime["log_level"])
+        return SimulationConfig(**_apply_model_presets(runtime, strict_locked=True))
     with frameit_logging_scope(None, level=runtime["log_level"]):
         for handler in logging.getLogger("frameit").handlers:
             handler.setFormatter(logging.Formatter("%(levelname)s:%(name)s:%(message)s"))
@@ -545,12 +550,32 @@ def _cmd_refresh_install() -> int:
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
+    from frameit._version import __version__
+    from frameit.core.runtime import termination_scope
+    from frameit.utils.run_logging import RunJournal
+
+    with RunJournal(args.log_level or "INFO", plain=args.plain, interactive=True) as journal:
+        try:
+            with termination_scope():
+                journal.logger.info("FrameIt %s | Run request: %s", __version__,
+                                    args.config.resolve(), extra={"frameit_event": "START"})
+                return _run_with_journal(args, journal)
+        except BaseException as exc:
+            try:
+                journal.report_failure(exc, _failure_message(exc) if isinstance(exc, Exception)
+                                       else None)
+            except BaseException:
+                pass
+            raise
+
+
+def _run_with_journal(args, journal) -> int:
     try:
         from frameit.core.execution import ExecutionOptions, execute_simulation
     except ImportError as exc:
         raise tag_error(exc, "E1001")
 
-    conf = _load_config(args.config, _operational_overrides(args))
+    conf = _load_config(args.config, _operational_overrides(args), journal=journal)
     options = ExecutionOptions.from_config(
         conf, export_netcdf=args.export_netcdf, export_polar=args.export_polar,
         export_cart=args.export_cart, compress_level=args.compress_level,
@@ -563,19 +588,19 @@ def _cmd_run(args: argparse.Namespace) -> int:
                        ("institution", "metadata.institution")):
         if getattr(args, attr) is not None:
             options.setting_sources[path] = "cli"
-    from frameit.core.reports import error_record, render_run_summary
-    from frameit.core.runtime import termination_scope
+    from frameit.core.reports import error_record
 
     try:
-        with termination_scope():
-            result = execute_simulation(conf, options)
+        result = execute_simulation(conf, options, journal=journal)
     except BaseException as exc:
         try:
+            journal.report_failure(exc, _failure_message(exc) if isinstance(exc, Exception)
+                                   else None)
             attested = getattr(exc, "_frameit_failure", None)
             if attested is not None:
-                print(render_run_summary(attested["facts"], root=attested["root"]))
+                journal.present_summary(attested["facts"], root=attested["root"])
             else:
-                print(render_run_summary({
+                journal.present_summary({
                     "state": ("interrupted" if isinstance(exc, (KeyboardInterrupt, SystemExit))
                               else "failed"),
                     "error": error_record(exc),
@@ -583,20 +608,21 @@ def _cmd_run(args: argparse.Namespace) -> int:
                         "Inventory unavailable; no owning final facts were returned. "
                         "On-disk status may belong to an earlier or concurrent attempt. "
                         "Use frameit status for separate last-recorded information."),
-                }, root=conf.output_dir))
+                }, root=conf.output_dir)
         except BaseException:
             # Reporting must preserve the primary failure, including interruptions.
             pass
         raise
     plan = conf.simulation_parameter.get("request_plan", {})
-    print(render_run_summary({
+    journal.present_summary({
         "state": "completed" if result.tracking_complete else "incomplete",
         "products": result.products, "pending": [],
+        "log_path": result.log_path,
         "tracking_termination_reason": result.tracking_termination_reason,
         "warnings": plan.get("warnings", []),
         "exclusions": {name: source.get("excluded_files", [])
                        for name, source in plan.get("sources", {}).items()},
-    }, root=result.output_dir))
+    }, root=result.output_dir)
     return 0 if result.ok else 1
 
 
@@ -836,16 +862,20 @@ def main(argv: list[str] | None = None) -> None:
                 print(format_help(report.get("code", "E1903"), "See all-tests.json and the logs."))
         else:
             code = 2
-    except KeyboardInterrupt:
-        logging.getLogger("frameit").error("%s", format_help("E0002", "FrameIt was interrupted"))
+    except KeyboardInterrupt as exc:
+        if not getattr(exc, "_frameit_run_reported", False):
+            logging.getLogger("frameit").error(
+                "%s", format_help("E0002", "FrameIt was interrupted"))
         code = 130
     except (ValueError, FileNotFoundError, FileExistsError) as exc:
-        logging.getLogger("frameit").error("%s", _failure_message(exc))
+        if not getattr(exc, "_frameit_run_reported", False):
+            logging.getLogger("frameit").error("%s", _failure_message(exc))
         code = 2 if args.command in (
             "prepare-ci-dataset", "run-matrix-test", "run-all-tests"
         ) else 1
     except Exception as exc:
-        logging.getLogger("frameit").exception("%s", _failure_message(exc))
+        if not getattr(exc, "_frameit_run_reported", False):
+            logging.getLogger("frameit").exception("%s", _failure_message(exc))
         code = 1
 
     raise SystemExit(code)

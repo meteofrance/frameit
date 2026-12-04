@@ -284,11 +284,21 @@ Retain resource records and increase input size gradually before selecting
 production requests. Chunking does not bound the whole run: GRIB, tracking
 preparation, caches and export have separate costs.
 
-During quiet work, the progress line reports the operation/source,
-completed counts and last recorded activity. Early preparation notices can
-appear on standard error before a run log exists. A repeated notice is not
-evidence that a native call is advancing or that the run has completed.
-See :ref:`execution-progress` for a quiet run.
+Slurm batch output automatically uses append-only, timestamped logs; no
+terminal or additional flag is required. An interactive allocation with a
+terminal can use the live display, or pass ``--plain`` to force text.
+Follow the scheduler log or the full log path printed by FrameIt with
+``tail -f``. Early preparation records are transferred into the attempt's
+``run/logs/`` directory when FrameIt safely acquires ownership.
+
+During quiet work, the progress line reports the current operation, observed
+counts and age of the last observed activity. A repeated notice does not
+establish that a native call is advancing. ETAs apply to measurable work,
+such as a source scan or a Dask compute/write batch, and can become unavailable
+while a writer is publishing. Memory observations identify their scope
+(cgroup or parent peak RSS); when available, the Slurm end timestamp provides
+remaining walltime. Do not substitute these observations for the scheduler
+accounting above. See :ref:`run-progress-display` and :ref:`execution-progress`.
 
 4. Cancellation, retries and interpreting status
 ------------------------------------------------------------

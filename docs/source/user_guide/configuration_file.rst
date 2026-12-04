@@ -814,9 +814,53 @@ origins and actual chunk applications. Unresolved layout/decoder estimates are
 reported as pending, not as memory limits.
 
 ``logging.level`` accepts ``DEBUG``, ``INFO``, ``WARNING`` or ``ERROR`` and
-defaults to ``INFO``. Optional ``metadata.institution`` has no institutional
+defaults to ``INFO``. Override it with ``frameit run frameit.yaml --log-level
+DEBUG``. Optional ``metadata.institution`` has no institutional
 default. ``metadata.extra`` holds annotations; these cannot replace generated
 scientific provenance.
+
+.. _run-progress-display:
+
+Run progress and logs
+~~~~~~~~~~~~~~~~~~~~~
+
+``frameit run`` shows an inline live report in a suitable interactive terminal.
+It selects timestamped, append-only text automatically when output is redirected
+or written to a Slurm batch log. Use ``frameit run frameit.yaml --plain`` to
+force text output, including in an interactive allocation. In a short terminal,
+the live report prioritizes current work and counts; the full report remains
+in the log.
+
+At ``INFO`` or ``DEBUG``, the report follows the selected execution stages,
+current source or product, elapsed time and last observed activity. An input
+scan counts files checked in that source. Tracking can report completed
+centres or preparation samples; a coupled iterative trajectory has no fixed
+time-to-convergence estimate. A prepared lazy view or product graph has not yet
+computed its field values.
+
+During export, a bar and ETA refer to observed tasks in the current local Dask
+compute/write batch. A product can require multiple batches and unmeasured
+native I/O, publication and verification. The estimate uses observed rates,
+expires when stale, and is unavailable when there is no measured total or
+insufficient progress. FrameIt does not estimate an overall run percentage
+from the number of stages. Only observed retained products count as published.
+
+The report includes effective CPU and worker limits. On Linux it can report
+memory in the current cgroup, with the scope and limit when available, or the
+parent process's peak RSS. The latter does not include other export processes.
+Slurm time remaining is shown only with an available valid job-end timestamp.
+These observations do not change the resource selection; use scheduler
+accounting for the pilot's allocation checks.
+
+The console shows each identical admitted warning once, including warnings from
+export processes; the log keeps its occurrences. Plain reports include declared
+plan warnings in the final summary; the full log records them as soon as they
+are found. The final warning summary gives occurrence counts.
+Errors include the diagnostic
+code, the last observed operation and source when available, and the path to the
+full log with tracebacks. Initial configuration loading uses
+the command-line log level or ``INFO`` until the YAML level is known. See
+:doc:`output_files` for the attempt log location and saved records.
 
 Defaults and omissions
 ----------------------

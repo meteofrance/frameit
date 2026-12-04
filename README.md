@@ -65,6 +65,10 @@ otherwise it prepares the inputs normally. Runtime data and output-safety checks
 remain. See [validation reuse](https://meteofrance.github.io/frameit/user_guide/configuration_file.html#validation-reuse)
 for cache location, refresh and fingerprint limitations.
 
+`run` selects live terminal progress or timestamped batch logs automatically;
+use `--plain` to force text. The full attempt log is under `output.directory/logs/`
+after ownership, with a temporary log path reported for earlier failures.
+
 4. Review `run-status.yaml` under `output.directory`, then open the listed NetCDF
    products with xarray or another ordinary reader. `resolved-config.yaml` records
    effective settings; `run-provenance.yaml` records input, geometry, unit and

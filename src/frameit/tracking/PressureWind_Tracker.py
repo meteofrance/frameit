@@ -9,6 +9,7 @@ import numpy as np
 import xarray as xr
 
 from frameit.core.settings_class import SimulationConfig
+from frameit.utils.run_progress import tracking_progress
 
 from .tracker_core import TcTracker, register_tracker
 
@@ -88,6 +89,7 @@ def pressure_wind_tracker(
         raise ValueError("half_search and half_refine must be >= 1")
 
     nt = mslp.sizes[time_dim]
+    tracking_progress("calculating pressure-wind centres", 0, nt, "centres")
     time_coord = mslp[time_dim]
 
     cy = xr.DataArray(
@@ -146,6 +148,7 @@ def pressure_wind_tracker(
     cy.loc[{time_dim: time_coord[0]}] = cy0
     cx.loc[{time_dim: time_coord[0]}] = cx0
     cy_prev, cx_prev = cy0, cx0
+    tracking_progress("calculating pressure-wind centres", 1, nt, "centres")
 
     # ------------------------------------------------------------------
     # t >= 1: MSLP search over +/-half_search, wind refinement over +/-half_refine
@@ -208,6 +211,7 @@ def pressure_wind_tracker(
         cy.loc[{time_dim: t_val}] = cy_new
         cx.loc[{time_dim: t_val}] = cx_new
         cy_prev, cx_prev = cy_new, cx_new
+        tracking_progress("calculating pressure-wind centres", it + 1, nt, "centres")
 
     return cy.astype(int), cx.astype(int)
 

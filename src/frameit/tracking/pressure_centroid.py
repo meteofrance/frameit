@@ -337,6 +337,9 @@ def move_toward(a, b, fraction):
 
 def solve_motion_centroids(records, options):
     """Coupled fixed point; convergence ALWAYS uses the unrelaxed residual."""
+    from frameit.utils.run_progress import tracking_progress
+
+    tracking_progress("solving coupled trajectory", 0, None, "outer cycles attempted")
     centers = [r["guess"] for r in records]
     motion_vectors(records, centers)  # Validate outside accelerated-step recovery.
     residual_history = []
@@ -368,6 +371,7 @@ def solve_motion_centroids(records, options):
             residual_history.clear()
             fallback_steps = 5
             logger.debug("Centroid accelerated-step backtrack: relaxation=%.3f", retry_alpha)
+            tracking_progress("solving coupled trajectory", cycle, None, "outer cycles attempted")
             continue
         backtracks = 0
         geodesics = [GEOD.inv(*a, *b) for a, b in zip(centers, targets, strict=True)]
@@ -377,6 +381,7 @@ def solve_motion_centroids(records, options):
                                          distance * np.cos(np.deg2rad(az)))])
         maximum = max(residuals)
         residual_history.append(maximum)
+        tracking_progress("solving coupled trajectory", cycle, None, "outer cycles attempted")
         if maximum < options.motion_tolerance_m:
             logger.debug("Centroid outer iteration %d: unrelaxed residual %.1f m (converged)",
                         cycle, maximum)

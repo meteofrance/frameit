@@ -1081,7 +1081,7 @@ def run_native_sources(runner, *, benchmark=False):
 
         name = runner.conf.tracking_source
         if progress is not None:
-            progress.update("preparing tracking inputs", source=name)
+            progress.phase("tracking", "preparing tracking inputs", source=name)
         consumer = consumers[name]
         support = plans[name]["tracker_support"]
         surface_tracker = support["method"] in {"mslp_centroid", "mvc"}
@@ -1129,9 +1129,18 @@ def run_native_sources(runner, *, benchmark=False):
             selected = make_tracking_dataset(
                 {consumer.conf.tracking_method: prepared}, consumer.conf.tracking_method,
                 selected_times=operation_times)
-            centres = consumer.run_tracking({consumer.conf.tracking_method: {"selected": selected}})
+            from frameit.utils.run_progress import tracking_observer
+
+            callback = (None if progress is None else
+                        lambda operation, completed, total, unit: progress.measure(
+                            operation, completed, total, unit, source=name))
+            with tracking_observer(callback):
+                centres = consumer.run_tracking(
+                    {consumer.conf.tracking_method: {"selected": selected}})
             if progress is not None:
                 progress.update("tracking operation returned", source=name, tracking_operations=1)
+                if not bool(centres.attrs.get("tracking_complete", True)):
+                    progress.mark_incomplete()
     if centres is not None:
         selected = runner.conf.simulation_parameter["region_alignment"]["selected_times"]
         accepted = set(centres.time.values)
@@ -1144,6 +1153,10 @@ def run_native_sources(runner, *, benchmark=False):
                 source["region"]["associations"] = [
                     r for r in source["region"]["associations"] if r["coupling_time"] in accepted]
         runner.track = centres.sel(time=selected)
+    if progress is not None and any(
+        product in runner.conf.yaml_config["products"] for product in ("model_grid", "polar")
+    ):
+        progress.phase("products", "preparing selected product graphs")
     with runner.timer.section("extraction"):
         from frameit.io.netcdf_export import format_model_grid, output_grid_layout
 

@@ -148,8 +148,13 @@ def execution_scope(options):
                 os.environ[key] = value
 
 
-def initialize_export_worker(scheduler, workers, native_threads):
+def initialize_export_worker(scheduler, workers, native_threads, progress_queue=None,
+                             worker_logging=None):
     # Spawned workers must not fall back to Dask's machine-wide thread count.
+    if worker_logging is not None:
+        from frameit.utils.run_logging import install_worker_logging
+
+        install_worker_logging(worker_logging)
     import dask
     from threadpoolctl import threadpool_limits
 
@@ -159,6 +164,9 @@ def initialize_export_worker(scheduler, workers, native_threads):
                                initargs=(native_threads,)) if scheduler == "threads" else None)
     dask.config.set(scheduler=scheduler, num_workers=workers, pool=pool)
     threadpool_limits(limits=native_threads)
+    from frameit.utils.export_progress import install_worker_sender
+
+    install_worker_sender(progress_queue)
 
 
 @contextmanager
