@@ -1,6 +1,6 @@
 # Automatic reuse of full validation
 
-Status: proposed design; automatic caching is not implemented.
+Status: approved on 2026-12-04; implementation authorized directly on `develop`.
 
 ## Intent and agreed approach
 
@@ -226,6 +226,5 @@ safe archive limits, selected-runtime fingerprint plumbing and compact fixture
 choices, within the contracts above. Unknown/unattestable state must cause a
 cache miss, not weaker validation.
 
-The automatic approach is user-selected. Cache location, archive representation,
-freshness details and integration boundaries above are agent proposals pending
-approval. No new scientific method or scientific sign-off is proposed.
+The user approved this design and implementation directly on `develop`.
+No new scientific method or scientific sign-off is proposed.
