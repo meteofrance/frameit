@@ -143,8 +143,8 @@ the previous metadata scan, coordinate/static-support inspection, catalogue
 lookup, binding and geometry/time planning. It retains the original metadata
 origins and warnings.
 
-The run still loads configuration, checks freshness, resolves current resources
-and checks output permissions, ownership and overwrite protection. It opens
+The run still loads configuration, checks file/format freshness, resolves current
+resources and checks output permissions, ownership and overwrite protection. It opens
 inputs for computation and checks decoding, values and masks during execution.
 A valid cache is not proof of scientific validity or a guarantee of success.
 
@@ -159,7 +159,10 @@ Artifacts live under ``$XDG_CACHE_HOME/frameit/preflight`` when
 ``XDG_CACHE_HOME`` is absolute, otherwise ``~/.cache/frameit/preflight``.
 They are disposable, private local metadata, not portable run records. Do not
 edit or share them as executable scientific plans. Unsupported metadata or an
-entry exceeding the fixed safety limits is not cached.
+entry exceeding the fixed safety limits is not cached. Decoded array buffers
+are limited to 512 MiB in total and the JSON manifest to 32 MiB; these limits
+concern metadata, not the size of the source datasets. Read-only cache stores
+disable reuse because validation clearance must remain revocable.
 
 Full ``validate`` always checks inputs freshly and replaces the same request's
 cache only on success. A failed or cancelled recheck revokes its previous
@@ -173,6 +176,10 @@ It is **not a content checksum**. Filesystems that preserve or incompletely
 report these attributes can hide changes. Keep inputs read-only throughout
 validation and execution; changes after the last freshness check are not
 prevented. Added or removed matches and changed aliases also invalidate reuse.
+For GRIB, freshness also checks the effective ecCodes native library and
+definition/sample resources, including search paths changed through its Python
+API. If the selected reader's resources cannot be identified, preparation is
+performed freshly.
 
 Resolve missing field metadata
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

@@ -51,6 +51,9 @@ def write_archive(stream, value):
                     value.data, np.ma.getmaskarray(value), value.fill_value))}
             if isinstance(value, np.ndarray):
                 if value.dtype.hasobject:
+                    total += value.nbytes
+                    if total > MAX_BYTES:
+                        raise ValueError("Object metadata arrays exceed their size limit")
                     return {"tag": "objects", "shape": list(value.shape),
                             "value": child(list(value.flat))}
                 if value.dtype.fields or value.dtype.kind not in "biufcMmSU":
@@ -156,6 +159,7 @@ def read_archive(stream):
                 return loaded[name]
 
             def decode(node, depth=0):
+                nonlocal total
                 if depth > MAX_DEPTH:
                     raise ValueError("Cache metadata nesting exceeds its limit")
                 def child(item):
@@ -189,11 +193,17 @@ def read_archive(stream):
                     shape = node["shape"]
                     if any(type(n) is not int or n < 0 for n in shape):
                         raise ValueError("Invalid object metadata array shape")
-                    values = child(value)
                     total_size = math.prod(shape)
-                    if total_size != len(values) or total_size * 8 > MAX_BYTES:
+                    total += total_size * np.dtype(object).itemsize
+                    if total > MAX_BYTES:
                         raise ValueError("Object metadata array exceeds its limit")
-                    return np.asarray(values, dtype=object).reshape(shape)
+                    values = child(value)
+                    if total_size != len(values):
+                        raise ValueError("Invalid object metadata array size")
+                    result = np.empty(shape, dtype=object)
+                    for index, item in enumerate(values):
+                        result.flat[index] = item
+                    return result
                 if tag == "masked":
                     data, mask, fill = child(value)
                     return np.ma.array(data, mask=mask, fill_value=fill)

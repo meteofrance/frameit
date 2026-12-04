@@ -252,7 +252,7 @@ def test_cache_invalidation(cache_case, tmp_path, monkeypatch, change):
     elif change == "code":
         monkeypatch.setattr(store, "_implementation_digest", lambda: "different implementation")
     elif change == "runtime":
-        monkeypatch.setattr(store, "_runtime_identity", lambda conf: {"changed": True})
+        monkeypatch.setattr(store, "_runtime_identity", lambda conf, **kwargs: {"changed": True})
     else:
         (tmp_path / "input.nc").rename(tmp_path / "other.nc")
         (tmp_path / "input.nc").symlink_to(tmp_path / "other.nc")
@@ -325,12 +325,15 @@ def test_hit_uses_current_resources_and_permissions(cache_case, monkeypatch):
     prepared, info = store.restore_validation(configuration(cache_case))
     assert info["status"] == "reused", info
     assert prepared[0]["execution_resources"]["available_cpus"] == 2
-    monkeypatch.setattr(os, "access", lambda *args: False)
+    access = os.access
+    blocked = Path(cache_case["output"]["directory"]).parent
+    monkeypatch.setattr(os, "access", lambda path, mode: (
+        False if Path(path) == blocked else access(path, mode)))
     prepared, info = store.restore_validation(configuration(cache_case))
     assert prepared is None and info["status"] == "miss"
 
 
-@pytest.mark.parametrize("case", ["wind", "coupled", "polar", "track", "calendar"])
+@pytest.mark.parametrize("case", ["wind", "coupled", "coupled_polar", "polar", "track", "calendar"])
 def test_prepared_variants_reuse_without_binding(tmp_path, monkeypatch, case):
     from frameit.core import coupled
     from frameit.core.execution import execute_simulation
@@ -350,7 +353,7 @@ def test_prepared_variants_reuse_without_binding(tmp_path, monkeypatch, case):
                                     for hour in range(3)])
     ds.to_netcdf(tmp_path / "input.nc", engine="h5netcdf")
     conf = polar_config(tmp_path, products=(
-        None if case == "polar" else {"model_grid": True}))
+        None if case in {"polar", "coupled_polar"} else {"model_grid": True}))
     raw = deepcopy(conf.yaml_config)
     if case == "calendar":
         raw["region"] = {}
@@ -358,12 +361,16 @@ def test_prepared_variants_reuse_without_binding(tmp_path, monkeypatch, case):
         raw["sources"]["atmosphere"].update(
             variables={}, wind_pairs=[{"u": "u", "v": "v", "basis": "earth"}],
             derived={"speed": {"method": "wind_speed", "inputs": {"u": "u", "v": "v"}}})
-    if case == "coupled":
+    if case in {"coupled", "coupled_polar"}:
         ds.rename(time="time_counter", nj="y", ni="x",
                   latitude="nav_lat", longitude="nav_lon").to_netcdf(tmp_path / "ocean.nc")
         raw["sources"]["ocean"] = {
             "model": "nemo", "files": str(tmp_path / "ocean.nc"),
             "variables": {"2d": ["q"]}}
+        if case == "coupled":
+            raw["region"]["width_km"] = {"x": 2., "y": 2.}
+        else:
+            raw["products"]["polar"]["shared_grid"] = True
     if case == "track":
         track = xr.Dataset({"latitude": ("time", [-20.] * 3, {"units": "degrees_north"}),
                             "longitude": ("time", [60.] * 3, {"units": "degrees_east"})},
@@ -632,3 +639,147 @@ def test_concurrent_cache_publication_remains_complete(cache_case, monkeypatch):
     assert restored is not None and info["status"] == "reused"
     assert Path(results[0]["path"]).stat().st_mode & 0o077 == 0
     assert not list(Path(results[0]["path"]).parent.glob(".preparing-*"))
+
+
+def rewrite_cache(result, change):
+    path = Path(result.facts["validation_cache"]["path"])
+    with path.open("rb") as stream:
+        value = codec().read_archive(stream)
+    change(value)
+    with path.open("wb") as stream:
+        codec().write_archive(stream, value)
+
+
+def test_object_array_members_do_not_expand_during_decode(monkeypatch):
+    inner = np.arange(32, dtype="u1")
+    outer = np.empty(8, dtype=object)
+    for index in range(8):
+        outer[index] = inner
+    stream = io.BytesIO()
+    codec().write_archive(stream, outer)
+    monkeypatch.setattr(codec(), "MAX_BYTES", 128)
+    stream.seek(0)
+    restored = codec().read_archive(stream)
+    assert restored.shape == (8,)
+    assert restored[0] is restored[7]
+    np.testing.assert_array_equal(restored[0], inner)
+
+
+def test_object_arrays_share_the_total_allocation_budget(monkeypatch):
+    stream = io.BytesIO()
+    codec().write_archive(stream, [np.full(12, "x", dtype=object),
+                                   np.full(12, "y", dtype=object)])
+    monkeypatch.setattr(codec(), "MAX_BYTES", 128)
+    stream.seek(0)
+    with pytest.raises(ValueError, match="limit"):
+        codec().read_archive(stream)
+
+
+def test_effective_eccodes_configuration_changes_identity(tmp_path, cache_case):
+    ec = pytest.importorskip("eccodes")
+    from frameit.testing.numerical.test_v3_grib_reads import write_messages
+
+    path = write_messages(tmp_path / "input.grib", [{"hour": 1, "level": 850}])
+    cache_case["sources"]["weather"].update(files=str(path), format="grib")
+    conf = configuration(cache_case)
+    original = ec.codes_definition_path()
+    alternate = tmp_path / "custom-definitions"
+    alternate.mkdir()
+    before = cache_store()._runtime_identity(conf)
+    try:
+        ec.codes_set_definitions_path(str(alternate))
+        after = cache_store()._runtime_identity(conf)
+        assert before != after
+    finally:
+        ec.codes_set_definitions_path(original)
+
+
+@pytest.mark.parametrize("changed", ["path", "fields"])
+def test_cached_products_must_match_current_request(cache_case, changed):
+    result = validate(cache_case)
+
+    def damage(value):
+        product = value["parent"]["parameters"]["request_plan"]["products"][0]
+        product[changed] = ("products/not-the-requested-name.nc" if changed == "path"
+                            else ["not_the_requested_field"])
+
+    rewrite_cache(result, damage)
+    conf = configuration(cache_case)
+    prepared, info = cache_store().restore_validation(conf)
+    assert prepared is None and info["status"] == "miss"
+    assert conf.source_requests["weather"]["binding"] is None
+
+
+def test_readonly_cache_does_not_grant_unrevocable_clearance(cache_case):
+    result = validate(cache_case)
+    directory = Path(result.facts["validation_cache"]["path"]).parent
+    permissions = directory.stat().st_mode
+    try:
+        directory.chmod(0o500)
+        assert cache_store().begin_validation(configuration(cache_case)) is None
+        prepared, info = cache_store().restore_validation(configuration(cache_case))
+        assert prepared is None and info["status"] == "miss"
+    finally:
+        directory.chmod(permissions)
+
+
+def test_cache_replays_binding_warnings(cache_case, tmp_path, caplog):
+    from frameit.testing.numerical.test_inspect_metadata import v3_scene
+
+    ds = v3_scene(model="AROME")
+    ds["profile"] = (("time", "level", "y", "x"), np.ones((4, 2, 2, 3)), {"units": "K"})
+    ds = ds.assign_coords(level=("level", [1., 2.], {"axis": "Z"}))
+    ds.to_netcdf(tmp_path / "input.nc", engine="h5netcdf")
+    cache_case["sources"]["weather"]["variables"] = {
+        "3d": ["profile"], "levels": {"indices": [0]}}
+    result = validate(cache_case)
+    assert result.facts["validation_cache"]["status"] == "saved"
+    assert "[W1303]" in caplog.text
+    caplog.clear()
+    prepared, info = cache_store().restore_validation(configuration(cache_case))
+    assert prepared is not None and info["status"] == "reused"
+    assert "[W1303]" in caplog.text
+
+
+def test_malformed_warning_rejection_leaves_configuration_untouched(cache_case):
+    result = validate(cache_case)
+    rewrite_cache(result, lambda value: value["report"].update(warnings=[{}]))
+    conf = configuration(cache_case)
+    before_type = conf.file_type
+    before_parameters = deepcopy(conf.simulation_parameter)
+    prepared, info = cache_store().restore_validation(conf)
+    assert prepared is None and info["status"] == "miss"
+    assert conf.source_requests["weather"]["binding"] is None
+    assert conf.file_type == before_type
+    assert conf.simulation_parameter == before_parameters
+
+
+def test_cached_tracker_preparation_still_calculates_centres(tmp_path, monkeypatch):
+    from frameit.core import coupled
+    from frameit.core.execution import execute_simulation
+    from frameit.testing.numerical.test_v3_regions import pressure_wind_scene
+    from frameit.tracking import tracker_core
+
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    source = pressure_wind_scene(tmp_path / "input.nc")
+    source["variables"] = {}
+    raw = {"schema_version": 3, "sources": {"weather": source},
+           "region": {"tracker": {"method": "pressure_wind"}},
+           "products": {"track": True},
+           "output": {"directory": str(tmp_path / "out")},
+           "resources": {"cpus": 1, "scheduler": "synchronous", "synchronous_export": True}}
+    validated = validate(raw)
+    assert validated.facts["validation_cache"]["status"] == "saved"
+    original, calculations = tracker_core.make_tracking_dataset, []
+
+    def calculated(*args, **kwargs):
+        calculations.append(True)
+        return original(*args, **kwargs)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("calculated tracker repeated metadata binding")
+
+    monkeypatch.setattr(coupled, "bind_sources", forbidden)
+    monkeypatch.setattr(tracker_core, "make_tracking_dataset", calculated)
+    result = execute_simulation(configuration(raw))
+    assert result.ok and result.tracking_complete and calculations

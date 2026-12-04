@@ -81,18 +81,26 @@ def _resource_identity(path):
         return [_file_identity(path)]
     if not path.is_dir():
         raise ValueError("Selected decoding resources are unavailable")
-    files = []
+    digest, count = hashlib.sha256(), 0
     for entry in sorted(path.rglob("*")):
         if entry.is_file():
-            files.append(_file_identity(entry))
-            if len(files) > 20_000:
+            digest.update(json.dumps(_file_identity(entry), sort_keys=True).encode())
+            count += 1
+            if count > 100_000:
                 raise ValueError("Decoding-resource inventory exceeds cache limit")
-    return files
+    return {"root": str(path.resolve()), "files": count, "metadata_sha256": digest.hexdigest()}
 
 
-def _runtime_identity(conf):
+def _runtime_identity(conf, *, inputs=None):
     from pyproj import datadir, network
 
+    from frameit.core.preflight import infer_format
+
+    inputs = _inputs(conf) if inputs is None else inputs
+    formats = {name: infer_format(
+        [inputs["sources"][name]["entries"][0]["path"]],
+        source.get("format") or ("fa" if source.get("profile") else None))
+        for name, source in conf.sources.items()}
     packages = sorted((dist.metadata["Name"], dist.version, str(dist.locate_file("")))
                       for dist in importlib.metadata.distributions())
     environment = {key: os.environ.get(key) for key in (
@@ -101,8 +109,25 @@ def _runtime_identity(conf):
     user_data = Path(datadir.get_user_data_dir())
     resources["proj_user"] = _resource_identity(user_data) if user_data.is_dir() else None
     for name in _RESOURCE_ENV:
+        if name in _RESOURCE_ENV[:4] and "grib" not in formats.values():
+            continue
         if value := environment[name]:
             resources[name] = [_resource_identity(part) for part in value.split(os.pathsep)]
+    grib = None
+    if "grib" in formats.values():
+        import eccodes
+
+        try:
+            grib = {
+                "versions": eccodes.codes_get_version_info(),
+                "library": _file_identity(eccodes.codes_get_library_path()),
+                "definitions": [_resource_identity(part) for part in
+                                eccodes.codes_definition_path().split(os.pathsep)],
+                "samples": [_resource_identity(part) for part in
+                            eccodes.codes_samples_path().split(os.pathsep)],
+            }
+        except eccodes.CodesInternalError as exc:
+            raise ValueError("Effective ecCodes runtime cannot be identified") from exc
     external = {}
     for source in conf.sources.values():
         executable = source.get("reader", {}).get("python_executable")
@@ -139,7 +164,7 @@ print(json.dumps([sys.version, str(pathlib.Path(sys.executable).resolve()),
             "platform": platform.platform(), "packages": packages,
             "path": [str(Path(entry or ".").resolve()) for entry in sys.path],
             "environment": environment, "resources": resources, "external": external,
-            "proj_network": network.is_network_enabled()}
+            "proj_network": network.is_network_enabled(), "grib": grib}
 
 
 def _inputs(conf):
@@ -161,8 +186,9 @@ def _inputs(conf):
 
 
 def _fingerprint(conf):
-    return {"implementation": _implementation_digest(), "runtime": _runtime_identity(conf),
-            "inputs": _inputs(conf)}
+    inputs = _inputs(conf)
+    return {"implementation": _implementation_digest(),
+            "runtime": _runtime_identity(conf, inputs=inputs), "inputs": inputs}
 
 
 def _state(conf):
@@ -272,6 +298,8 @@ def restore_validation(conf, execution_options=None):
         path = _cache_path(key)
         if path.is_symlink():
             raise ValueError("Cache artifact is a symlink")
+        if not path.parent.is_dir() or not os.access(path.parent, os.W_OK | os.X_OK):
+            raise ValueError("Cache store is not writable; validation clearance is not revocable")
         with path.open("rb") as stream:
             value = read_archive(stream)
         if value["format"] != FORMAT or value["key"] != key:
@@ -293,6 +321,12 @@ def restore_validation(conf, execution_options=None):
             destination = destination.parent
         if not destination.is_dir() or not os.access(destination, os.W_OK):
             raise ValueError("Current output destination is unwritable")
+        requested_products = conf.simulation_parameter["request_plan"]["products"]
+        stored_products = value["parent"]["parameters"]["request_plan"]["products"]
+        for stored, requested in zip(stored_products, requested_products, strict=True):
+            if any(stored[key] != requested[key]
+                   for key in ("source", "product", "path", "fields")):
+                raise ValueError("Cached products differ from the current request")
         candidate = copy(conf)
         candidate.simulation_parameter = dict(conf.simulation_parameter)
         _attach(candidate, value["parent"])
@@ -327,12 +361,17 @@ def restore_validation(conf, execution_options=None):
                 child.polar_output_chunks = dict(chunks["applied_settings"])
         info = {"status": "reused", "key": key, "format": FORMAT,
                 "validated_at": value["validated_at"], "strategy": STRATEGY}
-        _attach(conf, value["parent"])
-        warnings = [*report.get("warnings", []),
-                    *conf.simulation_parameter["request_plan"].get("warnings", [])]
-        for warning in dict.fromkeys(warnings):
+        warning_lists = [report.get("warnings", []),
+                         candidate.simulation_parameter["request_plan"].get("warnings", []),
+                         *(source["requests"]["binding"].get("warnings", [])
+                           for source in plans.values())]
+        if any(not isinstance(messages, list) or not all(isinstance(item, str) for item in messages)
+               for messages in warning_lists):
+            raise ValueError("Invalid cached warning records")
+        for warning in dict.fromkeys(item for messages in warning_lists for item in messages):
             log.warning("%s", warning)
         report["validation_cache"] = info
+        _attach(conf, value["parent"])
         return (report, children, plans), info
     except _ERRORS as exc:
         return None, {"status": "miss", "reason": str(exc)}
