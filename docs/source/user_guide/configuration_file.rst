@@ -131,6 +131,49 @@ If full validation can bind the workload, **Overview** and the text report
 show a RAM recommendation. In JSON, see ``data.plan.memory_estimate``.
 See :ref:`estimate-run-ram` for how to use it.
 
+.. _validation-reuse:
+
+Reuse validation during a run
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+Successful full ``validate`` saves its prepared metadata plan automatically.
+``run`` reuses it when the effective request, complete input inventory, file
+fingerprints, FrameIt implementation and reader environment match. A hit skips
+the previous metadata scan, coordinate/static-support inspection, catalogue
+lookup, binding and geometry/time planning. It retains the original metadata
+origins and warnings.
+
+The run still loads configuration, checks freshness, resolves current resources
+and checks output permissions, ownership and overwrite protection. It opens
+inputs for computation and checks decoding, values and masks during execution.
+A valid cache is not proof of scientific validity or a guarantee of success.
+
+In the validation JSON report, ``data.plan.validation_cache`` records whether a
+cache was saved or unavailable, with the artifact path when saved. Execution
+logs ``Validation cache: reused`` or ``miss`` with a reason; the run provenance
+records the outcome and, on reuse, the key, format, validation time and fingerprint
+strategy. Cache failures do not replace scientific errors or fail an otherwise
+valid request: execution falls back to fresh preparation.
+
+Artifacts live under ``$XDG_CACHE_HOME/frameit/preflight`` when
+``XDG_CACHE_HOME`` is absolute, otherwise ``~/.cache/frameit/preflight``.
+They are disposable, private local metadata, not portable run records. Do not
+edit or share them as executable scientific plans. Unsupported metadata or an
+entry exceeding the fixed safety limits is not cached.
+
+Full ``validate`` always checks inputs freshly and replaces the same request's
+cache only on success. A failed or cancelled recheck revokes its previous
+entry. Schema-only validation, inspection and ``config show --effective`` do
+not populate or consume this cache. To force a fresh run preparation, remove
+only the artifact path reported by validation.
+
+File freshness uses resolved paths, device/inode, size and nanosecond
+modification/change times, including external tracks and tracker checkpoints.
+It is **not a content checksum**. Filesystems that preserve or incompletely
+report these attributes can hide changes. Keep inputs read-only throughout
+validation and execution; changes after the last freshness check are not
+prevented. Added or removed matches and changed aliases also invalidate reuse.
+
 Resolve missing field metadata
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 

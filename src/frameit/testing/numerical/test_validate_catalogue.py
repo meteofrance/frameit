@@ -92,7 +92,7 @@ def test_validated_lookup_resolves_required_units_without_a_yaml_declaration(
     assert (path.read_bytes(), request.read_bytes()) == before
     assert not (tmp_path / "out").exists()
 
-    # Execution independently resolves the same request without a validate-generated file.
+    # Execution must retain applied evidence and warnings on a fresh bind or cache hit.
     run = execute_simulation(SimulationConfig.from_yaml_with_model_preset(request))
     assert run.ok
     assert "[W1306]" in capsys.readouterr().err

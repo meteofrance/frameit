@@ -51,7 +51,6 @@ frameit init arome
 frameit inspect frameit.yaml --cli
 frameit validate frameit.yaml --schema-only --cli  # Opens no datasets
 frameit validate frameit.yaml --cli
-frameit config show frameit.yaml --effective
 frameit run frameit.yaml
 ```
 
@@ -60,6 +59,11 @@ on its own for the sample-file terminal explorer; press `q` to leave it.
 Validation may also read required
 static support; requested field values are read during execution. See
 [Quick start](https://meteofrance.github.io/frameit/getting_started/quick_start.html) for CLI tips.
+Full validation saves a local prepared-plan cache. `run` reuses it when the
+request, input-file fingerprints, code and reader environment still match;
+otherwise it prepares the inputs normally. Runtime data and output-safety checks
+remain. See [validation reuse](https://meteofrance.github.io/frameit/user_guide/configuration_file.html#validation-reuse)
+for cache location, refresh and fingerprint limitations.
 
 4. Review `run-status.yaml` under `output.directory`, then open the listed NetCDF
    products with xarray or another ordinary reader. `resolved-config.yaml` records

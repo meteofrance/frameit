@@ -237,6 +237,10 @@ def _run_provenance(config, options, status, runtime):
         warnings.extend(binding.get("warnings", ()))
     return {
         "runtime": runtime, "execution_resources": status["resources"],
+        **({"validation_cache": {key: value for key, value in
+             config.simulation_parameter["validation_cache"].items()
+             if key in {"status", "key", "format", "validated_at", "strategy"}}}
+           if "validation_cache" in config.simulation_parameter else {}),
         **({"warnings": list(dict.fromkeys(warnings))} if warnings else {}),
         "time_alignment": config.simulation_parameter.get("time_alignment", {}),
         "sources": config.simulation_parameter.get("source_provenance", {}),
@@ -335,12 +339,19 @@ def _execute_owned_simulation(config, options, input_files, progress, logs, leve
             ), "E1805")
         from frameit.core.coupled import bind_sources
         from frameit.core.preflight import preflight_result
+        from frameit.core.preflight_cache import restore_validation
         from frameit.core.reports import PreflightError
 
         progress.update("preparing metadata/selected source plans",
                         source=next(iter(config.sources)) if len(config.sources) == 1 else None)
         try:
-            prepared_sources = bind_sources(config, execution_options=effective)
+            prepared_sources, cache_info = restore_validation(config, execution_options=effective)
+            logging.getLogger("frameit").info(
+                "Validation cache: %s%s", cache_info["status"],
+                f" ({cache_info['reason']})" if "reason" in cache_info else "")
+            if prepared_sources is None:
+                prepared_sources = bind_sources(config, execution_options=effective)
+            config.simulation_parameter["validation_cache"] = cache_info
         except ValueError as exc:
             raise ValueError(f"Cannot bind source requests to metadata: {exc}") from exc
 

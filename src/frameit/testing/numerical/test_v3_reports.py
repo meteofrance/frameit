@@ -783,6 +783,10 @@ def test_validation_progress_leaves_report_unchanged(tmp_path, monkeypatch, brok
 
     plain = project(_collect_report(document, command="validate"))
     observed = project(_collect_report(document, command="validate", progress=observe))
+    for report in (plain, observed):
+        if cache := report["data"]["plan"].get("validation_cache"):
+            assert cache["status"] == "saved"
+            assert cache.pop("validated_at")
     assert observed == plain
     stages = [stage for stage, *_ in events]
     assert stages[0] == "configuration"

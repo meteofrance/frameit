@@ -3,7 +3,11 @@
 import importlib
 import io
 import json
+import os
+import subprocess
+import sys
 import zipfile
+from copy import deepcopy
 from datetime import date, datetime
 from pathlib import Path
 
@@ -141,3 +145,490 @@ def test_archive_rejects_nesting_and_manifest_limits(monkeypatch):
     monkeypatch.setattr(codec(), "MAX_JSON", 128)
     with pytest.raises(ValueError):
         round_trip("x" * 256)
+
+
+@pytest.fixture
+def cache_case(tmp_path, monkeypatch):
+    from frameit.testing.numerical.test_inspect_metadata import v3_scene
+
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    v3_scene(model="AROME").to_netcdf(tmp_path / "input.nc", engine="h5netcdf")
+    return {
+        "schema_version": 3,
+        "sources": {"weather": {"files": str(tmp_path / "input*.nc"),
+                                "variables": {"2d": ["temperature"]}}},
+        "output": {"directory": str(tmp_path / "out")},
+        "resources": {"cpus": 1, "synchronous_export": True, "scheduler": "synchronous"},
+    }
+
+
+def configuration(raw):
+    from frameit.core.settings_class import SimulationConfig
+
+    return SimulationConfig.from_mapping_with_model_preset(deepcopy(raw))
+
+
+def cache_store():
+    name = "frameit.core.preflight_cache"
+    assert importlib.util.find_spec(name) is not None, "prepared cache store is missing"
+    return importlib.import_module(name)
+
+
+def validate(raw, **kwargs):
+    from frameit.core.preflight import collect_preflight
+
+    result = collect_preflight(configuration(raw), **kwargs)
+    assert not result.errors, result.errors
+    return result
+
+
+def test_validate_then_run_skips_binding(cache_case, monkeypatch):
+    from frameit.core import coupled
+    from frameit.core.execution import execute_simulation
+
+    validated = validate(cache_case)
+    info = validated.facts["validation_cache"]
+    assert info["status"] == "saved", info
+    assert not Path(cache_case["output"]["directory"]).exists()
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("execution repeated source inventory/binding after full validation")
+
+    monkeypatch.setattr(coupled, "bind_sources", forbidden)
+    conf = configuration(cache_case)
+    result = execute_simulation(conf)
+    assert result.ok
+    assert conf.simulation_parameter["validation_cache"]["status"] == "reused"
+    with xr.open_dataset(result.products[0]["path"], engine="h5netcdf") as output:
+        np.testing.assert_array_equal(output.temperature, np.ones((4, 2, 3)))
+    import yaml
+
+    provenance = yaml.safe_load((conf.output_dir / "run-provenance.yaml").read_text())
+    assert provenance["validation_cache"]["status"] == "reused"
+    assert "path" not in provenance["validation_cache"]
+
+
+def test_validation_is_always_fresh(cache_case, monkeypatch):
+    from frameit.core import coupled
+
+    validate(cache_case)
+    original = coupled.bind_sources
+    calls = []
+
+    def observed(*args, **kwargs):
+        calls.append(True)
+        return original(*args, **kwargs)
+
+    monkeypatch.setattr(coupled, "bind_sources", observed)
+    result = validate(cache_case)
+    assert calls == [True]
+    assert result.facts["validation_cache"]["status"] == "saved"
+
+
+@pytest.mark.parametrize("command,kwargs", [
+    ("validate", {"schema_only": True}), ("inspect", {}), ("config show --effective", {}),
+])
+def test_nonfull_validation_never_publishes(cache_case, command, kwargs):
+    validate(cache_case, command=command, **kwargs)
+    assert not list(Path(os.environ["XDG_CACHE_HOME"]).glob("frameit/preflight/*"))
+
+
+@pytest.mark.parametrize("change", ["file", "addition", "removal", "config", "code", "runtime",
+                                   "symlink"])
+def test_cache_invalidation(cache_case, tmp_path, monkeypatch, change):
+    from frameit.testing.numerical.test_inspect_metadata import v3_scene
+
+    store = cache_store()
+    validate(cache_case)
+    if change == "file":
+        with (tmp_path / "input.nc").open("ab") as stream:
+            stream.write(b"\x00")
+    elif change == "addition":
+        v3_scene(model="AROME").to_netcdf(tmp_path / "input-other.nc", engine="h5netcdf")
+    elif change == "removal":
+        (tmp_path / "input.nc").unlink()
+    elif change == "config":
+        cache_case["run"] = {"name": "other"}
+    elif change == "code":
+        monkeypatch.setattr(store, "_implementation_digest", lambda: "different implementation")
+    elif change == "runtime":
+        monkeypatch.setattr(store, "_runtime_identity", lambda conf: {"changed": True})
+    else:
+        (tmp_path / "input.nc").rename(tmp_path / "other.nc")
+        (tmp_path / "input.nc").symlink_to(tmp_path / "other.nc")
+    conf = configuration(cache_case)
+    before = deepcopy(conf.simulation_parameter)
+    prepared, info = store.restore_validation(conf)
+    assert prepared is None and info["status"] == "miss"
+    assert conf.simulation_parameter == before
+    assert conf.source_requests["weather"]["binding"] is None
+
+
+@pytest.mark.parametrize("broken", ["corrupt", "unwritable", "incomplete"])
+def test_cache_failure_falls_back(cache_case, tmp_path, monkeypatch, broken):
+    store = cache_store()
+    result = validate(cache_case)
+    path = Path(result.facts["validation_cache"]["path"])
+    if broken == "corrupt":
+        path.write_bytes(b"truncated")
+    elif broken == "unwritable":
+        root = tmp_path / "not-a-directory"
+        root.write_text("occupied")
+        monkeypatch.setenv("XDG_CACHE_HOME", str(root))
+    else:
+        with path.open("wb") as stream:
+            codec().write_archive(stream, {"format": 1, "prepared": {}})
+    conf = configuration(cache_case)
+    prepared, info = store.restore_validation(conf)
+    assert prepared is None and info["status"] == "miss"
+    assert conf.source_requests["weather"]["binding"] is None
+
+
+def test_failed_revalidation_revokes_previous_clearance(cache_case, monkeypatch):
+    from frameit.core import coupled, preflight
+
+    store = cache_store()
+    validate(cache_case)
+
+    def failure(*args, **kwargs):
+        raise ValueError("required scientific metadata no longer available")
+
+    monkeypatch.setattr(coupled, "bind_sources", failure)
+    assert preflight.collect_preflight(configuration(cache_case)).errors
+    prepared, info = store.restore_validation(configuration(cache_case))
+    assert prepared is None and info["status"] == "miss"
+
+
+def test_changed_inputs_during_validation_are_not_cached(cache_case, tmp_path, monkeypatch):
+    from frameit.core import coupled
+
+    original = coupled.bind_sources
+
+    def changed(*args, **kwargs):
+        result = original(*args, **kwargs)
+        with (tmp_path / "input.nc").open("ab") as stream:
+            stream.write(b"\x00")
+        return result
+
+    monkeypatch.setattr(coupled, "bind_sources", changed)
+    result = validate(cache_case)
+    assert result.facts["validation_cache"]["status"] == "unavailable"
+    assert not list(Path(os.environ["XDG_CACHE_HOME"]).glob("frameit/preflight/*.npz"))
+
+
+def test_hit_uses_current_resources_and_permissions(cache_case, monkeypatch):
+    from frameit.core import runtime
+
+    store = cache_store()
+    validate(cache_case)
+    monkeypatch.setattr(runtime, "cpu_budget", lambda: (2, {"test": 2}))
+    prepared, info = store.restore_validation(configuration(cache_case))
+    assert info["status"] == "reused", info
+    assert prepared[0]["execution_resources"]["available_cpus"] == 2
+    monkeypatch.setattr(os, "access", lambda *args: False)
+    prepared, info = store.restore_validation(configuration(cache_case))
+    assert prepared is None and info["status"] == "miss"
+
+
+@pytest.mark.parametrize("case", ["wind", "coupled", "polar", "track", "calendar"])
+def test_prepared_variants_reuse_without_binding(tmp_path, monkeypatch, case):
+    from frameit.core import coupled
+    from frameit.core.execution import execute_simulation
+    from frameit.core.preflight import collect_preflight
+    from frameit.testing.numerical.test_v3_polar import configuration as polar_config
+    from frameit.testing.numerical.test_v3_polar import scene
+
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    ds = scene()
+    if case == "wind":
+        ds["u"] = xr.full_like(ds.q, 3.).assign_attrs(
+            units="m s-1", standard_name="eastward_wind")
+        ds["v"] = xr.full_like(ds.q, 4.).assign_attrs(
+            units="m s-1", standard_name="northward_wind")
+    if case == "calendar":
+        ds = ds.assign_coords(time=[cftime.Datetime360Day(2000, 2, 30, hour)
+                                    for hour in range(3)])
+    ds.to_netcdf(tmp_path / "input.nc", engine="h5netcdf")
+    conf = polar_config(tmp_path, products=(
+        None if case == "polar" else {"model_grid": True}))
+    raw = deepcopy(conf.yaml_config)
+    if case == "calendar":
+        raw["region"] = {}
+    if case == "wind":
+        raw["sources"]["atmosphere"].update(
+            variables={}, wind_pairs=[{"u": "u", "v": "v", "basis": "earth"}],
+            derived={"speed": {"method": "wind_speed", "inputs": {"u": "u", "v": "v"}}})
+    if case == "coupled":
+        ds.rename(time="time_counter", nj="y", ni="x",
+                  latitude="nav_lat", longitude="nav_lon").to_netcdf(tmp_path / "ocean.nc")
+        raw["sources"]["ocean"] = {
+            "model": "nemo", "files": str(tmp_path / "ocean.nc"),
+            "variables": {"2d": ["q"]}}
+    if case == "track":
+        track = xr.Dataset({"latitude": ("time", [-20.] * 3, {"units": "degrees_north"}),
+                            "longitude": ("time", [60.] * 3, {"units": "degrees_east"})},
+                           coords={"time": ds.time})
+        track.to_netcdf(tmp_path / "track.nc")
+        raw["region"] = {"track": {"file": str(tmp_path / "track.nc")}}
+        raw["products"]["track"] = True
+    validated = collect_preflight(configuration(raw))
+    assert not validated.errors, validated.errors
+    info = validated.facts["validation_cache"]
+    assert info["status"] == "saved", info
+
+    def forbidden(*args, **kwargs):
+        pytest.fail(f"{case}: repeated prepared metadata work")
+
+    monkeypatch.setattr(coupled, "bind_sources", forbidden)
+    result = execute_simulation(configuration(raw))
+    assert result.ok
+    for product in result.products:
+        with xr.open_dataset(product["path"]) as output:
+            if case == "wind":
+                np.testing.assert_array_equal(output.speed, np.full((3, 9, 9), 5.))
+            elif "q" in output:
+                np.testing.assert_allclose(output.q, 7.)
+            if case == "calendar":
+                assert output.time.values[0] == cftime.Datetime360Day(2000, 2, 30)
+
+
+def test_cross_process_cli_reuse_and_independent_reader(cache_case, tmp_path):
+    import yaml
+
+    request = tmp_path / "request.yaml"
+    request.write_text(yaml.safe_dump(cache_case))
+    validate_script = """
+import sys
+from frameit.cli import main
+raise SystemExit(main(["validate", sys.argv[1], "--cli"]))
+"""
+    run_script = """
+import sys
+from frameit.core import coupled, preflight
+def forbidden(*args, **kwargs):
+    raise AssertionError("repeated full validation")
+coupled.bind_sources = forbidden
+preflight.inventory_source = forbidden
+from frameit.cli import main
+raise SystemExit(main(["run", sys.argv[1]]))
+"""
+    for script in (validate_script, run_script):
+        result = subprocess.run([sys.executable, "-c", script, str(request)],
+                                capture_output=True, text=True, timeout=60)
+        assert result.returncode == 0, result.stdout + result.stderr
+    product = tmp_path / "out" / "products" / "analysis.weather.model_grid.nc"
+    reader = subprocess.run([sys.executable, "-c", """
+import sys, numpy as np, xarray as xr
+assert not any(n == "frameit" or n.startswith("frameit.") for n in sys.modules)
+with xr.open_dataset(sys.argv[1]) as output, xr.open_dataset(sys.argv[2]) as source:
+    np.testing.assert_array_equal(output.temperature.values, source.temperature.values)
+    assert output.temperature.attrs == source.temperature.attrs
+    np.testing.assert_array_equal(output.time.values, source.time.values)
+assert not any(n == "frameit" or n.startswith("frameit.") for n in sys.modules)
+""", str(product), str(tmp_path / "input.nc")], capture_output=True, text=True, timeout=60)
+    assert reader.returncode == 0, reader.stdout + reader.stderr
+
+
+def test_hit_rechecks_selected_reader(cache_case, monkeypatch):
+    store = cache_store()
+    validate(cache_case)
+    original = importlib.util.find_spec
+    monkeypatch.setattr(importlib.util, "find_spec", lambda name, *args: (
+        None if name == "h5netcdf" else original(name, *args)))
+    prepared, info = store.restore_validation(configuration(cache_case))
+    assert prepared is None and info["status"] == "miss"
+
+
+def test_cache_write_failure_does_not_fail_validation(cache_case, tmp_path, monkeypatch):
+    occupied = tmp_path / "occupied"
+    occupied.write_text("not a directory")
+    monkeypatch.setenv("XDG_CACHE_HOME", str(occupied))
+    result = validate(cache_case)
+    assert result.facts["validation_cache"]["status"] == "unavailable"
+
+
+def test_prescribed_track_change_invalidates_cache(tmp_path, monkeypatch):
+    from frameit.testing.numerical.test_v3_polar import configuration as polar_config
+    from frameit.testing.numerical.test_v3_polar import scene
+
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    ds = scene()
+    ds.to_netcdf(tmp_path / "input.nc")
+    track = xr.Dataset({"latitude": ("time", [-20.] * 3, {"units": "degrees_north"}),
+                        "longitude": ("time", [60.] * 3, {"units": "degrees_east"})},
+                       coords={"time": ds.time})
+    path = tmp_path / "track.nc"
+    track.to_netcdf(path)
+    raw = polar_config(tmp_path, products={"model_grid": True},
+                       region={"track": {"file": str(path)}}).yaml_config
+    result = validate(raw)
+    assert result.facts["validation_cache"]["status"] == "saved"
+    with path.open("ab") as stream:
+        stream.write(b"\x00")
+    prepared, info = cache_store().restore_validation(configuration(raw))
+    assert prepared is None and info["status"] == "miss"
+
+
+@pytest.mark.parametrize("kind", ["grib", "fa"])
+def test_native_reader_prepared_handoff_reuses_cache(tmp_path, monkeypatch, kind):
+    from frameit.core import coupled
+    from frameit.core.execution import execute_simulation
+
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    if kind == "grib":
+        from frameit.testing.numerical.test_v3_grib_reads import write_messages
+
+        path = write_messages(tmp_path / "input.grib", [{"hour": 1, "level": 850}])
+        raw = {
+            "schema_version": 3,
+            "sources": {"weather": {"model": "arome", "files": str(path),
+                                    "variables": {"3d": ["u"]}}},
+            "output": {"directory": str(tmp_path / "out")},
+            "resources": {"cpus": 1, "synchronous_export": True, "scheduler": "synchronous"},
+        }
+    else:
+        from frameit.testing.numerical.test_fa_cubes import EPYTHON, document, fixtures
+
+        if EPYTHON is None:
+            pytest.skip("Optional EPyGrAM helper is unavailable")
+        raw = document(tmp_path, fixtures(tmp_path))
+        raw["resources"].update(cpus=1, scheduler="synchronous")
+    validated = validate(raw)
+    info = validated.facts["validation_cache"]
+    assert info["status"] == "saved", info
+
+    def forbidden(*args, **kwargs):
+        pytest.fail(f"{kind}: execution repeated the validated metadata scan")
+
+    monkeypatch.setattr(coupled, "bind_sources", forbidden)
+    result = execute_simulation(configuration(raw))
+    assert result.ok
+    with xr.open_dataset(result.products[0]["path"]) as output:
+        if kind == "grib":
+            assert output.u.values.flat[0] == 0.
+            assert np.isnan(output.u.values).any()
+        else:
+            assert output["level.temperature"].attrs["units"] == "K"
+            assert np.isnan(output["level.temperature"].values).any()
+
+
+def test_cache_retains_catalogue_evidence_and_warnings(tmp_path, monkeypatch, caplog):
+    from frameit.core import coupled
+    from frameit.core.execution import execute_simulation
+    from frameit.testing.numerical.test_validate_catalogue import _request, _scene
+
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    _scene().to_netcdf(tmp_path / "input.nc", engine="h5netcdf")
+    raw = _request(tmp_path)
+    validated = validate(raw)
+    info = validated.facts["validation_cache"]
+    assert info["status"] == "saved", info
+    catalogue = deepcopy(validated.facts["metadata_catalogue"])
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("execution repeated catalogue resolution/binding")
+
+    monkeypatch.setattr(coupled, "bind_sources", forbidden)
+    caplog.clear()
+    prepared, info = cache_store().restore_validation(configuration(raw))
+    assert info["status"] == "reused", info
+    assert prepared[0]["metadata_catalogue"] == catalogue
+    assert "[W1306]" in caplog.text
+    result = execute_simulation(configuration(raw))
+    assert result.ok
+
+
+def test_cache_miss_provenance_does_not_disclose_cache_location(cache_case, tmp_path):
+    import yaml
+
+    from frameit.core.execution import execute_simulation
+
+    conf = configuration(cache_case)
+    assert execute_simulation(conf).ok
+    recorded = yaml.safe_load((conf.output_dir / "run-provenance.yaml").read_text())
+    assert recorded["validation_cache"]["status"] == "miss"
+    assert str(tmp_path) not in json.dumps(recorded["validation_cache"])
+
+
+def test_spawn_equivalent_import_path_can_reuse(cache_case, monkeypatch):
+    with monkeypatch.context() as context:
+        context.setattr(sys, "path", ["", *sys.path[1:]])
+        validate(cache_case)
+        context.setattr(sys, "path", [str(Path.cwd()), *sys.path[1:]])
+        prepared, info = cache_store().restore_validation(configuration(cache_case))
+        assert prepared is not None and info["status"] == "reused", info
+
+
+def test_preparation_fingerprint_includes_tracker_checkpoint(cache_case, tmp_path):
+    checkpoint = tmp_path / "weights.pt"
+    checkpoint.write_bytes(b"fixture checkpoint identity; not a loadable model")
+    cache_case["region"] = {"tracker": {"method": "utrack", "weights_file": str(checkpoint)}}
+    conf = configuration(cache_case)
+    first = cache_store().begin_validation(conf)
+    checkpoint.write_bytes(b"changed checkpoint")
+    second = cache_store().begin_validation(conf)
+    assert first is not None and second is not None
+    assert first["fingerprint"] != second["fingerprint"]
+
+
+def test_cancelled_revalidation_revokes_cache(cache_case, monkeypatch):
+    from frameit.core import coupled, preflight
+
+    validate(cache_case)
+
+    def cancelled(*args, **kwargs):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(coupled, "bind_sources", cancelled)
+    with pytest.raises(KeyboardInterrupt):
+        preflight.collect_preflight(configuration(cache_case))
+    prepared, info = cache_store().restore_validation(configuration(cache_case))
+    assert prepared is None and info["status"] == "miss"
+
+
+def test_archive_rejects_encrypted_members_without_password_handling():
+    stream = io.BytesIO()
+    codec().write_archive(stream, {"metadata": "only"})
+    contents = bytearray(stream.getvalue())
+    contents[6] |= 1
+    central = contents.index(b"PK\x01\x02")
+    contents[central + 8] |= 1
+    with pytest.raises(ValueError):
+        codec().read_archive(io.BytesIO(contents))
+
+
+def test_existing_output_protection_is_retained_on_hit(cache_case):
+    from frameit.core.execution import execute_simulation
+
+    validate(cache_case)
+    assert execute_simulation(configuration(cache_case)).ok
+    with pytest.raises(FileExistsError, match="overwrite=False"):
+        execute_simulation(configuration(cache_case))
+
+
+def test_concurrent_cache_publication_remains_complete(cache_case, monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    from frameit.core.coupled import bind_sources
+
+    store = cache_store()
+    conf = configuration(cache_case)
+    ticket = store.begin_validation(conf)
+    prepared = bind_sources(conf)
+    barrier = Barrier(2)
+    original = store.write_archive
+
+    def together(stream, value):
+        original(stream, value)
+        barrier.wait(timeout=20)
+
+    monkeypatch.setattr(store, "write_archive", together)
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [pool.submit(store.save_validation, ticket, conf, prepared) for _ in range(2)]
+        results = [future.result(timeout=30) for future in futures]
+    assert [result["status"] for result in results] == ["saved", "saved"], results
+    restored, info = store.restore_validation(configuration(cache_case))
+    assert restored is not None and info["status"] == "reused"
+    assert Path(results[0]["path"]).stat().st_mode & 0o077 == 0
+    assert not list(Path(results[0]["path"]).parent.glob(".preparing-*"))

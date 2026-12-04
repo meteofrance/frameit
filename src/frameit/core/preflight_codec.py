@@ -112,6 +112,9 @@ def read_archive(stream):
             names = [entry.filename for entry in members]
             if len(names) != len(set(names)) or len(names) > MAX_MEMBERS:
                 raise ValueError("Invalid cache archive members")
+            if any(entry.flag_bits & 1 or entry.compress_type != zipfile.ZIP_STORED
+                   for entry in members):
+                raise ValueError("Unsupported cache archive encoding")
             manifest_info = archive.getinfo("manifest.json")
             if manifest_info.file_size > MAX_JSON:
                 raise ValueError("Cache manifest exceeds its size limit")

@@ -2403,6 +2403,7 @@ def collect_preflight(request, *, command="validate", schema_only=False, check_o
 
     result = PreflightResult(command)
     output_layouts = None
+    prepared = ticket = None
     try:
         conf = request if isinstance(request, SimulationConfig) else (
             SimulationConfig.from_mapping_with_model_preset(request) if isinstance(request, dict)
@@ -2432,11 +2433,16 @@ def collect_preflight(request, *, command="validate", schema_only=False, check_o
             else:
                 from frameit.core.coupled import bind_sources
 
+                if command == "validate" and conf.schema_version == 3:
+                    from frameit.core.preflight_cache import begin_validation
+
+                    ticket = begin_validation(conf)
                 if progress is not None:
                     progress("metadata", None, None, None)
-                result.facts, children, _ = bind_sources(
+                prepared = bind_sources(
                     conf, check_output=check_output, execution_options=execution_options,
                     resources=resources, progress=progress)
+                result.facts, children, _ = prepared
                 if command == "validate":
                     output_layouts = {name: child._bound_output_layouts
                                       for name, child in children.items()}
@@ -2460,6 +2466,12 @@ def collect_preflight(request, *, command="validate", schema_only=False, check_o
 
         result.facts["memory_estimate"] = estimate_run_memory(
             result.facts if not result.errors else {}, output_layouts=output_layouts)
+        if not result.errors and prepared is not None and result.conf.schema_version == 3:
+            from frameit.core.preflight_cache import save_validation
+
+            info = save_validation(ticket, result.conf, prepared)
+            result.facts["validation_cache"] = info
+            result.conf.simulation_parameter["validation_cache"] = info
     return result
 
 

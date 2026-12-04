@@ -192,12 +192,8 @@ the destination ends in ``results/products/first-run.atmosphere.model_grid.nc``.
 Validate when idle.
 
 For full validation as a text report instead of the TUI, use
-``frameit validate --cli``. After validation passes, check the effective
-configuration, setting origins and plan as text:
-
-.. code-block:: bash
-
-   frameit config show frameit.yaml --effective
+``frameit validate --cli``. The report includes the effective configuration,
+setting origins and plan; no separate input check is needed to display them.
 
 Confirm the plan matches the request before running. These checks show the
 intended work without writing data products. See
@@ -219,6 +215,10 @@ Run FrameIt after validation passes:
 .. code-block:: bash
 
    frameit run
+
+The run automatically reuses the saved validation plan when its freshness
+checks match. Otherwise, it prepares the inputs again. This does not skip
+runtime field-value or output-safety checks. See :ref:`validation-reuse`.
 
 After a successful process exit, check the recorded result:
 

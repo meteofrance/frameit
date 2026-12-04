@@ -69,7 +69,6 @@ Check and run
 
    frameit validate region.yaml --schema-only --cli
    frameit validate region.yaml --cli
-   frameit config show region.yaml --effective
 
 Schema-only checks open no data. Full validation checks metadata, coordinates
 and required support. Expect ``OK: validate`` in both reports. Confirm the
@@ -79,6 +78,14 @@ running:
 .. code-block:: bash
 
    frameit run region.yaml
+
+Full validation saves its prepared plan for automatic reuse by ``run``.
+Unchanged requests and matching file/code/reader fingerprints avoid repeating
+metadata discovery and binding. A miss triggers ordinary preparation; runtime
+value, mask and output-safety checks remain. See :ref:`validation-reuse` for
+freshness limits and refreshing the cache. The validation report already
+contains the effective configuration and plan; ``config show --effective``
+performs a separate fresh input check.
 
 .. _templates-and-results:
 

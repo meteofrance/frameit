@@ -134,13 +134,19 @@ input size. Set ``CASE`` to the absolute path of your prepared YAML:
    CASE="/absolute/path/case.yaml"
    python -m frameit validate "$CASE" --schema-only --cli
    python -m frameit validate "$CASE" --cli
-   python -m frameit config show "$CASE" --effective
 
 Proceed when validation passes and the plan matches your request. Use the
 :ref:`estimated RAM allocation <estimate-run-ram>` as an initial ``sbatch --mem``
 request, with the same worker counts and output settings. Fit ``resources.cpus``
 and all workers within ``--cpus-per-task``. Measure memory, disk use and runtime
 in the pilot. The modeled peak and median are not scheduler-accounted measurements.
+
+Full validation saves a prepared plan in the user cache. A later run can reuse
+it only with matching request, file, code and reader-environment fingerprints.
+Node-local caches, different filesystem identities, environments or output
+overrides can cause a normal fresh preparation. CPU allocation and worker limits
+are checked again in the job; cached host limits are never applied.
+See :ref:`validation-reuse`.
 
 3. Submit and independently check the real pilot
 ------------------------------------------------------------
