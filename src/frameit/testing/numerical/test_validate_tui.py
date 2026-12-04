@@ -9,6 +9,7 @@ import subprocess
 import sys
 import termios
 from contextlib import nullcontext, suppress
+from copy import deepcopy
 from functools import partial
 from shlex import join
 from threading import Event
@@ -33,6 +34,13 @@ def _case(root):
 
 def _text(app, selector):
     return str(app.query_one(selector).content)
+
+
+def _without_cache_timestamp(report):
+    report = deepcopy(report)
+    if cache := report["data"]["plan"].get("validation_cache"):
+        cache.pop("validated_at", None)
+    return report
 
 
 def test_validation_uses_shared_report_shell():
@@ -672,7 +680,7 @@ def test_decoder_warning_is_visible_without_changing_report(tmp_path, isolate):
             assert "warning" in _text(app, "#status")
             await pilot.press("2")
             assert "multiple fill values" in _text(app, "#finding")
-            assert app._report == expected
+            assert _without_cache_timestamp(app._report) == _without_cache_timestamp(expected)
             await pilot.press("q")
         assert app.return_value == 0
 

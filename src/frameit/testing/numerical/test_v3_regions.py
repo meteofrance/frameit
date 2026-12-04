@@ -698,8 +698,11 @@ def test_preceding_hour_uses_only_selected_evidenced_intervals(tmp_path, problem
     assert not conf.output_dir.exists()
 
 
-def test_native_centroid_binds_real_support_separately_from_export_levels(tmp_path, monkeypatch):
+@pytest.mark.parametrize("engine", ["h5netcdf", "netcdf4"])
+def test_native_centroid_binds_real_support_separately_from_export_levels(
+        tmp_path, monkeypatch, engine):
     from xarray.backends.h5netcdf_ import H5NetCDFArrayWrapper
+    from xarray.backends.netCDF4_ import NetCDF4ArrayWrapper
 
     from frameit.testing.numerical.test_pressure_centroid_mnh import native_vortex
 
@@ -709,6 +712,7 @@ def test_native_centroid_binds_real_support_separately_from_export_levels(tmp_pa
     ds.to_netcdf(tmp_path / "native.nc")
     conf = configuration(tmp_path, {"weather": {
         "model": "mesonh", "files": "./native.nc",
+        "reader": {"engine": engine},
         "time": {"stride": 2},
         "variables": {"3d": ["PABST"], "levels": {"indices": [1]}},
         "wind_pairs": [{"u": "UT_ZM", "v": "VT_ZM", "basis": "earth"},
@@ -716,7 +720,8 @@ def test_native_centroid_binds_real_support_separately_from_export_levels(tmp_pa
         region={"tracker": {"method": "pressure_centroid"}},
         products={"model_grid": True, "track": True})
     reads = []
-    original = H5NetCDFArrayWrapper.__getitem__
+    wrapper = H5NetCDFArrayWrapper if engine == "h5netcdf" else NetCDF4ArrayWrapper
+    original = wrapper.__getitem__
 
     def selected(array, key):
         if array.variable_name in {"PABST", "UT_ZM", "VT_ZM", "UM10", "VM10", "MSLP"}:
@@ -726,7 +731,7 @@ def test_native_centroid_binds_real_support_separately_from_export_levels(tmp_pa
         return original(array, key)
 
     with monkeypatch.context() as guard:
-        guard.setattr(H5NetCDFArrayWrapper, "__getitem__", selected)
+        guard.setattr(wrapper, "__getitem__", selected)
         result = execute_simulation(conf)
     assert set(reads) == {(name, index) for name in (
         "PABST", "UT_ZM", "VT_ZM", "UM10", "VM10", "MSLP") for index in (0, 2)}

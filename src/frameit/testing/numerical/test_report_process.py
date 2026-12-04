@@ -17,7 +17,7 @@ from textual.worker import WorkerCancelled
 
 from frameit.cli import _collect_report
 from frameit.core.reports import PreflightResult, project_report
-from frameit.testing.numerical.test_validate_tui import _case, _text
+from frameit.testing.numerical.test_validate_tui import _case, _text, _without_cache_timestamp
 
 
 def _reported_check(root, config, *, progress, **options):
@@ -42,8 +42,9 @@ def test_isolated_checks_reuse_one_reader_and_keep_the_projection(tmp_path, capf
     progress, warnings = [], []
     try:
         for _ in range(2):
-            assert reader.read(lambda *event: progress.append(event), lambda: False,
-                               warnings.append) == expected
+            report = reader.read(lambda *event: progress.append(event), lambda: False,
+                                 warnings.append)
+            assert _without_cache_timestamp(report) == _without_cache_timestamp(expected)
         first, second = map(int, (tmp_path / "reader-pids").read_text().splitlines())
         assert first == second != os.getpid()
         assert warnings == ["metadata warning"] * 2

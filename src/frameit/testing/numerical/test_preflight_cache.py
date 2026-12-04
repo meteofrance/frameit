@@ -783,3 +783,15 @@ def test_cached_tracker_preparation_still_calculates_centres(tmp_path, monkeypat
     monkeypatch.setattr(tracker_core, "make_tracking_dataset", calculated)
     result = execute_simulation(configuration(raw))
     assert result.ok and result.tracking_complete and calculations
+
+
+def test_cached_parent_preserves_live_wind_preparation(cache_case):
+    validate(cache_case)
+    conf = configuration(cache_case)
+    pairs = [{"u": "U", "v": "V", "group": "level", "reference_frame": "earth"}]
+    conf.wind_pairs = deepcopy(pairs)
+    conf.tracking_var_aliases = {"u10m": "U10", "v10m": "V10"}
+    prepared, info = cache_store().restore_validation(conf)
+    assert prepared is not None and info["status"] == "reused"
+    assert conf.wind_pairs == pairs
+    assert conf.tracking_var_aliases == {"u10m": "U10", "v10m": "V10"}

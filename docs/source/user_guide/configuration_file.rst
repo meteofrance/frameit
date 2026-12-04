@@ -147,6 +147,9 @@ The run still loads configuration, checks file/format freshness, resolves curren
 resources and checks output permissions, ownership and overwrite protection. It opens
 inputs for computation and checks decoding, values and masks during execution.
 A valid cache is not proof of scientific validity or a guarantee of success.
+Restoration retains current caller-owned settings; source-local wind preparation
+is restored on the prepared source, not copied over a Python caller's parent
+wind declarations or aliases.
 
 In the validation JSON report, ``data.plan.validation_cache`` records whether a
 cache was saved or unavailable, with the artifact path when saved. Execution

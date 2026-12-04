@@ -24,8 +24,9 @@ _SETTINGS = (
     "file_type", "atm_model", "input_files", "fa_options",
     "name_time_dim", "name_vertical_dim", "name_lat_dim", "name_lon_dim",
     "name_latitude", "name_longitude", "tracking_source", "tracking_method",
-    "wind_pairs", "tracking_var_aliases",
 )
+# Source-local wind preparation must not replace caller-owned parent declarations.
+_CHILD_SETTINGS = (*_SETTINGS, "wind_pairs", "tracking_var_aliases")
 _PARAMETERS = (
     "request_plan", "input_inventory", "time_alignment", "region_alignment",
     "region_centres", "common_polar_target", "pressure_centroid_inputs",
@@ -191,18 +192,20 @@ def _fingerprint(conf):
             "runtime": _runtime_identity(conf, inputs=inputs), "inputs": inputs}
 
 
-def _state(conf):
-    return {"settings": {key: getattr(conf, key) for key in _SETTINGS},
+def _state(conf, *, child=False):
+    settings = _CHILD_SETTINGS if child else _SETTINGS
+    return {"settings": {key: getattr(conf, key) for key in settings},
             "parameters": {key: conf.simulation_parameter[key] for key in _PARAMETERS
                            if key in conf.simulation_parameter},
             "requests": conf.source_requests,
             "output_layouts": getattr(conf, "_bound_output_layouts", {})}
 
 
-def _attach(conf, state):
+def _attach(conf, state, *, child=False):
+    settings = _CHILD_SETTINGS if child else _SETTINGS
     if set(state) != {"settings", "parameters", "requests", "output_layouts"}:
         raise ValueError("Invalid prepared configuration state")
-    if set(state["settings"]) != set(_SETTINGS) or set(state["parameters"]) - set(_PARAMETERS):
+    if set(state["settings"]) != set(settings) or set(state["parameters"]) - set(_PARAMETERS):
         raise ValueError("Unexpected prepared settings")
     if set(state["requests"]) != set(conf.sources):
         raise ValueError("Prepared sources differ from the request")
@@ -256,7 +259,8 @@ def save_validation(ticket, conf, prepared):
         value = {"format": FORMAT, "key": ticket["key"],
                  "fingerprint": ticket["fingerprint"],
                  "validated_at": datetime.now(UTC).isoformat(),
-                 "parent": _state(conf), "children": {n: _state(c) for n, c in children.items()},
+                 "parent": _state(conf),
+                 "children": {n: _state(c, child=True) for n, c in children.items()},
                  "report": {k: v for k, v in report.items() if k not in {
                      "sources", "products", "common_polar_target", "execution_resources",
                      "configuration", "setting_sources", "layouts", "memory_estimate",
@@ -334,7 +338,7 @@ def restore_validation(conf, execution_options=None):
         if set(value["children"]) != set(children):
             raise ValueError("Cached child inventory differs")
         for name, child in children.items():
-            _attach(child, value["children"][name])
+            _attach(child, value["children"][name], child=True)
         plans = candidate.simulation_parameter["request_plan"]["sources"]
         # Restore the shared binding references the binder normally publishes.
         for name, child in children.items():
