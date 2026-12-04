@@ -701,10 +701,8 @@ def test_preceding_hour_uses_only_selected_evidenced_intervals(tmp_path, problem
 @pytest.mark.parametrize("engine", ["h5netcdf", "netcdf4"])
 def test_native_centroid_binds_real_support_separately_from_export_levels(
         tmp_path, monkeypatch, engine):
-    from xarray.backends.h5netcdf_ import H5NetCDFArrayWrapper
-    from xarray.backends.netCDF4_ import NetCDF4ArrayWrapper
-
     from frameit.testing.numerical.test_pressure_centroid_mnh import native_vortex
+    from frameit.testing.numerical.test_v3_netcdf_reads import _payload_reads
 
     ds, _ = native_vortex(n=81)
     ds = xr.concat([ds.isel(time=[0]), ds.isel(time=[0]).assign_coords(
@@ -719,22 +717,12 @@ def test_native_centroid_binds_real_support_separately_from_export_levels(
                        {"u": "UM10", "v": "VM10", "basis": "earth"}]}},
         region={"tracker": {"method": "pressure_centroid"}},
         products={"model_grid": True, "track": True})
-    reads = []
-    wrapper = H5NetCDFArrayWrapper if engine == "h5netcdf" else NetCDF4ArrayWrapper
-    original = wrapper.__getitem__
-
-    def selected(array, key):
-        if array.variable_name in {"PABST", "UT_ZM", "VT_ZM", "UM10", "VM10", "MSLP"}:
-            indices = np.atleast_1d(np.arange(array.shape[0])[key.tuple[0]]).tolist()
-            assert set(indices) <= {0, 2}
-            reads.extend((array.variable_name, index) for index in indices)
-        return original(array, key)
-
+    fields = {"PABST", "UT_ZM", "VT_ZM", "UM10", "VM10", "MSLP"}
     with monkeypatch.context() as guard:
-        guard.setattr(wrapper, "__getitem__", selected)
+        reads = _payload_reads(guard, [ds], fields)
         result = execute_simulation(conf)
-    assert set(reads) == {(name, index) for name in (
-        "PABST", "UT_ZM", "VT_ZM", "UM10", "VM10", "MSLP") for index in (0, 2)}
+    assert {(name, index) for name, positions in reads for index in positions["time"]} == {
+        (name, index) for name in fields for index in (0, 2)}
     binding = conf.source_requests["weather"]["binding"]
     exported = binding["products"]["model_grid"]["PABST"]["records"][0]
     internal = binding["dependencies"]["PABST"]["records"][0]
