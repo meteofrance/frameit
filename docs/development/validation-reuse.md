@@ -91,3 +91,34 @@ node environments or effective requests can deliberately cause a cache miss.
 The measurement script and raw JSON stay in the session's owned scratch space,
 not the package or published documentation. The workload and timed entry points
 above specify the comparison without requiring a private dataset.
+
+## Final software verification
+
+The complete suite on `811dff9` ran in Python 3.13 `frameit_env`, with an isolated
+cache and a one-hour timeout:
+
+```bash
+conda run --no-capture-output -n frameit_env env XDG_CACHE_HOME=/tmp/opencode/frameit-validation-reuse-suite3-cache python -u -m pytest -q --maxfail=1
+```
+
+Result: **3,946 passed, four subtests passed, one skipped**, 11,717 warnings,
+in **1,791.75 s**. The only skip requires the separately supplied frozen CI
+fixture in `test_grouped_requests.py`; native GRIB and FA cache regressions ran.
+Strict Sphinx, publication checks, the 23 publication-checker unit tests,
+full lint on new modules/tests and import/undefined-name lint on touched existing
+files passed. Four affected live preview pages matched the final strict build.
+Desktop and narrow-page inspection was agent review, not human acceptance.
+
+The subprocess CLI regression forbids repeated inventory decoding/binding and
+reopens its scalar output without importing FrameIt. Additional wind, coupled,
+shared-polar, prescribed-track and calendar cases check ordinary-reader values
+against known expectations in-process. The independent paired output comparison
+above is the scalar benchmark, not a paired subprocess comparison of every
+variant. No broader numerical or scientific qualification is claimed.
+
+The fresh code review's six Important findings were reproduced and fixed:
+object-array allocation bounds, effective ecCodes resource identity, matching
+cached/current products, revocation on read-only stores, binding-warning replay
+and untouched caller state after rejected restoration. Subsequent suite repairs
+also preserve caller-owned parent wind settings and use the shared physical
+read observer for both native NetCDF readers. No minor finding was deferred.
