@@ -14,9 +14,9 @@ sources:
     # Not auto-detected: confirm this declaration from source metadata or producer docs.
     wind_pairs:
       - {u: u10, v: v10, basis: earth}
-    # Preserve the selected Earth-relative, mass-point output representation.
+    # Preserve the selected Earth-relative output on the native AROME grid.
     transforms:
-      - {fields: [u10, v10], sampling: mass, basis: earth}
+      - {fields: [u10, v10], sampling: native, basis: earth}
 region:
   tracker:
     method: pressure_wind
