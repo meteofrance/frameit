@@ -282,6 +282,51 @@ def test_redirected_plan_directory_does_not_modify_external_files(cache_case, tm
     assert list(directory.iterdir()) == [target]
 
 
+@pytest.mark.parametrize("origin", ["yaml", "override", "default"])
+@pytest.mark.parametrize("operation", ["validate", "restore"])
+def test_preexisting_destination_link_preserves_external_plan(
+        cache_case, tmp_path, monkeypatch, origin, operation):
+    import yaml
+
+    from frameit.core.configuration import load_runtime
+    from frameit.core.preflight import collect_preflight
+    from frameit.core.settings_class import SimulationConfig
+
+    project, launch, outside = (tmp_path / name for name in ("project", "launch", "external"))
+    project.mkdir()
+    launch.mkdir()
+    monkeypatch.chdir(launch)
+    direct = deepcopy(cache_case)
+    direct["output"]["directory"] = str(outside)
+    saved = validate(direct).facts["validation_cache"]
+    target = Path(saved["path"])
+    before = target.read_bytes()
+
+    raw = deepcopy(cache_case)
+    raw["output"]["directory"] = "unused" if origin == "override" else "linked"
+    if origin == "default":
+        del raw["output"]
+    directory = (launch if origin == "override" else project) / (
+        "output" if origin == "default" else "linked")
+    directory.symlink_to(outside, target_is_directory=True)
+    request = project / "request.yaml"
+    request.write_text(yaml.safe_dump(raw))
+    conf = SimulationConfig(**load_runtime(
+        request, launch_dir=launch,
+        overrides={"output_directory": "./linked"} if origin == "override" else None))
+    assert conf.output_dir == outside
+
+    if operation == "validate":
+        result = collect_preflight(conf)
+        assert not result.errors, result.errors
+        info = result.facts["validation_cache"]
+    else:
+        prepared, info = cache_store().restore_validation(conf)
+        assert prepared is None
+    assert target.read_bytes() == before
+    assert info["status"] == ("unavailable" if operation == "validate" else "miss"), info
+
+
 def test_validation_is_always_fresh(cache_case, monkeypatch):
     from frameit.core import coupled
 

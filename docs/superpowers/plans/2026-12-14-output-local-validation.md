@@ -73,3 +73,15 @@ location; no new configuration key or migration command.
 - [ ] Review the complete diff and `git diff --check`; record focused verification
   results and the deferred full suite, then commit only task-related files on
   `develop`.
+
+## Final review follow-up
+
+The fresh review identified that configuration loading resolves pre-existing
+destination symlinks before the plan-directory guard sees them. Inspect the
+selected authored/default destination or CLI override using the existing request
+context and its path bases, without changing general configuration resolution.
+Add validation/restoration regressions with the link present before YAML loading;
+verify external plans remain unchanged. Observe RED → GREEN, rerun the focused
+checks and strict documentation build/publication check, inspect the updated
+configuration page, and commit the focused fix on `develop`. The full suite
+remains deferred.

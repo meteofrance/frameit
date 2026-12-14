@@ -172,8 +172,9 @@ Unsupported metadata or an
 entry exceeding the fixed safety limits is not cached. Decoded array buffers
 are limited to 512 MiB in total and the JSON manifest to 32 MiB; these limits
 concern metadata, not the size of the source datasets. Read-only plan stores
-disable reuse because validation clearance must remain revocable. A symlinked
-plan directory is not used.
+disable reuse because validation clearance must remain revocable. Plans are not
+saved or reused through a symlinked destination or ``preflight/`` directory,
+including links present before loading the YAML.
 
 Full ``validate`` always checks inputs freshly and replaces the same request's
 cache only on success. A failed or cancelled recheck revokes its previous

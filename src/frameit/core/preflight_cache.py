@@ -45,8 +45,20 @@ def _digest(value):
 
 
 def _cache_path(conf, key):
+    from frameit.core.configuration import DEFAULTS
+
     path = conf.output_dir / "preflight" / f"{key}.npz"
-    if any(directory.is_symlink() for directory in (conf.output_dir, path.parent)):
+    selected = conf.output_dir
+    context = conf.request_context
+    if (authored := context.get("authored_configuration")) is not None:
+        bases, overrides = context["path_bases"], context["overrides"]
+        # Configuration resolves symlinks; inspect the original selected path too.
+        if "output_directory" in overrides:
+            selected = Path(bases["launch_directory"]) / overrides["output_directory"]
+        else:
+            selected = Path(bases["configuration_directory"]) / authored.get("output", {}).get(
+                "directory", DEFAULTS["output"]["directory"])
+    if any(directory.is_symlink() for directory in (selected, conf.output_dir, path.parent)):
         raise ValueError("Validation plan directory contains a symlink")
     return path
 
