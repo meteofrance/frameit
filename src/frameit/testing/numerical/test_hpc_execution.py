@@ -31,6 +31,7 @@ from frameit.utils.atomic import atomic_output
 
 from .test_configuration_v2_1 import dataset, document
 
+
 def test_resource_limits_use_strictest_allocation_and_affinity(monkeypatch):
     monkeypatch.setattr(os, "cpu_count", lambda: 16)
     monkeypatch.setattr(os, "sched_getaffinity", lambda _: {0, 1, 2, 3})
@@ -392,7 +393,8 @@ def test_batch_overrides_validation_does_not_claim_output(tmp_path):
     assert plan["configuration"]["resources"]["synchronous_export"] is True
     assert plan["configuration"]["output"]["overwrite"] is False
     assert plan["plan"]["execution_resources"]["export_start_method"] is None
-    assert not destination.exists()
+    assert {path.name for path in destination.iterdir()} == {"preflight"}
+    assert list((destination / "preflight").glob("*.npz"))
 
 
 def test_cli_processing_failure_never_marks_completed(tmp_path):

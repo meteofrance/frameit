@@ -120,8 +120,11 @@ def test_analytical_tutorial_commands_keep_sparse_times_levels_and_source_bytes(
         raw["products"].pop("track")
     (tmp_path / "frameit.yaml").write_text(yaml.safe_dump(raw))
     run("-m", "frameit", "validate", "frameit.yaml", "--schema-only")
-    run("-m", "frameit", "validate", "frameit.yaml")
     assert not (tmp_path / "results").exists()
+    run("-m", "frameit", "validate", "frameit.yaml")
+    destination = tmp_path / "results/analytic-moving"
+    assert {path.name for path in destination.iterdir()} == {"preflight"}
+    assert list((destination / "preflight").glob("*.npz"))
     run("-m", "frameit", "run", "frameit.yaml")
     run("-m", "frameit", "status", "results/analytic-moving")
     run("-c", """
@@ -281,10 +284,12 @@ def test_exact_first_run_commands_and_fresh_ordinary_reader(tmp_path, tutorial_e
         path.write_text(yaml.safe_dump(raw))
     run("-m", "frameit", "inspect", "frameit.yaml")
     run("-m", "frameit", "validate", "--schema-only")
+    assert not (tmp_path / root).exists()
     run("-m", "frameit", "validate")
     plan = yaml.safe_load(run("-m", "frameit", "config", "show", "frameit.yaml", "--effective",
                               "--json"))
-    assert not (tmp_path / root).exists()
+    assert {path.name for path in (tmp_path / root).iterdir()} == {"preflight"}
+    assert list((tmp_path / root / "preflight").glob("*.npz"))
     assert set(plan["data"]["configuration"]["products"]) == {"model_grid"}
     run("-m", "frameit", "run")
     run("-m", "frameit", "status", f"./{root}")
@@ -345,11 +350,13 @@ def test_quick_start_commands_use_the_selected_mesonh_scalar(tmp_path):
     path.write_text(yaml.safe_dump(raw))
     run('inspect', 'region.yaml')
     run('validate', 'region.yaml', '--schema-only')
+    assert not (tmp_path / "output").exists()
     run('validate', 'region.yaml')
     assert yaml.safe_load(run('config', 'show', 'region.yaml'))['sources']['atmosphere'][
         'variables'] == {'2d': ['MSLP']}
     run('config', 'show', 'region.yaml', '--effective')
-    assert not (tmp_path / 'output').exists()
+    assert {path.name for path in (tmp_path / "output").iterdir()} == {"preflight"}
+    assert list((tmp_path / "output/preflight").glob("*.npz"))
     run('run', 'region.yaml')
     status = yaml.safe_load((tmp_path / 'output/run-status.yaml').read_text())
     assert status['state'] == 'completed' and status['tracking_complete']
