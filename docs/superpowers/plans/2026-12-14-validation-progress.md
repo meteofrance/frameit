@@ -87,12 +87,15 @@ troubleshooting guidance; record verification in this plan or development notes.
 - [x] Build strict HTML in a new preview iteration, run publication/checker
   tests, and inspect affected pages plus a real terminal capture in the live GUI
   at desktop and narrow widths. Retain the loopback preview for feedback.
-- [ ] Run `conda run --no-capture-output -n frameit_env env PYTHONPATH="$PWD/src"
+- [x] Run `conda run --no-capture-output -n frameit_env env PYTHONPATH="$PWD/src"
   python -m pytest -q` with at least 3,600,000 ms; use the approved frozen
   fixture when available. Diagnose/fix failures and rerun the full suite.
-- [ ] Review the complete diff, scientific-read contract and git status.
-  Commit the verified implementation/docs, fast-forward clean local `develop`
-  to the tested result, and push only `develop` without force.
+- [x] Review the complete diff, scientific-read contract and git status;
+  commit the verified implementation/docs.
+
+Integration handover: fast-forward clean local `develop` to the verified result
+and push only `develop` without force. Report the resulting commit and confirmed
+remote state in the session handover.
 
 ## Execution record
 
@@ -131,5 +134,39 @@ troubleshooting guidance; record verification in this plan or development notes.
   count-only updates remain throttled, and queued detailed UI messages coalesce
   only within the same active worker. Legacy/Inspect messages do not coalesce.
 - The review fix and all eight failing cases passed in a 126-test focused run.
-  Final whole-suite rerun remains pending. The maintainer requested stopping
-  the preview server; it was stopped and will not be restarted.
+  The maintainer requested stopping the preview server; it was stopped and will
+  not be restarted.
+
+## Final verification
+
+- Runtime/test revision: `e8ac6a5`. Full suite in Python 3.13.18, `frameit_env`,
+  with the verified nine-file frozen CI fixture, an isolated user cache, one
+  native/BLAS thread and a 7,200,000 ms timeout:
+  `python -m pytest -q --tb=short` → **4,021 passed, four subtests passed,
+  11,750 warnings in 2,053.09 s (34 min 13 s)**. No tests failed.
+- The remaining warnings include existing NumPy/netCDF4/xarray compatibility
+  and deprecation messages and deliberately malformed-fixture warnings. They
+  were not suppressed or treated as scientific validation.
+- The single fresh whole-change review found no Critical or Minor issues.
+  Its Important filename-publication issue was reproduced RED→GREEN and fixed
+  in `e8ac6a5`; the full rerun above includes that fix.
+- Strict Sphinx HTML, publication-boundary checks and touched-file Ruff F/I
+  checks passed. The affected HTML in `validation-progress-04` was byte-identical
+  to the live-inspected `validation-progress-02` pages.
+- Local and remote `develop` are ancestors of the verified result; the primary
+  checkout was clean before integration. Cache commits `cd7cc0c`/`0f272ae` and
+  remote starter fix `1a5e40c` remain in the combined history.
+- Final record-only changes do not change runtime code, tests, configuration,
+  scientific outputs, dependencies or published pages.
+
+## Review rulings and remaining limits
+
+- Production ETA accuracy was not measured against the large archive because
+  no production read was authorized. Matched history remains an estimate and
+  may be inaccurate when storage performance changes.
+- Native-reader cancellation latency retains the existing contract: a read may
+  finish before cancellation takes effect, so Ctrl+C can still wait.
+- This work checks numerical/read-contract regressions, not independent
+  scientific qualification of unchanged methods. Researchers still need to
+  judge their scientific applicability.
+- No review minors were deferred.
