@@ -175,12 +175,37 @@ def test_every_advertised_command_is_minimal_and_commented(tmp_path, monkeypatch
         assert raw["region"]["center"] == {"latitude": -20., "longitude": 60.}
     if "sources.atmosphere.transforms" in expected:
         fields = ["u10", "v10"] if model == "arome" else ["UM10", "VM10"]
+        sampling = "native" if model == "arome" else "mass"
         assert raw["sources"]["atmosphere"]["transforms"] == [
-            {"fields": fields, "sampling": "mass", "basis": "earth"}]
+            {"fields": fields, "sampling": sampling, "basis": "earth"}]
     for comment in ("relative", "full widths", "polar", *comments):
         assert comment.lower() in "\n".join(line for line in text.splitlines() if line.lstrip().startswith("#")).lower()
     if workflow in NAMED and (method == "fixed_box" or method == "pressure_wind" and "--coupling" not in command):
         assert raw["run"]["name"] == workflow
+
+
+def test_arome_pressure_wind_starter_validates_grib(tmp_path, monkeypatch):
+    from frameit.core.preflight import collect_preflight
+    from frameit.testing.numerical.test_multifield_vortex import vortex, write_grib
+
+    pytest.importorskip("eccodes")
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "cache"))
+    data = tmp_path / "data"
+    data.mkdir()
+    scene, _ = vortex(model="arome", n=41)
+    write_grib(data / "vortex.grib", scene)
+    path = write_template("arome", tmp_path / "frameit.yaml")
+    preview = collect_preflight(path)
+    assert not preview.errors, [error.message for error in preview.errors]
+    binding = preview.facts["sources"]["atmosphere"]["field_binding"]
+    assert binding["status"] == "bound"
+    fields = binding["products"]["model_grid"]
+    assert set(fields) == {"u10", "v10", "prmsl"}
+    for name in ("u10", "v10"):
+        representations = fields[name]["representations"]
+        assert representations
+        assert all(r["sampling"] == "native" and r["basis"] == "earth"
+                   for r in representations)
 
 
 @pytest.mark.parametrize("method", ["mslp_centroid", "mvc"])

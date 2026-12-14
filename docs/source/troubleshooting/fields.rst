@@ -204,6 +204,12 @@ Read the operation, field and reason in the validation report.
 Check the method's required inputs, grid and levels against
 ``frameit inspect frameit.yaml --cli``. Remove the operation only if you
 do not need it. Do not change the field's meaning to make it fit.
+
+If AROME reports that mass sampling is unsupported for ``u10`` or ``v10``,
+change ``sampling: mass`` to ``sampling: native`` in
+``sources.<id>.transforms``. Keep ``basis: earth`` if you want Earth-relative
+output and verify the source wind-pair declaration. See :ref:`config-transforms`.
+
 Run ``frameit validate frameit.yaml --json`` and check the operation's
 binding under ``data.plan.sources.<id>.field_binding``.
 

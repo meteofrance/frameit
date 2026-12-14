@@ -582,6 +582,8 @@ rotate exported values. See :ref:`wind-grid-contract` for numerical conventions.
 
 Source ``transforms`` target explicit ``fields``. Select ``sampling: native |
 mass``, ``basis: native | earth`` and/or compatible ``units`` conversions.
+Use ``sampling: native`` for AROME, including Earth-relative 10-m wind output.
+Mass remapping is available for admitted Meso-NH fields and CROCO currents.
 Mass points are model cell centres, not fixed physical heights.
 Control W separately from U/V. Remapping changes sample locations, not the
 physical quantity; pressure vertical velocity remains pressure vertical velocity.
