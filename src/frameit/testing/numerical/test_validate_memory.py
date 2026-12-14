@@ -63,7 +63,7 @@ def test_validate_formats_a_metadata_only_estimate(tmp_path, monkeypatch, capsys
     assert plan["inputs"]["weather"]["largest_input_block_bytes"] == 9 * 9 * 8
     for phrase in ("Estimated peak RSS", "Estimated median RSS", "Recommended allocation"):
         assert phrase in render_projection(report)
-    assert not (tmp_path / "out").exists()
+    assert not (tmp_path / "out" / "products").exists()
 
 
 def test_read_blocks_use_selected_levels_decoded_dtype_and_requested_chunks(tmp_path):

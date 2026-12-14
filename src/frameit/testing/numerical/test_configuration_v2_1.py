@@ -649,7 +649,7 @@ def test_cli_validation_options_and_no_products(tmp_path, capsys):
     assert plan["configuration"]["sources"]["atmosphere"]["format"] == "netcdf"
     assert plan["origins"]["output.writer.compression.level"] == "yaml"
     assert plan["origins"]["resources.cpus"] == "cli"
-    assert not (tmp_path / "output").exists()
+    assert not (tmp_path / "output" / "products").exists()
 
 
 def test_cli_yaml_precedence_and_optional_config(tmp_path):

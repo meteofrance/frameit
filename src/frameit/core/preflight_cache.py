@@ -44,11 +44,11 @@ def _digest(value):
     return hashlib.sha256(_metadata_json(value).encode()).hexdigest()
 
 
-def _cache_path(key):
-    root = Path(os.environ.get("XDG_CACHE_HOME", ""))
-    if not root.is_absolute():
-        root = Path.home() / ".cache"
-    return root / "frameit" / "preflight" / f"{key}.npz"
+def _cache_path(conf, key):
+    path = conf.output_dir / "preflight" / f"{key}.npz"
+    if any(directory.is_symlink() for directory in (conf.output_dir, path.parent)):
+        raise ValueError("Validation plan directory contains a symlink")
+    return path
 
 
 def _implementation_digest():
@@ -220,7 +220,7 @@ def begin_validation(conf):
     """Capture input identity before fresh binding and revoke earlier clearance."""
     try:
         key = _digest(conf.yaml_config)
-        path = _cache_path(key)
+        path = _cache_path(conf, key)
         if path.is_symlink() or path.exists():
             path.unlink()
         return {"key": key, "path": path, "fingerprint": _fingerprint(conf)}
@@ -265,7 +265,7 @@ def save_validation(ticket, conf, prepared):
                      "sources", "products", "common_polar_target", "execution_resources",
                      "configuration", "setting_sources", "layouts", "memory_estimate",
                      "validation_cache"}}}
-        path = ticket["path"]
+        path = _cache_path(conf, ticket["key"])
         path.parent.mkdir(parents=True, mode=0o700, exist_ok=True)
         fd, temporary = tempfile.mkstemp(prefix=".preparing-", dir=path.parent)
         try:
@@ -299,7 +299,7 @@ def restore_validation(conf, execution_options=None):
 
     try:
         key = _digest(conf.yaml_config)
-        path = _cache_path(key)
+        path = _cache_path(conf, key)
         if path.is_symlink():
             raise ValueError("Cache artifact is a symlink")
         if not path.parent.is_dir() or not os.access(path.parent, os.W_OK | os.X_OK):

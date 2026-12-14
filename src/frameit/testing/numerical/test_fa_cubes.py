@@ -198,7 +198,7 @@ def test_native_cube_export_indices_coefficients_masks_and_sparse_decodes(
     checked = collect_preflight(conf)
     assert not checked.errors, checked.errors
     preview = checked.facts
-    assert not conf.output_dir.exists()
+    assert not (conf.output_dir / "products").exists()
     source = preview["sources"]["atmosphere"]
     selected = source["requests"]["binding"]["products"]["model_grid"]["level.temperature"]
     assert selected["records"][0]["vertical"]["source_native_indices"] == [2, 0]

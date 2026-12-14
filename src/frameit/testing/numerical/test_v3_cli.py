@@ -73,7 +73,7 @@ def test_same_yaml_inspection_validation_and_authored_effective_views(
     effective = envelope(out, "config show --effective")["data"]
     assert effective["configuration"]["output"]["writer"]["engine"] == "netcdf4"
     assert effective["origins"]["output.writer.engine"] == "default"
-    assert path.read_bytes() == original and not (tmp_path / "out").exists()
+    assert path.read_bytes() == original and not (tmp_path / "out" / "products").exists()
 
 
 def test_unfinished_inspection_uses_shared_selector_and_never_binds(tmp_path, monkeypatch, capsys):
@@ -114,7 +114,12 @@ def test_operational_flags_use_original_path_bases_and_origins(
     assert conf["output"]["overwrite"] is True and conf["logging"]["level"] == "ERROR"
     for key in ("output.directory", "output.overwrite", "resources.cpus", "logging.level"):
         assert data["origins"][key] == "cli"
-    assert not (launch / "attempt").exists()
+    if command[0] == "validate":
+        saved = data["plan"]["validation_cache"]
+        assert saved["status"] == "saved"
+        assert Path(saved["path"]).parent == launch / "attempt" / "preflight"
+    else:
+        assert not (launch / "attempt").exists()
     code, out, _ = invoke(capsys, *command, path, *flags, "--json", "--no-overwrite")
     assert code == 0
     data = envelope(out, "config show --effective" if flags else "validate")["data"]

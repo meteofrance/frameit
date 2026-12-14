@@ -90,7 +90,7 @@ def test_validated_lookup_resolves_required_units_without_a_yaml_declaration(
     text = render_projection(report)
     assert "Metadata catalogue 0.2.1" in text and "units=K" in text
     assert (path.read_bytes(), request.read_bytes()) == before
-    assert not (tmp_path / "out").exists()
+    assert not (tmp_path / "out" / "products").exists()
 
     # Execution must retain applied evidence and warnings on a fresh bind or cache hit.
     run = execute_simulation(SimulationConfig.from_yaml_with_model_preset(request))

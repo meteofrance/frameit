@@ -964,7 +964,7 @@ def test_common_polar_dtype_check_ignores_an_unassociated_record(tmp_path, unsam
     report = json.loads(completed.stdout)
     assert completed.returncode == 0, report["errors"]
     conf = SimulationConfig.from_yaml_with_model_preset(document)
-    assert not conf.output_dir.exists()
+    assert not (conf.output_dir / "products").exists()
     result = execute_simulation(conf)
     product = next(p for p in result.products if p["source"] == "water")
     with xr.open_dataset(product["path"]) as saved:

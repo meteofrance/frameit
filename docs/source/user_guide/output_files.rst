@@ -144,6 +144,11 @@ because they look old. See :doc:`/getting_started/hpc` for ownership and retries
 GRIB indexes stay in ``cache/``, with names distinguishing paths/index keys,
 never beside inputs. Meso-NH processing caches stay in memory.
 
+Full validation saves prepared plans in ``preflight/`` under the configured
+destination, creating those directories as needed before the first run.
+This does not create scientific products or indicate that execution has started.
+See :ref:`validation-reuse` for reuse checks and persistence failures.
+
 .. figure:: ../_static/figures/status-provenance.svg
    :target: ../_static/figures/status-provenance.svg
    :width: 540px
@@ -217,6 +222,7 @@ The run layout under ``output.directory`` is::
 
     <output_dir>/
         cache/       # GRIB index files, when needed
+        preflight/   # Prepared plans saved by full validation
         products/    # Requested source/product .nc files or .zarr stores
         records/trajectory.nc  # Exact centres, present when the run has centres
         logs/        # Simulation logs

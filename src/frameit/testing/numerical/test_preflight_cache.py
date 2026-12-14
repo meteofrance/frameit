@@ -189,7 +189,10 @@ def test_validate_then_run_skips_binding(cache_case, monkeypatch):
     validated = validate(cache_case)
     info = validated.facts["validation_cache"]
     assert info["status"] == "saved", info
-    assert not Path(cache_case["output"]["directory"]).exists()
+    root = Path(cache_case["output"]["directory"])
+    assert Path(info["path"]) == root / "preflight" / f"{info['key']}.npz"
+    assert {path.name for path in root.iterdir()} == {"preflight"}
+    assert not (Path(os.environ["XDG_CACHE_HOME"]) / "frameit" / "preflight").exists()
 
     def forbidden(*args, **kwargs):
         pytest.fail("execution repeated source inventory/binding after full validation")
@@ -206,6 +209,77 @@ def test_validate_then_run_skips_binding(cache_case, monkeypatch):
     provenance = yaml.safe_load((conf.output_dir / "run-provenance.yaml").read_text())
     assert provenance["validation_cache"]["status"] == "reused"
     assert "path" not in provenance["validation_cache"]
+
+
+def test_validation_reuse_does_not_depend_on_home_cache(cache_case, tmp_path, monkeypatch):
+    occupied = tmp_path / "not-a-cache-directory"
+    occupied.write_text("unavailable home cache")
+    monkeypatch.setenv("XDG_CACHE_HOME", str(occupied))
+    result = validate(cache_case)
+    assert result.facts["validation_cache"]["status"] == "saved"
+    monkeypatch.setenv("XDG_CACHE_HOME", str(tmp_path / "another-home-cache"))
+    prepared, info = cache_store().restore_validation(configuration(cache_case))
+    assert prepared is not None and info["status"] == "reused", info
+    assert occupied.read_text() == "unavailable home cache"
+
+
+def test_legacy_home_plan_is_neither_reused_nor_removed(cache_case):
+    result = validate(cache_case)
+    info = result.facts["validation_cache"]
+    path = Path(info["path"])
+    legacy = Path(os.environ["XDG_CACHE_HOME"]) / "frameit" / "preflight" / path.name
+    legacy.parent.mkdir(parents=True, exist_ok=True)
+    path.rename(legacy)
+    before = legacy.read_bytes()
+    prepared, restored = cache_store().restore_validation(configuration(cache_case))
+    assert prepared is None and restored["status"] == "miss"
+    refreshed = validate(cache_case).facts["validation_cache"]
+    assert refreshed["status"] == "saved" and Path(refreshed["path"]).is_file()
+    assert legacy.read_bytes() == before
+
+
+def test_relative_yaml_destination_keeps_plan_beside_outputs(cache_case, tmp_path, monkeypatch):
+    import yaml
+
+    from frameit.core.preflight import collect_preflight
+
+    request = tmp_path / "project" / "request.yaml"
+    request.parent.mkdir()
+    cache_case["output"]["directory"] = "results"
+    request.write_text(yaml.safe_dump(cache_case))
+    monkeypatch.chdir(tmp_path)
+    result = collect_preflight(request)
+    assert not result.errors, result.errors
+    info = result.facts["validation_cache"]
+    assert info["status"] == "saved", info
+    assert Path(info["path"]) == request.parent / "results" / "preflight" / f"{info['key']}.npz"
+    assert not (tmp_path / "results").exists()
+
+
+@pytest.mark.parametrize("redirect", ["output", "preflight"])
+def test_redirected_plan_directory_does_not_modify_external_files(cache_case, tmp_path, redirect):
+    from frameit.core.preflight import collect_preflight
+
+    conf = configuration(cache_case)
+    outside = tmp_path / "external"
+    outside.mkdir()
+    if redirect == "output":
+        directory = outside / "preflight"
+        directory.mkdir()
+        conf.output_dir.symlink_to(outside, target_is_directory=True)
+    else:
+        directory = outside
+        conf.output_dir.mkdir()
+        (conf.output_dir / "preflight").symlink_to(outside, target_is_directory=True)
+    target = directory / f"{cache_store()._digest(conf.yaml_config)}.npz"
+    target.write_bytes(b"external data, not a validation plan")
+    result = collect_preflight(conf)
+    assert not result.errors, result.errors
+    assert result.facts["validation_cache"]["status"] == "unavailable"
+    prepared, info = cache_store().restore_validation(conf)
+    assert prepared is None and info["status"] == "miss"
+    assert target.read_bytes() == b"external data, not a validation plan"
+    assert list(directory.iterdir()) == [target]
 
 
 def test_validation_is_always_fresh(cache_case, monkeypatch):
@@ -230,6 +304,7 @@ def test_validation_is_always_fresh(cache_case, monkeypatch):
 ])
 def test_nonfull_validation_never_publishes(cache_case, command, kwargs):
     validate(cache_case, command=command, **kwargs)
+    assert not Path(cache_case["output"]["directory"]).exists()
     assert not list(Path(os.environ["XDG_CACHE_HOME"]).glob("frameit/preflight/*"))
 
 
@@ -265,16 +340,15 @@ def test_cache_invalidation(cache_case, tmp_path, monkeypatch, change):
 
 
 @pytest.mark.parametrize("broken", ["corrupt", "unwritable", "incomplete"])
-def test_cache_failure_falls_back(cache_case, tmp_path, monkeypatch, broken):
+def test_cache_failure_falls_back(cache_case, tmp_path, broken):
     store = cache_store()
     result = validate(cache_case)
     path = Path(result.facts["validation_cache"]["path"])
     if broken == "corrupt":
         path.write_bytes(b"truncated")
     elif broken == "unwritable":
-        root = tmp_path / "not-a-directory"
-        root.write_text("occupied")
-        monkeypatch.setenv("XDG_CACHE_HOME", str(root))
+        path.parent.rename(tmp_path / "previous-plans")
+        path.parent.write_text("occupied")
     else:
         with path.open("wb") as stream:
             codec().write_archive(stream, {"format": 1, "prepared": {}})
@@ -313,7 +387,7 @@ def test_changed_inputs_during_validation_are_not_cached(cache_case, tmp_path, m
     monkeypatch.setattr(coupled, "bind_sources", changed)
     result = validate(cache_case)
     assert result.facts["validation_cache"]["status"] == "unavailable"
-    assert not list(Path(os.environ["XDG_CACHE_HOME"]).glob("frameit/preflight/*.npz"))
+    assert not list(Path(cache_case["output"]["directory"]).glob("preflight/*.npz"))
 
 
 def test_hit_uses_current_resources_and_permissions(cache_case, monkeypatch):
@@ -326,7 +400,7 @@ def test_hit_uses_current_resources_and_permissions(cache_case, monkeypatch):
     assert info["status"] == "reused", info
     assert prepared[0]["execution_resources"]["available_cpus"] == 2
     access = os.access
-    blocked = Path(cache_case["output"]["directory"]).parent
+    blocked = Path(cache_case["output"]["directory"])
     monkeypatch.setattr(os, "access", lambda path, mode: (
         False if Path(path) == blocked else access(path, mode)))
     prepared, info = store.restore_validation(configuration(cache_case))
@@ -446,12 +520,14 @@ def test_hit_rechecks_selected_reader(cache_case, monkeypatch):
     assert prepared is None and info["status"] == "miss"
 
 
-def test_cache_write_failure_does_not_fail_validation(cache_case, tmp_path, monkeypatch):
-    occupied = tmp_path / "occupied"
+def test_cache_write_failure_does_not_fail_validation(cache_case):
+    root = Path(cache_case["output"]["directory"])
+    root.mkdir()
+    occupied = root / "preflight"
     occupied.write_text("not a directory")
-    monkeypatch.setenv("XDG_CACHE_HOME", str(occupied))
     result = validate(cache_case)
     assert result.facts["validation_cache"]["status"] == "unavailable"
+    assert occupied.read_text() == "not a directory"
 
 
 def test_prescribed_track_change_invalidates_cache(tmp_path, monkeypatch):

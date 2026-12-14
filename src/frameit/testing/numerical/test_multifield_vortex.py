@@ -324,7 +324,7 @@ def test_track_loss_prefix_error_and_independent_netcdf_reader(tmp_path, monkeyp
     grid = VortexGrid(source.longitude.values, source.latitude.values,
                       conf.resolution, VortexOptions())
     assert grid.disk_supported((60., -20.), 1000.)
-    assert not conf.output_dir.exists()
+    assert not (conf.output_dir / "products").exists()
     import builtins
 
     original_import = builtins.__import__

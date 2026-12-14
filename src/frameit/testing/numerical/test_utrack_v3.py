@@ -152,7 +152,7 @@ def test_utrack_selected_850_and_track(tmp_path, monkeypatch, backend, fmt):
     preview = collect_preflight(raw)
     assert not preview.errors, [error.message for error in preview.errors]
     assert backend.loaded == []
-    assert not (tmp_path / "out").exists()
+    assert not (tmp_path / "out" / "products").exists()
     result = execute_simulation(SimulationConfig.from_mapping_with_model_preset(raw))
     assert backend.batches == [[4., 6.], [8.]]
     assert len(backend.loaded) == 1
@@ -208,7 +208,7 @@ def test_utrack_checks_each_winds_owning_file_metadata(tmp_path, backend, v_basi
     else:
         assert any("reference metadata" in e.message and "v10" in e.message
                    for e in report.errors), report.errors
-    assert backend.loaded == [] and not (tmp_path / "out").exists()
+    assert backend.loaded == [] and not (tmp_path / "out" / "products").exists()
 
 
 @pytest.mark.parametrize(("case", "message"), [

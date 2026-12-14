@@ -158,14 +158,22 @@ records the outcome and, on reuse, the key, format, validation time and fingerpr
 strategy. Cache failures do not replace scientific errors or fail an otherwise
 valid request: execution falls back to fresh preparation.
 
-Artifacts live under ``$XDG_CACHE_HOME/frameit/preflight`` when
-``XDG_CACHE_HOME`` is absolute, otherwise ``~/.cache/frameit/preflight``.
-They are disposable, private local metadata, not portable run records. Do not
-edit or share them as executable scientific plans. Unsupported metadata or an
+Artifacts live at ``<output.directory>/preflight/<request-key>.npz``. Full
+validation creates the destination and ``preflight/`` directory when saving,
+but does not create scientific products or execution-status records. ``run``
+reads plans only from this destination. ``XDG_CACHE_HOME`` does not select the
+plan location; older home-cache entries are ignored and left untouched.
+Run full validation again to prepare a plan in the configured destination.
+
+These are disposable, private prepared metadata, not portable run records.
+Keeping the plan with the outputs does not waive input, code or reader-environment
+freshness checks. Do not edit or share it as an executable scientific plan.
+Unsupported metadata or an
 entry exceeding the fixed safety limits is not cached. Decoded array buffers
 are limited to 512 MiB in total and the JSON manifest to 32 MiB; these limits
-concern metadata, not the size of the source datasets. Read-only cache stores
-disable reuse because validation clearance must remain revocable.
+concern metadata, not the size of the source datasets. Read-only plan stores
+disable reuse because validation clearance must remain revocable. A symlinked
+plan directory is not used.
 
 Full ``validate`` always checks inputs freshly and replaces the same request's
 cache only on success. A failed or cancelled recheck revokes its previous

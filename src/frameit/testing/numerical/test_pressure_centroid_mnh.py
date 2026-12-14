@@ -305,7 +305,7 @@ def test_mnh_end_to_end_output_reopens_without_frameit(tmp_path):
     inputs = conf.simulation_parameter["pressure_centroid_inputs"]
     assert inputs["pressure"] == "PABST"
     assert inputs["winds"] == ["UT_ZM", "VT_ZM"]
-    assert not conf.output_dir.exists()
+    assert not (conf.output_dir / "products").exists()
     result = execute_simulation(conf, ExecutionOptions(synchronous_export=True))
     assert result.ok
     track = next(Path(product["path"]) for product in result.products if product["role"] == "track")

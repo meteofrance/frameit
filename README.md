@@ -59,11 +59,12 @@ on its own for the sample-file terminal explorer; press `q` to leave it.
 Validation may also read required
 static support; requested field values are read during execution. See
 [Quick start](https://meteofrance.github.io/frameit/getting_started/quick_start.html) for CLI tips.
-Full validation saves a local prepared-plan cache. `run` reuses it when the
-request, input-file fingerprints, code and reader environment still match;
+Full validation saves a prepared plan under the configured output directory's
+`preflight/` folder. `run` reuses it when the request, input-file fingerprints,
+code and reader environment still match;
 otherwise it prepares the inputs normally. Runtime data and output-safety checks
 remain. See [validation reuse](https://meteofrance.github.io/frameit/user_guide/configuration_file.html#validation-reuse)
-for cache location, refresh and fingerprint limitations.
+for plan location, refresh and fingerprint limitations.
 
 `run` selects live terminal progress or timestamped batch logs automatically;
 use `--plain` to force text. The full attempt log is under `output.directory/logs/`

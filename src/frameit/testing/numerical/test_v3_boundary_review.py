@@ -467,7 +467,7 @@ def test_arome_tracker_binds_its_pressure_group_without_filtering_archive(
         assert source["fields"][support[name]["field_id"]]["group"] == "isobaric"
     assert {source["fields"][r["field_id"]]["group"] for r in source["record_inventory"]
             if r["name"] == "u"} >= {"isobaric", "heightAboveGround", "potentialVorticity"}
-    assert not (tmp_path / "out").exists()
+    assert not (tmp_path / "out" / "products").exists()
 
 
 def test_transformed_and_native_fields_share_unchanged_scalar_support_across_files(tmp_path):

@@ -172,7 +172,12 @@ def test_validation_tabs_show_only_supported_conclusions(tmp_path, mode):
         assert app.return_value == int(failed)
 
     asyncio.run(exercise())
-    assert path.read_bytes() == original and not (tmp_path / "output").exists()
+    assert path.read_bytes() == original
+    output = tmp_path / "output"
+    if failed or schema_only:
+        assert not output.exists()
+    else:
+        assert {entry.name for entry in output.iterdir()} == {"preflight"}
 
 
 def test_details_render_long_nested_yaml_lines_without_wrapping(tmp_path):

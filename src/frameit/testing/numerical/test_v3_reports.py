@@ -488,7 +488,7 @@ def test_only_selected_features_require_dependencies(tmp_path, monkeypatch):
     assert error["observed"] == {"module": "xesmf", "available": False}
     with pytest.raises(ValueError, match="xesmf"):
         prepare_sources(SimulationConfig.from_mapping_with_model_preset(raw))
-    assert not (tmp_path / "output").exists()
+    assert not (tmp_path / "output" / "products").exists()
 
 
 def test_offline_schema_only_never_opens_inputs_or_probes_optional_backends(tmp_path, monkeypatch):
@@ -624,7 +624,7 @@ def test_bound_polar_projection_remains_metadata_only_and_keeps_typed_plan(tmp_p
     record = result.facts["sources"]["atmosphere"]["records"][0]
     assert isinstance(record["time"], np.datetime64)
     assert result.conf.source_requests["atmosphere"]["binding"]["status"] == "bound"
-    assert not conf.output_dir.exists()
+    assert not (conf.output_dir / "products").exists()
 
 
 def test_projection_bounds_geometry_and_preserves_non_json_annotations(tmp_path):
@@ -795,10 +795,11 @@ def test_validation_progress_leaves_report_unchanged(tmp_path, monkeypatch, brok
     ]
     if broken:
         assert observed["status"] == "error" and "plan" not in stages
+        assert not (tmp_path / "output").exists()
     else:
         assert observed["status"] == "ok"
         assert stages.index("metadata") < stages.index("binding") < stages.index("plan")
-    assert not (tmp_path / "output").exists()
+    assert not (tmp_path / "output" / "products").exists()
 
     events.clear()
     schema = _collect_report(document, command="validate", schema_only=True, progress=observe)

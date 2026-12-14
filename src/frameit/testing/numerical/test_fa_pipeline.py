@@ -142,7 +142,7 @@ def test_coupled_netcdf_sources_do_not_need_fa_backend(tmp_path, monkeypatch):
     assert not checked.errors, checked.errors
     preview = checked.facts
     assert len(preview["planned_products"]) == 3
-    assert not conf.output_dir.exists()
+    assert not (conf.output_dir / "products").exists()
     result = execute_simulation(conf)
     assert result.ok and len(result.products) == 3
 
@@ -268,7 +268,7 @@ def test_netcdf_fa_two_grids_time_intersection_independent_reopening(tmp_path, s
     checked = collect_preflight(conf)
     assert not checked.errors, checked.errors
     assert len(conf.simulation_parameter["region_alignment"]["selected_times"]) == 1
-    assert not conf.output_dir.exists()
+    assert not (conf.output_dir / "products").exists()
     result = execute_simulation(conf)
     assert result.ok
     products = {p.get("source"): p["path"] for p in result.products if p["role"] == "model_grid"}
@@ -604,7 +604,7 @@ def test_primary_grib_epygram_surfex_native_exports(tmp_path, synchronous, monke
         checked = collect_preflight(conf)
     assert not checked.errors, checked.errors
     plan = checked.facts
-    assert not reads and not conf.output_dir.exists()
+    assert not reads and not (conf.output_dir / "products").exists()
     assert len(conf.simulation_parameter["region_alignment"]["selected_times"]) == 2 and (
         plan.get("common_polar_target") is None)
     assert "Source atmosphere" in caplog.text and "Source surface" in caplog.text
