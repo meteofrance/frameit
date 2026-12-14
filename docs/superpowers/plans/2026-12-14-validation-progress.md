@@ -1,0 +1,105 @@
+# Detailed Validation Progress Implementation Plan
+
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Explain every active validation phase with compact detail and honest step/overall ETAs.
+
+**Architecture:** Add scalar, context-local observations around existing work,
+leaving legacy observers and scientific calls intact. The report collector owns
+timing/history and sends bounded snapshots through the existing helper channel;
+Validate renders four lines, while Inspect retains its current behavior.
+
+**Tech Stack:** Python 3.13, standard-library contextvars/JSON, existing Textual,
+pytest and Sphinx.
+
+**Spec:** `docs/superpowers/specs/2026-12-14-validation-progress-design.md`
+
+## Global Constraints
+
+- Preserve the unpushed output-local cache commits and remote development work.
+- Use Python 3.13 in `frameit_env`.
+- Retain the four-argument preflight observer interface.
+- No extra scientific reads, methods, options, dependencies or product-schema changes.
+- Keep both ETA labels visible; unknown or stale work must not become a false forecast.
+- Run the full test suite with at least a one-hour timeout; commit and push `develop`.
+
+## Review Focus
+
+- A first-time or changed request must not reuse unrelated timing.
+- A long native read must expire estimates without pretending the job is healthy.
+- Cancellation, failed checks and malformed/symlinked history must preserve safety.
+- Metadata-only, tracker-only, transformed, coupled and optional-reader paths must report their actual work.
+- Long source/field/file labels and narrow terminals must not overflow or affect Inspect.
+
+## Task 1: Passive observations, timing and transport
+
+**Files:** create `src/frameit/utils/validation_progress.py` and
+`src/frameit/testing/numerical/test_validation_progress.py`; modify
+`src/frameit/report_check.py` and `test_report_process.py`.
+
+**Interfaces:** `validation_observer(callback)` installs a context-local scalar
+observer. `validation_progress(stage, source=None, completed=None, total=None,
+*, unit="", detail="", task="")`, `validation_detail(detail)` and
+`validation_items(stage, items, *, source=None, unit, task="", label=str)`
+report existing boundaries without materializing lazy inputs.
+`ValidationTracker` observes these events using an injected clock, produces
+scalar display snapshots, and loads/saves bounded matching timing history.
+`validation_history(conf, ticket)` connects the existing safe cache path and
+freshness fingerprint to that active tracker only.
+
+- [ ] Add failing tests for counted ETA, boundary resets, first-run estimating,
+  complete overall forecasts, mismatches, stalled work, malformed/oversized
+  history, cancellation and nonfatal read/write failures.
+- [ ] Run the new tests and confirm missing interfaces fail.
+- [ ] Implement the observation helpers/tracker and opt-in detailed collection
+  in `collect_projection`/`ReportProcess`; preserve default legacy transport.
+- [ ] Run the new tests and IPC regressions; confirm unchanged projected reports.
+
+## Task 2: Cover validation work and render compact feedback
+
+**Files:** modify `core/preflight.py`, `core/coupled.py`,
+`core/catalogue_diagnostics.py`, `core/preflight_cache.py`,
+`processing/requests.py`, `tracking/tracker_core.py`,
+`tracking/surface_pressure_inputs.py`, `tracking/pressure_centroid_inputs.py`,
+`report_tui.py`, `validate_tui.py` and focused tests.
+
+**Interfaces:** consume Task 1's optional helpers; legacy `progress(stage,
+source, checked, total)` stays unchanged. Detailed report messages add one
+optional scalar snapshot. Only `ValidationApp` opts into four-line rendering.
+
+- [ ] Add failing integration tests for phase coverage, per-time wind progress,
+  tracker samples, cache stages, no extra payload reads and cancellation.
+- [ ] Add a gated fake-clock UI test asserting both ETAs, actual counts,
+  last-progress age, stale text, revalidation reset and bounded narrow layout.
+- [ ] Instrument the existing loops/call boundaries, including preparation
+  before and after the scan, and the final cache/report work.
+- [ ] Render current detail, step/overall estimates and activity age in at most
+  four lines; reuse the current bar and retain Inspect's old display.
+- [ ] Run targeted progress/cache/report/Inspect tests and fix regressions.
+
+## Task 3: Documentation, combined full-suite verification and publication
+
+**Files:** update `docs/source/user_guide/configuration_file.rst` and relevant
+troubleshooting guidance; record verification in this plan or development notes.
+
+- [ ] Document counters, both ETA scopes, timing-history location/matching,
+  first-run/stale behavior and cancellation limits.
+- [ ] Build strict HTML in a new preview iteration, run publication/checker
+  tests, and inspect affected pages plus a real terminal capture in the live GUI
+  at desktop and narrow widths. Retain the loopback preview for feedback.
+- [ ] Run `conda run --no-capture-output -n frameit_env env PYTHONPATH="$PWD/src"
+  python -m pytest -q` with at least 3,600,000 ms; use the approved frozen
+  fixture when available. Diagnose/fix failures and rerun the full suite.
+- [ ] Review the complete diff, scientific-read contract and git status.
+  Commit the verified implementation/docs, fast-forward clean local `develop`
+  to the tested result, and push only `develop` without force.
+
+## Execution record
+
+- The maintainer explicitly approved implementation, fixes, full verification,
+  commits and push; execution continues inline without another routine approval.
+- Started from local `develop` at `0f272ae`; preserved its two unpushed cache
+  commits and merged remote starter fix `1a5e40c` as `e60f224`.
+- Baseline: 113 cache/report/UI tests and 89 template tests passed. Strict
+  Sphinx/publication checks passed; merged documentation was inspected in the
+  live GUI at desktop/320px widths. Full-suite verification remains pending.
