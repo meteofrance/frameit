@@ -16,6 +16,20 @@ from frameit.testing.numerical.test_validate_tui import _case, _text
 from frameit.validate_tui import ValidationApp
 
 
+def test_only_current_detailed_progress_can_replace_queued_updates():
+    from frameit.report_tui import _Progress
+
+    worker = object()
+    current = _Progress(worker, "metadata", "atm", 0, 3, 100., {"detail": "current.nc"})
+    previous = _Progress(worker, "metadata", "atm", 0, 3, 100., {"detail": "previous.nc"})
+    other_check = _Progress(object(), "metadata", "atm", 0, 3, 100., {})
+    legacy = _Progress(worker, "metadata", "atm", 0, 3, 100.)
+    assert current.can_replace(previous)
+    assert not current.can_replace(other_check)
+    assert not current.can_replace(legacy)
+    assert not legacy.can_replace(current)
+
+
 def test_logo_jumps_to_elapsed_phase_without_repainting_the_same_frame(tmp_path, monkeypatch):
     from frameit import report_motion
     from frameit.core.reports import PreflightResult
@@ -88,7 +102,12 @@ def test_busy_feedback_resizes_and_stops(tmp_path, app_type, command):
                 assert await asyncio.to_thread(scanning.wait, 5)
                 await pilot.pause()
                 assert bar.display and (bar.progress, bar.total) == (1, 4)
-                assert "atmosphere · 1 of 4 files checked" in _text(app, "#operation-context")
+                context = _text(app, "#operation-context")
+                if command == "validate":
+                    assert "1/4 files · atmosphere" in context
+                    assert "Step ETA" in context and "Overall ETA" in context
+                else:
+                    assert "atmosphere · 1 of 4 files checked" in context
                 finish.set()
                 await app.workers.wait_for_complete()
                 await pilot.pause()

@@ -243,6 +243,10 @@ class _Progress(Message):
     at: float
     snapshot: dict | None = None
 
+    def can_replace(self, message):
+        return (isinstance(message, _Progress) and self.worker is message.worker
+                and self.snapshot is not None and message.snapshot is not None)
+
 
 class _ThinThumb(ScrollBarRender):
     """Center the painted thumb without shrinking its mouse target."""

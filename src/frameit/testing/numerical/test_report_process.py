@@ -5,11 +5,13 @@ import os
 import signal
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import suppress
 from functools import partial
+from multiprocessing import get_context
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from threading import Barrier, Thread
+from threading import Barrier, Event, Thread
 from time import monotonic, sleep
 
 import pytest
@@ -255,3 +257,49 @@ def test_default_reader_retains_the_legacy_five_scalar_events():
         reader.close()
     assert [event[0] for event in events] == ["configuration", "report"]
     assert all(len(event) == 5 for event in events)
+
+
+def _gated_filenames(entered, release, *, progress):
+    from frameit.utils.validation_progress import validation_detail
+
+    progress("metadata", "atm", 0, 3)
+    for index, name in enumerate(("first.nc", "second.nc")):
+        if index:
+            progress("metadata", "atm", index, 3)
+        validation_detail(name)
+        entered[index].set()
+        assert release[index].wait(10), "test did not release the current read"
+    return PreflightResult("validate")
+
+
+def test_current_filename_reaches_the_ui_before_each_blocked_read():
+    from frameit.report_check import ReportProcess
+
+    context = get_context("spawn")
+    entered, release = ([context.Event() for _ in range(2)] for _ in range(2))
+    seen = {name: Event() for name in ("first.nc", "second.nc")}
+    snapshots = {}
+
+    def observe(*event):
+        if len(event) == 6 and event[5]["detail"] in {"first.nc", "second.nc"}:
+            name = event[5]["detail"]
+            snapshots[name] = event[5]
+            seen[name].set()
+
+    reader = ReportProcess(partial(_gated_filenames, entered, release), detailed=True)
+    try:
+        reader.start()
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            result = executor.submit(reader.read, observe, lambda: False, lambda _: None)
+            try:
+                for index, name in enumerate(("first.nc", "second.nc")):
+                    assert entered[index].wait(5)
+                    assert seen[name].wait(2), f"current blocked read did not display {name}"
+                    assert snapshots[name]["completed"] == index
+                    release[index].set()
+            finally:
+                for gate in release:
+                    gate.set()
+            assert result.result(timeout=5)["status"] == "ok"
+    finally:
+        reader.close()

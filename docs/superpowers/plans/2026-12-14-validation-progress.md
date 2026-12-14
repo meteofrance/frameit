@@ -119,3 +119,17 @@ troubleshooting guidance; record verification in this plan or development notes.
   full-suite execution will use it explicitly. No production archive was read.
 - Scientific calculations, field/level choices and product/report schemas are
   unchanged. A timing sidecar is optional local display metadata only.
+- First complete run: 4,011 passed, four subtests passed and eight failed in
+  2,037.05 s. Seven failures were old documentation/HPC assertions that full
+  validation could not create the destination; those now require only the
+  approved `preflight/` directory and a saved plan, while keeping schema-only
+  creation forbidden. The eighth was the old Validate counter wording; Inspect
+  retains that expectation.
+- The fresh review found one Important issue: throttling could suppress the
+  next filename immediately before a blocked read. A gated isolated-reader test
+  reproduced it RED→GREEN. Changed detail is now an immediate boundary;
+  count-only updates remain throttled, and queued detailed UI messages coalesce
+  only within the same active worker. Legacy/Inspect messages do not coalesce.
+- The review fix and all eight failing cases passed in a 126-test focused run.
+  Final whole-suite rerun remains pending. The maintainer requested stopping
+  the preview server; it was stopped and will not be restarted.
