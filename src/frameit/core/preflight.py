@@ -51,6 +51,7 @@ from frameit.processing.wind_reference import (
 )
 from frameit.utils.diagnostics import exception_code, tag_error
 from frameit.utils.units import UNITS, convert_units, unit_key
+from frameit.utils.validation_progress import validation_items, validation_progress
 
 
 def _metadata_id(prefix, value):
@@ -1072,6 +1073,8 @@ def inventory_source(conf, name, *, resources=None, progress=None,
     with (DatasetResources() if resources is None else nullcontext(resources)) as owned:
         for checked, entry in enumerate(entries, 1):
             path = Path(entry["path"])
+            validation_progress("metadata", name, checked - 1, len(entries),
+                                unit="files", detail=path.name)
             try:
                 declared_format = source.get("format") or ("fa" if "profile" in source else None)
                 fmt = infer_format([path], declared_format)
@@ -1152,6 +1155,7 @@ def inventory_source(conf, name, *, resources=None, progress=None,
                 errors.extend(diagnostics)
             if progress is not None:
                 progress("metadata", name, checked, len(entries))
+    validation_progress("selection", name, detail="Selecting records and dependencies")
     result = conf.simulation_parameter["request_plan"]["sources"][name]
     if sample_only:
         sample = entries[0] if entries else None
@@ -1436,8 +1440,9 @@ def inventory_source(conf, name, *, resources=None, progress=None,
         result["mnh_ztop"] = ztop
         result["mnh_ztop_required"] = bool(top_refs)
     if catalogue_advice is not None:
+        validation_progress("catalogue", name, detail="Resolving selected field metadata")
         catalogue_advice.capture(name, result, set().union(*required_ids.values()),
-                                 tracker=tracker_method)
+                                  tracker=tracker_method)
     if missing_altitude:
         result["missing_mnh_altitude_operands"] = missing_altitude
     else:
@@ -1456,7 +1461,9 @@ def inventory_source(conf, name, *, resources=None, progress=None,
         from frameit.processing.requests import sea_interpretation, source_field_metadata
 
         origins = {}
-        for record in selected:
+        for record in validation_items(
+                "field_metadata", selected, source=name, unit="records",
+                label=lambda record: record["name"] or "Unnamed record"):
             if not any(record["field_id"] in ids for ids in required_ids.values()):
                 continue
             field = fields[record["field_id"]]
@@ -1487,7 +1494,9 @@ def _available_source_selectors(source, *, sample_only=False):
     for index, record in enumerate(source["record_inventory"]):
         records_by_name.setdefault(record["name"], []).append((index, record))
     conflicts = {item["field_id"] for item in source["provider_conflicts"]}
-    for name, fields in by_name.items():
+    for name, fields in validation_items(
+            "selectors", by_name.items(), source=source.get("name"), unit="fields",
+            label=lambda item: item[0] or "Unnamed field"):
         if name is None:
             continue
         evidenced, sample_groups = [], {}
@@ -1740,7 +1749,9 @@ def bind_source(conf, name, *, representations=None, required_inputs=(), resourc
     if source["model"] == "croco" and source["format"] == "netcdf":
         from frameit.io.croco_utils import validate_bound_support
 
+        validation_progress("static_support", name, detail="Checking CROCO masks and geometry")
         validate_bound_support(source, binding, engine=conf.netcdf_engine, resources=resources)
+    validation_progress("binding", name, detail="Finalizing selected field bindings")
     source["field_binding"] = binding
     source["representation_grids"] = deepcopy(binding.get("representation_grids", {}))
     source["metadata_origins"]["field_metadata"] = {
@@ -1754,6 +1765,7 @@ def bind_source(conf, name, *, representations=None, required_inputs=(), resourc
     plan = conf.simulation_parameter["request_plan"]
     plan["warnings"] = list(dict.fromkeys([*plan["warnings"], *binding["warnings"]]))
     if binding["status"] == "bound":
+        validation_progress("outputs", name, detail="Preparing native product layout")
         _publish_source_binding(conf, name, binding, layout_for=layout_for)
     return binding
 
@@ -2446,6 +2458,7 @@ def collect_preflight(request, *, command="validate", schema_only=False, check_o
                 if command == "validate":
                     output_layouts = {name: child._bound_output_layouts
                                       for name, child in children.items()}
+            validation_progress("report", detail="Collecting validation findings")
             result = preflight_result(conf, result.facts, command=command)
     except (OSError, ValueError, ImportError) as exc:
         result.errors = exception_diagnostics(
@@ -2464,6 +2477,7 @@ def collect_preflight(request, *, command="validate", schema_only=False, check_o
     if command == "validate" and not schema_only and result.conf is not None:
         from frameit.core.memory_estimate import estimate_run_memory
 
+        validation_progress("memory", detail="Estimating selected workload memory")
         result.facts["memory_estimate"] = estimate_run_memory(
             result.facts if not result.errors else {}, output_layouts=output_layouts)
         if not result.errors and prepared is not None and result.conf.schema_version == 3:

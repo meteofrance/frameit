@@ -21,6 +21,7 @@ from frameit.core.reports import (
 from frameit.core.settings_class import SimulationConfig
 from frameit.io.loader import DatasetResources, discover_input_files
 from frameit.utils.diagnostics import format_message, tag_error
+from frameit.utils.validation_progress import validation_items, validation_progress
 
 log = logging.getLogger(__name__)
 
@@ -367,6 +368,7 @@ def _prepare_v3_regions(conf, children, plans):
     region = conf.yaml_config["region"]
     if not region:
         return
+    validation_progress("time", detail="Associating selected source times and centres")
     if ("center" in region and "width_km" not in region
             and set(conf.yaml_config["products"]) == {"model_grid"}):
         copies = [(request, set(request["exports"]["model_grid"]))
@@ -519,7 +521,8 @@ def _prepare_v3_regions(conf, children, plans):
         # Scalar tracker metadata has no geographical footprint.
         grids.update(r["grid_id"] for r in source["records"] if r["name"] in tracker_fields
                      and source["native_grids"][r["grid_id"]]["dimensions"])
-        for grid_id in grids:
+        for grid_id in validation_items("geometry", grids, source=name, unit="grids",
+                                       label=lambda grid_id: "Checking native grid"):
             if set(requests["exports"]) == {"polar"} and not tracker_fields:
                 binding = source.get("field_binding")
                 jobs = [job for job in (binding or {}).get("operation_plans", [])
@@ -531,7 +534,9 @@ def _prepare_v3_regions(conf, children, plans):
                     (record["time"], record, None) for record in source["records"]
                     if record["grid_id"] == grid_id]
                 facts_by_time = {}
-                for stamp, record, prepared_grid in samples:
+                for stamp, record, prepared_grid in validation_items(
+                        "geometry", samples, source=name, unit="samples",
+                        task=grid_id, label=lambda sample: str(sample[0])):
                     if stamp in facts_by_time:
                         continue
                     geometry, settings = _region_grid(
@@ -705,6 +710,7 @@ def _prepare_v3_sources(conf, *, check_output=True, execution_options=None, reso
 
     request_plan = conf.simulation_parameter["request_plan"]
     request_plan["warnings"] = []
+    validation_progress("dependencies", detail="Checking selected optional readers and methods")
     dependencies, errors = _required_dependencies(conf, execution_options)
     children, plans, types = {}, {}, {}
     deferred = []
@@ -771,6 +777,7 @@ def _prepare_v3_sources(conf, *, check_output=True, execution_options=None, reso
         if not destination.is_dir() or not os.access(destination, os.W_OK):
             raise tag_error(ValueError(f"Unwritable output destination: {conf.output_dir}"),
                             "E1803")
+    validation_progress("binding", detail="Preparing source metadata handoff")
     request_plan["sources"] = deepcopy(plans)
     from frameit.io.fa_contracts import FA_DEFAULT_RADIUS_M, FA_DEFAULT_RADIUS_ORIGIN
 
@@ -951,6 +958,7 @@ def _bind_sources(conf, *, check_output, execution_options, resources, progress,
                 *deferred])
         if progress is not None:
             progress("plan", None, None, None)
+        validation_progress("outputs", detail="Preparing selected product grids")
         participants = {name: child for name, child in children.items()
                         if "polar" in bindings[name]["products"]}
         if conf.polar_shared_target and participants:
@@ -978,7 +986,9 @@ def _bind_sources(conf, *, check_output, execution_options, resources, progress,
                 "verification": "pending_exact_output_coordinates"})
         _prepare_v3_regions(conf, children, plans)
         output_layouts = {}
-        for product in conf.simulation_parameter["request_plan"]["products"]:
+        for product in validation_items(
+                "outputs", conf.simulation_parameter["request_plan"]["products"], unit="products",
+                label=lambda product: product["product"]):
             kind = product["product"]
             if kind not in {"model_grid", "polar"}:
                 continue
@@ -1011,6 +1021,7 @@ def _bind_sources(conf, *, check_output, execution_options, resources, progress,
                     raise ValueError(
                         f"polar.{job['name']}: incompatible selected sample dimensions")
                 product["units"][job["name"]] = job["result_units"]
+        validation_progress("resources", detail="Checking output layouts and resource limits")
         resource_plan = describe_v3_resources(
             conf, plans, execution_options, output_layouts=output_layouts)
         for name, child in children.items():
@@ -1032,6 +1043,7 @@ def _bind_sources(conf, *, check_output, execution_options, resources, progress,
             plans[name]["field_binding"] = None
         conf.simulation_parameter.pop("common_polar_target", None)
         raise
+    validation_progress("binding", detail="Finalizing prepared source plans")
     for name, child in children.items():
         # Owned by the prepared child, not part of the report or provenance.
         child._bound_output_layouts = output_layouts.get(name, {})

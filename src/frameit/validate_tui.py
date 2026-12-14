@@ -170,11 +170,34 @@ class ValidationApp(ReportApp):
     LOG_CONTEXT = "validation"
     SIDEBAR = ("#finding-list", "#finding-scroll")
     BRANDED_REFRESH = True
+    DETAILED_PROGRESS = True
     STAGES = {
         **ReportApp.STAGES,
         "binding": "Checking selected fields and methods",
         "plan": "Checking planned outputs and resources",
         "report": "Preparing validation report",
+        "freshness": "Checking input and reader freshness",
+        "dependencies": "Checking selected dependencies",
+        "selection": "Selecting records and dependencies",
+        "catalogue": "Resolving catalogue metadata",
+        "field_metadata": "Checking selected field metadata",
+        "selectors": "Checking available field selections",
+        "tracker": "Checking tracker inputs",
+        "fields": "Binding native fields and dependencies",
+        "transform": "Preparing selected field methods",
+        "time": "Checking time associations",
+        "geometry": "Checking source geometry",
+        "outputs": "Checking planned outputs",
+        "resources": "Checking output layouts and resources",
+        "memory": "Estimating workload memory",
+        "cache_write": "Saving prepared validation plan",
+        "cache_verify": "Verifying prepared validation plan",
+        "cache_publish": "Finalizing prepared validation plan",
+        "polar": "Checking polar sampling support",
+        "implementation": "Checking FrameIt implementation",
+        "readers": "Checking selected reader environment",
+        "reader_resources": "Checking reader resources",
+        "static_support": "Checking required static support",
     }
     BINDINGS = [
         Binding("1", "view('overview')", "Overview"),
@@ -188,6 +211,9 @@ class ValidationApp(ReportApp):
         Binding("u", "show_changes", "Changes since previous report", show=False),
     ]
     CSS = ReportApp.CSS + """
+    Screen.starting #feedback-copy { max-width: 56; }
+    Screen.checking #status { height: 1; text-wrap: nowrap; text-overflow: ellipsis; }
+    #operation-context { height: 3; text-wrap: nowrap; text-overflow: ellipsis; }
     #summary { padding-top: 1; }
     #details-scroll Collapsible {
         width: auto;

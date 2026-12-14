@@ -64,7 +64,7 @@ def remaining_estimates(snapshot, now):
     complete = snapshot["total"] is not None and snapshot["completed"] == snapshot["total"]
     if step_at is not None and step_at <= now and not complete:
         stale = True
-    if overall_at is not None and overall_at <= now and not complete:
+    if overall_at is not None and overall_at <= now:
         stale = True
     step = (max(0, math.ceil(step_at - now)) if step_at is not None and not stale else None)
     overall = (max(0, math.ceil(overall_at - now))
@@ -135,7 +135,7 @@ class ValidationTracker:
         previous = self.history[len(self.steps) - 1] if self.history else None
         step_at, per_unit = None, None
         if completed is not None and total is not None and completed == total:
-            step_at = now
+            step_at = current["observed"]
         elif total is not None and observed >= 2 and measured > 0:
             per_unit = measured / observed
             step_at = current["observed"] + (total - completed) * per_unit
@@ -167,7 +167,8 @@ class ValidationTracker:
         self.history = []
         try:
             selected = self._safe_path()
-            fd = os.open(selected, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0))
+            fd = os.open(selected, os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0)
+                         | getattr(os, "O_NONBLOCK", 0))
             with os.fdopen(fd, "rb") as stream:
                 info = os.fstat(stream.fileno())
                 if not stat.S_ISREG(info.st_mode) or info.st_size > _MAX_HISTORY:

@@ -21,6 +21,7 @@ from frameit.processing.wind_reference import (
     validate_pair_frame,
 )
 from frameit.utils.units import convert_units, normalize_geography, unit_metadata
+from frameit.utils.validation_progress import validation_detail, validation_items
 
 HEIGHT_FORMULA = "z(n,k,j,i)=s(k)*(height-orog(j,i))/height+orog(j,i)"
 
@@ -218,10 +219,13 @@ def selected_mnh_metadata(source, conf, resources):
             names.update(field.get("dependencies", {}))
     records = [r for r in source["record_inventory"] if r["name"] in names]
     sequence = []
-    for stamp in source["selected_times"]:
+    for stamp in validation_items(
+            "tracker", source["selected_times"], source=conf.source_name, unit="times",
+            task=conf.tracking_method):
         selected = [r for r in records if r["time"] == stamp]
         parts, seen = [], set()
         for path in dict.fromkeys(r["locator"]["path"] for r in selected):
+            validation_detail(f"{conf.tracking_method} · {str(path).rsplit('/', 1)[-1]}")
             local = [r for r in selected if r["locator"]["path"] == path]
             variables = {r["name"] for r in local}
             if seen & variables:

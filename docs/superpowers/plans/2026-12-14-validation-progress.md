@@ -47,13 +47,13 @@ scalar display snapshots, and loads/saves bounded matching timing history.
 `validation_history(conf, ticket)` connects the existing safe cache path and
 freshness fingerprint to that active tracker only.
 
-- [ ] Add failing tests for counted ETA, boundary resets, first-run estimating,
+- [x] Add failing tests for counted ETA, boundary resets, first-run estimating,
   complete overall forecasts, mismatches, stalled work, malformed/oversized
   history, cancellation and nonfatal read/write failures.
-- [ ] Run the new tests and confirm missing interfaces fail.
-- [ ] Implement the observation helpers/tracker and opt-in detailed collection
+- [x] Run the new tests and confirm missing interfaces fail.
+- [x] Implement the observation helpers/tracker and opt-in detailed collection
   in `collect_projection`/`ReportProcess`; preserve default legacy transport.
-- [ ] Run the new tests and IPC regressions; confirm unchanged projected reports.
+- [x] Run the new tests and IPC regressions; confirm unchanged projected reports.
 
 ## Task 2: Cover validation work and render compact feedback
 
@@ -67,24 +67,24 @@ freshness fingerprint to that active tracker only.
 source, checked, total)` stays unchanged. Detailed report messages add one
 optional scalar snapshot. Only `ValidationApp` opts into four-line rendering.
 
-- [ ] Add failing integration tests for phase coverage, per-time wind progress,
+- [x] Add failing integration tests for phase coverage, per-time wind progress,
   tracker samples, cache stages, no extra payload reads and cancellation.
-- [ ] Add a gated fake-clock UI test asserting both ETAs, actual counts,
+- [x] Add a gated fake-clock UI test asserting both ETAs, actual counts,
   last-progress age, stale text, revalidation reset and bounded narrow layout.
-- [ ] Instrument the existing loops/call boundaries, including preparation
+- [x] Instrument the existing loops/call boundaries, including preparation
   before and after the scan, and the final cache/report work.
-- [ ] Render current detail, step/overall estimates and activity age in at most
+- [x] Render current detail, step/overall estimates and activity age in at most
   four lines; reuse the current bar and retain Inspect's old display.
-- [ ] Run targeted progress/cache/report/Inspect tests and fix regressions.
+- [x] Run targeted progress/cache/report/Inspect tests and fix regressions.
 
 ## Task 3: Documentation, combined full-suite verification and publication
 
 **Files:** update `docs/source/user_guide/configuration_file.rst` and relevant
 troubleshooting guidance; record verification in this plan or development notes.
 
-- [ ] Document counters, both ETA scopes, timing-history location/matching,
+- [x] Document counters, both ETA scopes, timing-history location/matching,
   first-run/stale behavior and cancellation limits.
-- [ ] Build strict HTML in a new preview iteration, run publication/checker
+- [x] Build strict HTML in a new preview iteration, run publication/checker
   tests, and inspect affected pages plus a real terminal capture in the live GUI
   at desktop and narrow widths. Retain the loopback preview for feedback.
 - [ ] Run `conda run --no-capture-output -n frameit_env env PYTHONPATH="$PWD/src"
@@ -103,3 +103,19 @@ troubleshooting guidance; record verification in this plan or development notes.
 - Baseline: 113 cache/report/UI tests and 89 template tests passed. Strict
   Sphinx/publication checks passed; merged documentation was inspected in the
   live GUI at desktop/320px widths. Full-suite verification remains pending.
+- Task 1: observer/timing/IPC RED→GREEN; 23 tests passed and strict touched-file
+  Ruff passed. Internal channel committed as `8f0fcb9`.
+- Task 2: 262 focused cache, report, Inspect, wind-grid/operation and surface
+  tracker tests passed (946 existing dependency deprecation warnings).
+  Additional RED→GREEN checks cover expired overall predictions, multiline and
+  duplicate detail, and nonblocking rejection of a FIFO timing file. The latest
+  progress/UI subset passed 20 tests.
+- Strict Sphinx and publication checks passed for preview iteration
+  `validation-progress-02`; publication checker tests passed 23 and documentation
+  navigation tests passed 14. Three affected pages were checked at desktop and
+  320px widths; actual Textual captures at 96×28 and 52×16 were shown in the live
+  GUI. Capture timings are illustrative, not a production performance claim.
+- The existing nine-file reduced CI fixture was verified against its checksums;
+  full-suite execution will use it explicitly. No production archive was read.
+- Scientific calculations, field/level choices and product/report schemas are
+  unchanged. A timing sidecar is optional local display metadata only.

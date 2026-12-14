@@ -252,11 +252,41 @@ returns status 130 unless another check produces a new report. Press ``?`` for
 shortcuts or ``p`` to send the configuration path to the terminal clipboard.
 Paste to verify delivery.
 
-The logo shows that a check is active. The progress bar counts files checked
-in the current source, not overall validation progress. Some stages have no
-known total. The ETA estimates only the current source's metadata scan.
-``Ctrl+C`` requests cancellation. A native
-read may need to finish before cancellation takes effect.
+The activity screen shows the current step, its source/field or shortened
+filename, completed checks, two ETA scopes, and time since observed progress.
+The step changes as validation checks input freshness, readers, file metadata,
+field selections, tracker inputs, transforms, time/geometry, output resources,
+the prepared-plan cache and the report. It shows only the current work, not a
+scrolling list. Long detail is shortened to keep four lines:
+
+.. code-block:: text
+
+   Preparing selected field methods
+   37/96 times · UT · atm
+   Step ETA ~02:10 · Overall ETA ~05:40
+   Elapsed 06:12 · Last progress 00:02 ago
+
+The bar and **Step ETA** describe the current counted step, not the whole
+validation. **Overall ETA** includes the remaining validation steps.
+Step estimates use completed checks; steps without a known total can use a
+previous matching duration. Overall estimates require timings from a previous
+successful comparable validation. A first-time request therefore shows
+``estimating`` rather than assuming that the file scan is the entire job.
+
+Successful interactive full validations save small scalar timing profiles as
+``<output.directory>/preflight/<request-key>.timing.json``. They are used only
+after the existing request/input/code/reader freshness identity matches;
+unexpected steps discard the overall forecast. Timing history does not grant
+execution clearance. Failed or cancelled checks do not replace it; missing,
+damaged or unwritable history affects estimates only. See :ref:`validation-reuse`
+for the separate prepared-plan archive and freshness limitations.
+
+An expired or stale estimate becomes ``unavailable`` while elapsed time and
+last-progress age continue updating. A moving logo or timer is not evidence
+that a native read is making progress. Narrow screens shorten labels and omit
+the logo before sacrificing status space; ``—`` means no usable estimate.
+``Ctrl+C`` requests cancellation. A native read may need to finish before
+cancellation takes effect.
 
 **Overview** summarizes the checked inputs, selection, time, region and planned
 outputs. It shows the run command when input checks pass and the first fix

@@ -25,6 +25,25 @@ still require execution. Check warnings
 separately. See
 `Read the validation report <../user_guide/configuration_file.html#read-the-validation-report>`_.
 
+.. _validation-is-quiet:
+
+Validation is taking time after the file scan
+---------------------------------------------
+
+The file counter covers the current source scan, not all of
+``frameit validate frameit.yaml``. Validation still checks selected fields,
+tracker inputs, transformations, geometry and outputs, then saves/verifies its
+prepared plan. Read the current step and field/file detail on the activity
+screen. A rising completed count shows observed progress; elapsed time alone
+does not.
+
+``Step ETA`` estimates the current step. ``Overall ETA`` also needs matching
+timings for the remaining work, so it can show ``estimating`` on a first run.
+``unavailable`` means an estimate expired or observations became stale, not
+proof that the process is stuck. Check the process or filesystem before
+restarting. ``Ctrl+C`` requests cancellation, but a native read can delay it.
+See `Terminal view <../user_guide/configuration_file.html#terminal-view>`_.
+
 .. _e1101:
 
 E1101: FrameIt could not read the YAML file

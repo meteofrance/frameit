@@ -18,6 +18,11 @@ from frameit.core.configuration import field_selection
 from frameit.processing.polar.metadata import preserve_coordinate_dependencies
 from frameit.utils.diagnostics import format_message, tag_error
 from frameit.utils.units import UNITS, convert_units, unit_key
+from frameit.utils.validation_progress import (
+    validation_detail,
+    validation_items,
+    validation_progress,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -1160,6 +1165,7 @@ def bind_source_operations(source, request, conf, *, representations=None, requi
                  if p not in {"transforms", "derived", "polar"}]
     native_source = {**source, "pending_operations": remaining,
                      "dependency_resolution": "pending_method_binding" if remaining else "declared"}
+    validation_progress("fields", source["name"], detail="Binding native fields and dependencies")
     binding = (bind_requests(native_source, native, representations=representations,
                              required_inputs=required_inputs)
                if (native["exports"] or required_inputs
@@ -1241,11 +1247,15 @@ def bind_source_operations(source, request, conf, *, representations=None, requi
                           magnitude_order="after_sampling_components" if (
                               operation["method"] == "wind_speed") else "not_applicable")
         binding["products"].setdefault(product, {})[name] = output
-        for context in sorted(contexts, key=str):
+        for context in validation_items(
+                "transform", sorted(contexts, key=str), source=source["name"], unit="times",
+                task=f"{product}:{name}", label=lambda context, name=name: f"{name} · {context[0]}"):
             records = {n: [r for _, r in candidates if _sample_context(r) == context]
                        for n, candidates in by_name.items()}
             if any(not sequence for sequence in records.values()):
                 raise ValueError(f"{name}: missing input support at selected time/cycle {context}")
+            path = next(iter(records.values()))[0]["locator"]["path"]
+            validation_detail(f"{name} · {Path(path).name}")
             geometry = _operation_geometry(
                 source, records, operation, conf,
                 wind_pair=(inputs["u"], inputs["v"]) if {"u", "v"} <= inputs.keys() else ())
@@ -1299,6 +1309,7 @@ def bind_source_operations(source, request, conf, *, representations=None, requi
                         f"{name}: 3d derived inputs prescribe different level selectors; "
                         "use one common selector in their source groups")
             prepared = dict(probes)
+            validation_detail(f"{name} · checking sample locations")
             if croco:
                 from frameit.io.croco_utils import _validate_faces, _velocity
 
@@ -1397,6 +1408,7 @@ def bind_source_operations(source, request, conf, *, representations=None, requi
                 dim: result[dim] for dim in result.dims if dim in result.coords})
             coordinate = ("angle" if croco else
                           ((pair or {}).get("rotation") or {}).get("coordinate"))
+            validation_detail(f"{name} · checking destination grid")
             destination = _grid_from_geometry(
                 result_geometry, result.sizes, rotation_coordinate=coordinate)
             grid_id = (records[anchor][0]["grid_id"]
@@ -1561,6 +1573,7 @@ def bind_source_operations(source, request, conf, *, representations=None, requi
     if "polar" in exports:
         from frameit.processing.polar.sampling import bind_polar_plan
 
+        validation_progress("polar", source["name"], detail="Checking selected polar sampling")
         bind_polar_plan(source, request, binding, conf)
     binding["warnings"] = list(dict.fromkeys(binding["warnings"]))
     binding["deferred_checks"] = list(dict.fromkeys(binding["deferred_checks"]))
@@ -1703,6 +1716,7 @@ def bind_requests(source, request, *, representations=None, required_inputs=()):
               for r in source["records"]}
     while pending:
         name = pending.pop(0)
+        validation_detail(f"Binding {name}")
         if name in resolved:
             continue
         candidates = field_candidates(source, request, name, records_by_name)

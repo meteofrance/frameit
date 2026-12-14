@@ -1,5 +1,7 @@
 """Bind the surface trackers to selected, physically compatible NetCDF samples."""
 
+from pathlib import Path
+
 import xarray as xr
 
 from frameit.core.configuration import field_selection
@@ -10,6 +12,7 @@ from frameit.processing.wind_reference import (
     wind_frame_override,
 )
 from frameit.utils.units import convert_units, unit_key, unit_metadata, validity_limits
+from frameit.utils.validation_progress import validation_items
 
 from .tracker_core import _tracker_horizontal_identity, _utrack_vertical_label
 
@@ -132,7 +135,11 @@ def resolve_surface_tracker_support(conf, source, resources):
         field = source["fields"][next(iter(identities))]
         if name == pressure:
             reference_grid_id = records[0]["grid_id"]
-        for record in records:
+        for record in validation_items(
+                "tracker", records, source=conf.source_name, unit="samples",
+                task=f"{method}:{name}",
+                label=lambda record, name=name: (
+                    f"{method} · {name} · {Path(record['locator']['path']).name}")):
             locator = record["locator"]
             path = locator["path"]
             owner = resources.open_netcdf(path, engine=conf.netcdf_engine)

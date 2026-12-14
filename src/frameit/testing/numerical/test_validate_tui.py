@@ -405,7 +405,7 @@ def test_live_scan_and_reload(tmp_path, monkeypatch):
         app = validate_tui.ValidationApp(path, gated)
         async with app.run_test(size=(52, 16)) as pilot:
             try:
-                for index, expected in enumerate(("0 of 6", "2 of 6", "0 of 1", "planned outputs")):
+                for index, expected in enumerate(("0/6", "2/6", "0/1", "planned outputs")):
                     assert await asyncio.to_thread(ready[index].wait, 5)
                     await pilot.pause()
                     assert not app.query_one("Footer").display
@@ -414,13 +414,15 @@ def test_live_scan_and_reload(tmp_path, monkeypatch):
                     status = _text(app, "#status")
                     context = _text(app, "#operation-context")
                     assert expected in (status if index == 3 else context)
-                    assert ("ETA ~00:08" in context) if index == 1 else ("ETA" not in context)
+                    assert "Overall ETA estimating" in context
+                    assert ("Step ETA ~00:08" in context) if index == 1 else (
+                        "Step ETA estimating" in context)
                     if index == 1:
                         clock[0] += 120
                         async with asyncio.timeout(3):
-                            while "ETA" in _text(app, "#operation-context"):
+                            while "Step ETA unavailable" not in _text(app, "#operation-context"):
                                 await pilot.pause(0.05)
-                        assert "2 of 6 files checked" in _text(app, "#operation-context")
+                        assert "2/6 files" in _text(app, "#operation-context")
                     clock[0] += 4
                     resume[index].set()
 
@@ -441,7 +443,7 @@ def test_live_scan_and_reload(tmp_path, monkeypatch):
                 assert "passed" not in _text(app, "#status")
                 assert not app.query_one("#report-tabs").display
                 assert "Refreshing" in _text(app, "#status")
-                assert app.query_one("#brand-activity").display
+                assert not app.query_one("#brand-activity").display  # Keep narrow feedback readable.
                 resume[4].set()
                 await app.workers.wait_for_complete()
                 await pilot.press("2")
@@ -452,6 +454,63 @@ def test_live_scan_and_reload(tmp_path, monkeypatch):
                 for release in resume:
                     release.set()
         assert app.return_value == 1
+
+    asyncio.run(exercise())
+
+
+def test_validation_details_and_both_eta_scopes_stay_compact_when_work_stops(
+        tmp_path, monkeypatch):
+    from frameit import report_check, report_tui
+    from frameit.utils.validation_progress import validation_progress
+    from frameit.validate_tui import ValidationApp
+
+    path = _case(tmp_path)
+    clock = [100.]
+    monkeypatch.setattr(report_tui, "monotonic", lambda: clock[0])
+    monkeypatch.setattr(report_check, "monotonic", lambda: clock[0])
+    ready, resume = [Event(), Event()], [Event(), Event()]
+
+    def collect(*, progress):
+        for index, completed in enumerate((0, 2)):
+            validation_progress(
+                "transform", "long-atmospheric-\nsource-name", completed, 6, unit="times",
+                detail=("UT" if index == 0 else
+                        "UT · an-extremely-long-\nnative-input-file-name.nc"), task="model_grid:UT")
+            ready[index].set()
+            assert resume[index].wait(10)
+        return _collect_report(path, command="validate", schema_only=True)
+
+    async def exercise():
+        app = ValidationApp(path, collect, schema_only=True)
+        async with app.run_test(size=(52, 16)) as pilot:
+            try:
+                assert await asyncio.to_thread(ready[0].wait, 5)
+                await pilot.pause()
+                context = _text(app, "#operation-context")
+                assert "Step ETA" in context and "Overall ETA" in context
+                assert "estimating" in context
+                assert context.count("UT") == 1
+                clock[0] = 104.
+                resume[0].set()
+                assert await asyncio.to_thread(ready[1].wait, 5)
+                await pilot.pause()
+                context = _text(app, "#operation-context")
+                assert "2/6 times" in context
+                assert "Step ETA ~00:08" in context
+                assert "Overall ETA estimating" in context
+                assert "Last progress" in context
+                assert len(_text(app, "#status").splitlines()) + len(context.splitlines()) <= 4
+                widget = app.query_one("#operation-context")
+                assert widget.content_size.height <= 3
+                clock[0] = 224.
+                app._tick()
+                context = _text(app, "#operation-context")
+                assert "unavailable" in context and "02:00 ago" in context
+                assert "00:00" not in context
+            finally:
+                for event in resume:
+                    event.set()
+            await app.workers.wait_for_complete()
 
     asyncio.run(exercise())
 
@@ -505,7 +564,7 @@ def test_validation_interruption_preserves_the_previous_view(tmp_path, mode):
                     assert not app.query_one("#report-tabs").display
                     assert app.query_one("#brand-activity").display
                     await pilot.resize_terminal(52, 16)
-                    assert app.query_one("#brand-activity").display
+                    assert not app.query_one("#brand-activity").display
                     await pilot.resize_terminal(120, 40)
                     await pilot.press("enter")
                 await pilot.press("ctrl+c")

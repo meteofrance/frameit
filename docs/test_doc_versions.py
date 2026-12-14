@@ -10,7 +10,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-
 DOCS = Path(__file__).resolve().parent
 
 
@@ -211,7 +210,8 @@ class ReferenceSiteTests(unittest.TestCase):
             {identifier for identifier, issue in issues.items() if issue['kind'] == 'symptom'},
             {'results-that-look-wrong', 'no-product', 'missing-polar',
              'the-run-stopped-without-a-code', 'the-job-is-pending-or-the-run-is-quiet',
-             'the-command-does-not-start', 'checks-are-deferred'},
+             'the-command-does-not-start', 'checks-are-deferred',
+             'validation-is-taking-time-after-the-file-scan'},
         )
         self.assertIn('missing files', issues['e1201']['aliases'])
         self.assertIn('incomplete track', issues['w1502']['aliases'])

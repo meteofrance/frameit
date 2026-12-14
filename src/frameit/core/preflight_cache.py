@@ -16,6 +16,11 @@ from pathlib import Path
 
 from frameit.core.preflight_codec import read_archive, write_archive
 from frameit.io.loader import inventory_source_files
+from frameit.utils.validation_progress import (
+    validation_history,
+    validation_items,
+    validation_progress,
+)
 
 log = logging.getLogger("frameit")
 FORMAT = 1
@@ -66,7 +71,8 @@ def _cache_path(conf, key):
 def _implementation_digest():
     root = Path(__file__).resolve().parents[1]
     digest = hashlib.sha256()
-    for path in sorted(root.rglob("*")):
+    for path in validation_items("implementation", sorted(root.rglob("*")), unit="entries",
+                                 label=lambda path: path.name):
         if ("__pycache__" in path.parts or "testing" in path.relative_to(root).parts
                 or not path.is_file() or path.suffix not in {".py", ".yaml", ".json", ".xz"}):
             continue
@@ -95,7 +101,9 @@ def _resource_identity(path):
     if not path.is_dir():
         raise ValueError("Selected decoding resources are unavailable")
     digest, count = hashlib.sha256(), 0
-    for entry in sorted(path.rglob("*")):
+    for entry in validation_items(
+            "reader_resources", sorted(path.rglob("*")), unit="entries",
+            task=path.name, label=lambda entry: entry.name):
         if entry.is_file():
             digest.update(json.dumps(_file_identity(entry), sort_keys=True).encode())
             count += 1
@@ -109,6 +117,7 @@ def _runtime_identity(conf, *, inputs=None):
 
     from frameit.core.preflight import infer_format
 
+    validation_progress("readers", detail="Checking installed reader versions")
     inputs = _inputs(conf) if inputs is None else inputs
     formats = {name: infer_format(
         [inputs["sources"][name]["entries"][0]["path"]],
@@ -147,6 +156,8 @@ def _runtime_identity(conf, *, inputs=None):
         if executable is None and (source.get("format") == "fa" or source.get("profile")):
             executable = sys.executable
         if executable and executable not in external:
+            validation_progress("readers", detail="Checking isolated FA reader environment",
+                                task="fa")
             # Inspect the helper environment without importing any native decoder.
             script = """
 import hashlib, importlib.metadata as m, importlib.util, json, pathlib, sys
@@ -186,7 +197,9 @@ def _inputs(conf):
         entries, excluded, overlaps = inventory_source_files(source)
         sources[name] = {
             "entries": entries, "excluded": excluded, "overlaps": overlaps,
-            "files": [_file_identity(path) for entry in entries
+            "files": [_file_identity(path) for entry in validation_items(
+                "freshness", entries, source=name, unit="files",
+                label=lambda entry: Path(entry["path"]).name)
                       for path in (entry["path"], *entry["aliases"])],
         }
     auxiliary = []
@@ -199,7 +212,10 @@ def _inputs(conf):
 
 
 def _fingerprint(conf):
+    validation_progress("freshness", detail="Checking input-file identities")
     inputs = _inputs(conf)
+    validation_progress("freshness", detail="Checking implementation and reader environment",
+                        task="runtime")
     return {"implementation": _implementation_digest(),
             "runtime": _runtime_identity(conf, inputs=inputs), "inputs": inputs}
 
@@ -235,7 +251,9 @@ def begin_validation(conf):
         path = _cache_path(conf, key)
         if path.is_symlink() or path.exists():
             path.unlink()
-        return {"key": key, "path": path, "fingerprint": _fingerprint(conf)}
+        ticket = {"key": key, "path": path, "fingerprint": _fingerprint(conf)}
+        validation_history(conf, ticket)
+        return ticket
     except _ERRORS as exc:
         log.info("Validation cache unavailable: %s", exc)
         return None
@@ -282,13 +300,17 @@ def save_validation(ticket, conf, prepared):
         fd, temporary = tempfile.mkstemp(prefix=".preparing-", dir=path.parent)
         try:
             with os.fdopen(fd, "w+b") as stream:
+                validation_progress("cache_write", detail="Writing prepared metadata plan")
                 write_archive(stream, value)
                 stream.flush()
                 stream.seek(0)
+                validation_progress("cache_verify", detail="Reopening and verifying metadata plan")
                 read_archive(stream)
+                validation_progress("cache_publish", detail="Finalizing prepared metadata plan")
                 os.fsync(stream.fileno())
             if _inputs(conf) != ticket["fingerprint"]["inputs"]:
                 raise ValueError("Inputs changed during cache publication")
+            validation_progress("cache_publish", detail="Publishing verified metadata plan")
             os.replace(temporary, path)
         finally:
             Path(temporary).unlink(missing_ok=True)

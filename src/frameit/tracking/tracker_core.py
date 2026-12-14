@@ -13,6 +13,7 @@ import xarray as xr
 
 from frameit.core.settings_class import SimulationConfig
 from frameit.utils.diagnostics import tag_error
+from frameit.utils.validation_progress import validation_items, validation_progress
 
 
 @dataclass
@@ -462,6 +463,7 @@ def resolve_tracker_support(conf, source, *, resources=None):
     from frameit.utils.units import convert_units, unit_metadata
 
     method = conf.tracking_method
+    validation_progress("tracker", conf.source_name, detail=f"Checking {method} inputs")
     utrack = method == "utrack"
     if method in {"mslp_centroid", "mvc"}:
         from frameit.io.loader import DatasetResources
@@ -566,7 +568,8 @@ def resolve_tracker_support(conf, source, *, resources=None):
     unbound_labels = ({f["name"] for f in source["fields"].values()
                        if _utrack_vertical_label(f["name"], f["attributes"])}
                       if utrack and source["format"] == "netcdf" else set())
-    for name in names:
+    for name in validation_items("tracker", names, source=conf.source_name, unit="fields",
+                                 task=method):
         candidates = [(i, record) for i, record in by_name[name] if (
             name not in upper or source["fields"][record["field_id"]].get("group") == "isobaric"
             or "isobaric" in source["fields"][record["field_id"]]["dimensions"])]

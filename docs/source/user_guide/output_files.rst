@@ -222,7 +222,7 @@ The run layout under ``output.directory`` is::
 
     <output_dir>/
         cache/       # GRIB index files, when needed
-        preflight/   # Prepared plans saved by full validation
+        preflight/   # Prepared plans and optional terminal-validation timing profiles
         products/    # Requested source/product .nc files or .zarr stores
         records/trajectory.nc  # Exact centres, present when the run has centres
         logs/        # Simulation logs

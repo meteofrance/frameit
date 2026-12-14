@@ -15,6 +15,7 @@ from frameit.processing.requests import _operation_units, native_field_group, so
 from frameit.processing.wind_reference import _metadata_frames
 from frameit.utils.diagnostics import format_message
 from frameit.utils.units import UNITS, unit_metadata
+from frameit.utils.validation_progress import validation_detail, validation_progress
 
 _NATIVE_TRACKERS = {"pressure_centroid", "multifield_vortex"}
 
@@ -390,8 +391,10 @@ class CatalogueResolution:
     def _resolve(self, source_id, source, chosen, tracker, *, blocked=False):
         if not chosen:
             return
+        validation_progress("catalogue", source_id, detail="Resolving selected field metadata")
         resolved = {}
         for name, selector, items in self._selections(source_id, source, chosen):
+            validation_detail(f"{source_id} · {selector or name}")
             results = []
             for record, identity, observed, missing, valid, attrs, group in items:
                 result = propose([], {}, {}, [])

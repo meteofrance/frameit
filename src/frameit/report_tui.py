@@ -31,6 +31,7 @@ from frameit.core.reports import serialize_projection
 from frameit.report_check import ReportProcess, collect_projection
 from frameit.report_diff import finding_key
 from frameit.report_motion import BrandActivity, ReportScroll
+from frameit.utils.validation_progress import remaining_estimates
 
 _CHECK_LABELS = {
     "unfinished-selection": "Field discovery",
@@ -240,6 +241,7 @@ class _Progress(Message):
     checked: int | None
     total: int | None
     at: float
+    snapshot: dict | None = None
 
 
 class _ThinThumb(ScrollBarRender):
@@ -265,6 +267,7 @@ class ReportApp(App[int]):
     LOG_CONTEXT = "report"
     SIDEBAR = None
     BRANDED_REFRESH = False
+    DETAILED_PROGRESS = False
     HORIZONTAL_BREAKPOINTS = [(0, "-compact"), (68, "-narrow"), (120, "-wide")]
     VERTICAL_BREAKPOINTS = [(0, "-tiny"), (10, "-low"), (20, "-short"), (30, "-tall")]
     STAGES = {
@@ -387,7 +390,8 @@ class ReportApp(App[int]):
         super().__init__()
         self.config = config
         self.collect = collect
-        self._reader = ReportProcess(collect) if isolate else None
+        self._reader = (ReportProcess(collect, detailed=self.DETAILED_PROGRESS)
+                        if isolate else None)
         self._saved_projection = saved_report
         self.saved = saved_report is not None
         self.result_code = None
@@ -504,6 +508,7 @@ class ReportApp(App[int]):
         self._cancel.clear()
         self._started = self._scan_started = monotonic()
         self._eta_at = None
+        self._observation = None
         self._checked, self._total = 0, None
         self._runtime_warnings = []
         self._activity = self.STAGES["configuration"]
@@ -526,7 +531,8 @@ class ReportApp(App[int]):
             self.post_message(_Progress(worker, *args))
 
         if self._reader is None:
-            report = collect_projection(self.collect, notify, cancelled)
+            report = collect_projection(self.collect, notify, cancelled,
+                                        detailed=self.DETAILED_PROGRESS)
         else:
             report = self._reader.read(notify, cancelled, self._remember_warning)
         if cancelled():
@@ -552,6 +558,13 @@ class ReportApp(App[int]):
     def _observe(self, event: _Progress):
         if event.worker is not self._worker or self._cancel.is_set() or not self.is_running:
             return
+        if self.DETAILED_PROGRESS and event.snapshot is not None:
+            self._observation = event.snapshot
+            self._activity = self.STAGES[event.stage]
+            self._checked, self._total = event.checked or 0, event.total
+            self._sync_activity()
+            self._tick()
+            return
         context = []
         self._eta_at = None
         if event.source is not None:
@@ -572,6 +585,9 @@ class ReportApp(App[int]):
     def _tick(self):
         if self.busy and not self._cancel.is_set():
             now = monotonic()
+            if self.DETAILED_PROGRESS:
+                self._tick_validation(now)
+                return
             context = [self._progress_context]
             if self._eta_at is not None and now < self._eta_at:
                 context.append(f"ETA ~{_clock(ceil(self._eta_at - now))} (this source)")
@@ -582,6 +598,47 @@ class ReportApp(App[int]):
                 prefix = "Refreshing report\n" if self._has_report else ""
             self.query_one("#status", Static).update(prefix + self._activity)
             self.query_one("#operation-context", Static).update(" · ".join(filter(None, context)))
+
+    def _tick_validation(self, now):
+        prefix = "Refreshing report · " if self._has_report else ""
+        self.query_one("#status", Static).update(prefix + self._activity)
+        snapshot = self._observation
+        widget = self.query_one("#operation-context", Static)
+        if snapshot is None:
+            widget.update("Starting check\nStep ETA estimating · Overall ETA estimating\n"
+                          f"Elapsed {_clock(now - self._started)} · Last progress just now")
+            return
+        step, overall, stale = remaining_estimates(snapshot, now)
+
+        def eta(value):
+            return f"~{_clock(value)}" if value is not None else (
+                "unavailable" if stale else "estimating")
+
+        counts = ""
+        if snapshot["completed"] is not None:
+            counts = str(snapshot["completed"])
+            if snapshot["total"] is not None:
+                counts += f"/{snapshot['total']}"
+            counts += f" {snapshot['unit']}"
+        operation = (snapshot["task"].partition(":")[2]
+                     if snapshot["stage"] == "transform" else "")
+        detail = snapshot["detail"]
+        if detail == operation:
+            detail = ""
+        elif operation and detail.startswith(operation + " · "):
+            detail = detail[len(operation) + 3:]
+        parts = [counts, operation, snapshot["source"], detail]
+        context = " · ".join(" ".join(str(part).split()) for part in parts if part)
+        estimates = f"Step ETA {eta(step)} · Overall ETA {eta(overall)}"
+        age, elapsed = _clock(now - snapshot["last_progress"]), _clock(now - self._started)
+        activity = f"Elapsed {elapsed} · Last progress {age} ago"
+        width = widget.content_size.width or 56
+        if width < 44:
+            step_text = f"~{_clock(step)}" if step is not None else "—"
+            total_text = f"~{_clock(overall)}" if overall is not None else "—"
+            estimates = f"ETA step {step_text} · all {total_text}"
+            activity = f"Elapsed {elapsed} · last {age}"
+        widget.update("\n".join((context or "Checking prerequisites", estimates, activity)))
 
     async def on_resize(self, event: events.Resize):
         if self.busy:
@@ -601,8 +658,9 @@ class ReportApp(App[int]):
                      and environ.get("TERM") not in {"ansi", "linux", "vt100"})
         motion = active and graphical and self.animation_level == "full"
         compact_refresh = self.BRANDED_REFRESH and self._has_report
+        minimum_width = 80 if self.DETAILED_PROGRESS else (44 if compact_refresh else 68)
         branded = (active and graphical and self.screen.has_class("starting")
-                   and size.width >= (44 if compact_refresh else 68)
+                   and size.width >= minimum_width
                    and size.height >= (14 if compact_refresh else 20))
         self.query_one(BrandActivity).set_active(branded)
         known = active and graphical and bool(self._total)
