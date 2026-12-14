@@ -3,7 +3,7 @@
 import os
 import signal
 from asyncio import CancelledError
-from contextlib import redirect_stderr, suppress
+from contextlib import nullcontext, redirect_stderr, suppress
 from io import TextIOBase
 from multiprocessing import get_context
 from multiprocessing.connection import wait
@@ -14,21 +14,49 @@ from time import monotonic
 from frameit.core.reports import project_report
 
 
-def collect_projection(collect, notify, is_cancelled):
+def collect_projection(collect, notify, is_cancelled, *, detailed=False):
+    from frameit.utils.validation_progress import ValidationTracker, validation_observer
+
     last_key, last_sent = None, 0.0
+    tracker = None
+
+    def observed(snapshot):
+        nonlocal last_key, last_sent
+        if is_cancelled():
+            raise CancelledError
+        at = monotonic()
+        key = snapshot["stage"], snapshot["source"], snapshot["task"], snapshot["total"]
+        if (key != last_key or snapshot["completed"] is not None
+                and snapshot["completed"] == snapshot["total"] or at - last_sent >= .12):
+            notify(snapshot["stage"], snapshot["source"], snapshot["completed"],
+                   snapshot["total"], at, snapshot)
+            last_key, last_sent = key, at
+
+    if detailed:
+        tracker = ValidationTracker(clock=monotonic, notify=observed)
 
     def progress(stage, source, checked, total):
         nonlocal last_key, last_sent
         if is_cancelled():
             raise CancelledError
+        if tracker is not None:
+            tracker.observe(stage, source, checked, total,
+                            unit="files" if stage == "metadata" else "")
+            return
         at, key = monotonic(), (stage, source, total)
         if key != last_key or (checked is not None and checked == total or at - last_sent >= .12):
             notify(stage, source, checked, total, at)
             last_key, last_sent = key, at
 
-    result = collect(progress=progress)
-    progress("report", None, None, None)
-    return project_report(result)
+    with validation_observer(tracker.observe) if tracker is not None else nullcontext():
+        result = collect(progress=progress)
+        progress("report", None, None, None)
+        report = project_report(result)
+        if is_cancelled():
+            raise CancelledError
+        if tracker is not None:
+            tracker.finish(success=result.command == "validate" and not result.errors)
+        return report
 
 
 class _Warnings(TextIOBase):
@@ -46,7 +74,7 @@ def _terminate(signum, frame):
     raise SystemExit(128 + signum)
 
 
-def _serve(channel, collect):
+def _serve(channel, collect, detailed):
     if os.name == "posix":
         os.setsid()  # Readers may launch their own native helper.
         signal.signal(signal.SIGTERM, _terminate)
@@ -76,7 +104,7 @@ def _serve(channel, collect):
             if request != "check":  # Cancellation may arrive just after a result was sent.
                 continue
             try:
-                report = collect_projection(collect, notify, cancelled)
+                report = collect_projection(collect, notify, cancelled, detailed=detailed)
             except CancelledError:
                 send("cancelled", None)
             except Exception as exc:
@@ -115,8 +143,9 @@ def _stop_reader(process, *, grace):
 class ReportProcess:
     """One reusable child and at most one check in flight, owned by the app."""
 
-    def __init__(self, collect):
+    def __init__(self, collect, *, detailed=False):
         self._collect = collect
+        self._detailed = detailed
         self._process = self._channel = None
         self._closing = Event()
         self._lock = Lock()
@@ -124,7 +153,7 @@ class ReportProcess:
     def _start(self):
         context = get_context("spawn")
         parent, child = context.Pipe()
-        process = context.Process(target=_serve, args=(child, self._collect),
+        process = context.Process(target=_serve, args=(child, self._collect, self._detailed),
                                   name="frameit-report-check", daemon=True)
         try:
             process.start()

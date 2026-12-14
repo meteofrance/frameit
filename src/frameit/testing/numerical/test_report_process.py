@@ -215,3 +215,43 @@ def gated_cli_report(root, config, *, progress, **options):
         subprocess.run([sys.executable, "-c", _WAITING_DECODER, str(marker)],
                        cwd=scratch, check=False)
     return _collect_report(config, progress=progress, **options)
+
+
+def _detailed_check(*, progress):
+    from frameit.utils.validation_progress import validation_progress
+
+    progress("configuration", None, None, None)
+    validation_progress("transform", "atm", 0, 4, unit="times", detail="UT", task="UT")
+    validation_progress("transform", "atm", 2, 4, unit="times", detail="UT", task="UT")
+    validation_progress("transform", "atm", 4, 4, unit="times", detail="UT", task="UT")
+    return PreflightResult("validate")
+
+
+def test_detailed_scalar_progress_crosses_the_reader_without_changing_the_report():
+    from frameit.report_check import ReportProcess
+
+    events = []
+    reader = ReportProcess(_detailed_check, detailed=True)
+    try:
+        report = reader.read(lambda *event: events.append(event), lambda: False, lambda _: None)
+    finally:
+        reader.close()
+    assert report == project_report(PreflightResult("validate"))
+    transforms = [event for event in events if event[0] == "transform"]
+    assert transforms[-1][2:4] == (4, 4)
+    detail = transforms[-1][5]
+    assert detail["unit"] == "times" and detail["detail"] == "UT"
+    assert detail["overall_eta"] is None
+
+
+def test_default_reader_retains_the_legacy_five_scalar_events():
+    from frameit.report_check import ReportProcess
+
+    events = []
+    reader = ReportProcess(_detailed_check)
+    try:
+        reader.read(lambda *event: events.append(event), lambda: False, lambda _: None)
+    finally:
+        reader.close()
+    assert [event[0] for event in events] == ["configuration", "report"]
+    assert all(len(event) == 5 for event in events)
