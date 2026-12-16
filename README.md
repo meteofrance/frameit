@@ -66,6 +66,10 @@ otherwise it prepares the inputs normally. Runtime data and output-safety checks
 remain. See [validation reuse](https://meteofrance.github.io/frameit/user_guide/configuration_file.html#validation-reuse)
 for plan location, refresh and fingerprint limitations.
 
+For a quick **partial** check, use `frameit validate frameit.yaml --sample --cli`.
+It reads one file per source and reports the inspected/discovered counts. It
+does not save a prepared plan: `run` must still discover and check all used files.
+
 `run` selects live terminal progress or timestamped batch logs automatically;
 use `--plain` to force text. The full attempt log is under `output.directory/logs/`
 after ownership, with a temporary log path reported for earlier failures.

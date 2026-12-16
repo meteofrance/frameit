@@ -2432,6 +2432,8 @@ def collect_preflight(request, *, command="validate", schema_only=False, check_o
             SimulationConfig.from_mapping_with_model_preset(request) if isinstance(request, dict)
             else SimulationConfig.from_yaml_with_model_preset(request))
         result.conf = conf
+        if schema_only and sample_only:
+            raise ValueError("Choose either schema-only or sampled validation, not both")
         if schema_only:
             result.facts = {"configuration": resolved_configuration(conf),
                             "setting_sources": resolved_sources(conf)}
@@ -2444,8 +2446,23 @@ def collect_preflight(request, *, command="validate", schema_only=False, check_o
                 from frameit.diagnostics.catalog import preflight_advice
 
                 preflight_advice(result)
-        elif command == "inspect" and sample_only:
-            return _collect_source_samples(conf, resources=resources, progress=progress)
+        elif command in {"inspect", "validate"} and sample_only:
+            result = _collect_source_samples(conf, resources=resources, progress=progress)
+            if command == "validate":
+                result.command = command
+                samples = [source.get("sample", {}) for source in result.facts["sources"].values()]
+                discovered = [sample.get("discovered") for sample in samples]
+                result.facts["validation_scope"] = {
+                    "mode": "sample",
+                    "inspected_files": sum(sample.get("inspected", 0) for sample in samples),
+                    "discovered_files": sum(discovered) if len(samples) == len(conf.sources) and all(
+                        count is not None for count in discovered) else None}
+                result.deferred_checks.insert(0, {
+                    "path": "inputs", "status": "sample-only",
+                    "message": "Sampled metadata only. Remaining files, complete field/method "
+                               "binding, time coverage, geometry and output eligibility were "
+                               "not checked; full validation or run preparation must check them."})
+            return result
         else:
             if command == "inspect":
                 from frameit.core.coupled import prepare_sources

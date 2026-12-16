@@ -331,6 +331,16 @@ def load_saved_report(path, command):
         raise ValueError("Incomplete diagnostics or inconsistent report outcome.")
     if data["pending"] != checks:
         raise ValueError("Inconsistent recorded checks in the saved report.")
+    scope = data["plan"].get("validation_scope", {})
+    if not isinstance(scope, dict):
+        raise ValueError("Invalid recorded validation scope.")
+    if scope.get("mode") == "sample":
+        inspected, discovered = scope.get("inspected_files"), scope.get("discovered_files")
+        if (type(inspected) is not int or inspected < 0
+                or "discovered_files" not in scope
+                or discovered is not None and (
+                    type(discovered) is not int or discovered < inspected)):
+            raise ValueError("Invalid recorded sample file counts.")
     for item in errors:
         if (not isinstance(item, dict) or not {"expected", "observed"} <= item.keys()
                 or not all(isinstance(item.get(key), str)
@@ -355,8 +365,10 @@ def load_saved_report(path, command):
     if command == "validate" and not errors:
         schema = any(item["status"] == "schema-only" for item in checks)
         preflight = any(item["status"] == "execution-dependent" for item in checks)
+        sampled = (scope.get("mode") == "sample"
+                   and any(item["status"] == "sample-only" for item in checks))
         if not data["configuration"] or (
-                not schema and not (preflight and data["plan"].get("sources"))):
+                not schema and not ((preflight or sampled) and data["plan"].get("sources"))):
             raise ValueError("Missing recorded validation scope.")
         if schema and (preflight or data["inputs"] or data["plan"].get("sources")):
             raise ValueError("Conflicting schema-only and preflight evidence.")
@@ -402,7 +414,9 @@ def memory_summary(estimate):
 
 
 def render_projection(report):
-    lines = [f"{'OK' if report['status'] == 'ok' else 'ERROR'}: {report['command']} "
+    sampled = report["data"]["plan"].get("validation_scope", {}).get("mode") == "sample"
+    status = "ERROR" if report["status"] != "ok" else "SAMPLED" if sampled else "OK"
+    lines = [f"{status}: {report['command']} "
              "(checks only; not scientific validity or completed execution)"]
 
     def describe(value, indent=2):

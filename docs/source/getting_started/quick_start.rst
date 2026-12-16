@@ -92,6 +92,17 @@ freshness limits and refreshing the cache. The validation report already
 contains the effective configuration and plan; ``config show --effective``
 performs a separate fresh input check.
 
+For a faster initial look at a large file sequence, you can instead use:
+
+.. code-block:: bash
+
+   frameit validate region.yaml --sample --cli
+
+Expect ``SAMPLED: validate`` and an inspected/discovered count. This reads one
+file per source, not the complete batch, and saves no prepared plan. ``run`` still
+checks the remaining inputs before using them; combined validation/run time may
+not improve. See :ref:`sampled-validation` for the checks deferred by this mode.
+
 .. _templates-and-results:
 
 Check the result

@@ -65,7 +65,9 @@ def _overview(report, config, schema_only, overrides, *, has_warnings, saved=Fal
     data = report["data"]
     configuration, plan = data["configuration"], data["plan"]
     prepared = plan.get("sources", {})
-    confirmed = (report["status"] == "ok" and not schema_only
+    scope = plan.get("validation_scope", {})
+    sampled = scope.get("mode") == "sample"
+    confirmed = (report["status"] == "ok" and not schema_only and not sampled
                  and not any(item["status"] == "blocked"
                              for item in report.get("deferred_checks", ())))
     lines = []
@@ -78,10 +80,17 @@ def _overview(report, config, schema_only, overrides, *, has_warnings, saved=Fal
                       "Other value/mask checks are deferred to execution.", ""))
     elif schema_only:
         lines.extend(("Schema only: inputs, dependencies and execution were not checked.", ""))
+    elif sampled:
+        lines.extend(("Sampled metadata only: complete inputs and processing plan were not checked.",
+                      "Remaining checks are deferred to full validation or run preparation.", ""))
 
     unavailable = "Not confirmed" if configuration else "Unavailable"
     inputs = "Not checked (schema only)" if schema_only else unavailable
     selection, region, outputs = unavailable, unavailable, "Unavailable"
+    if sampled:
+        inputs = (f"{scope['inspected_files']} of "
+                  f"{scope['discovered_files'] if scope['discovered_files'] is not None else 'unknown'}"
+                  " files inspected")
     time_rows = []
     if confirmed:
         source_labels = []
@@ -128,6 +137,9 @@ def _overview(report, config, schema_only, overrides, *, has_warnings, saved=Fal
     elif not report["errors"]:
         if schema_only:
             lines.extend(("", "Next: validate without --schema-only."))
+        elif sampled:
+            lines.extend(("", f"Next: {_run_command(config, overrides)}",
+                          "Run still checks every used file; or validate without --sample."))
         elif confirmed:
             if has_warnings:
                 lines.extend(("", "See warnings in Findings."))
@@ -267,10 +279,13 @@ class ValidationApp(ReportApp):
 
     def show_report(self, report: dict, prepared, previous_report) -> None:
         blocked = any(level == "Blocked" for level, _ in self.findings)
+        sampled = report["data"]["plan"].get("validation_scope", {}).get("mode") == "sample"
         verdict = (
             "Validation failed" if self.result_code else "Validation incomplete" if blocked
+            else "Sample metadata checked" if sampled
             else "Schema checks passed" if self.schema_only else "Validation passed")
-        scope = ("Schema only" if self.schema_only else
+        scope = ("Sample only · remaining checks deferred" if sampled else
+                 "Schema only" if self.schema_only else
                  "Metadata preflight" if report["data"]["configuration"] else "Configuration check")
         self.set_status(verdict, hint=scope, passed=not (self.result_code or blocked))
         self.query_one("#summary", Static).update(
@@ -278,12 +293,12 @@ class ValidationApp(ReportApp):
                       has_warnings=any(level == "Warning" for level, _ in self.findings),
                       saved=self.saved))
         plan_title = _DETAIL_LABELS["plan"]
-        if self.result_code or blocked:
+        if self.result_code or blocked or sampled:
             plan_title = "Partial plan"
             if report["data"]["plan"].get("planned_products"):
                 plan_title += " · unconfirmed paths"
         self.query_one("#detail-plan", Collapsible).title = plan_title
-        self._plan_confirmed = not (self.result_code or blocked)
+        self._plan_confirmed = not (self.result_code or blocked or sampled)
         for key, text in prepared.items():
             self.query_one(f"#detail-{key}-text", Static).update(text)
         self._show_products(report["data"]["plan"])

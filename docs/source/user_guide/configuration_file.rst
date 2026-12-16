@@ -109,7 +109,7 @@ This checks metadata, coordinates, dependencies and required declared static
 analysis support. The requested scientific field values and other
 execution-dependent checks remain deferred. Use ``--cli`` for a text report or
 ``--json`` for one structured report instead of the interactive terminal view;
-these options also work with ``--schema-only``.
+these options also work with ``--schema-only`` and ``--sample``.
 
 Resolve errors and review warnings and deferred checks before running
 ``frameit run frameit.yaml``. See
@@ -130,6 +130,43 @@ For failed or blocked checks, see :doc:`../troubleshooting`.
 If full validation can bind the workload, **Overview** and the text report
 show a RAM recommendation. In JSON, see ``data.plan.memory_estimate``.
 See :ref:`estimate-run-ram` for how to use it.
+
+.. _sampled-validation:
+
+Check a representative file
+~~~~~~~~~~~~~~~~~~~~~~~~~~~
+
+For a quick partial check of a large file sequence:
+
+.. code-block:: bash
+
+   frameit validate frameit.yaml --sample --cli
+
+This validates the YAML and reads the first discovered file's metadata from each
+source, using the same sample readers as inspection. Glob matches are sorted;
+an explicit file list retains its discovery order. File discovery still checks
+the declared paths, but later datasets are not opened. GRIB, NetCDF and supported
+native FA sources use the same policy.
+
+The text report starts with ``SAMPLED: validate``. The terminal Overview says
+**Sampled metadata only** and shows the inspected/discovered file counts. In JSON,
+``data.plan.validation_scope`` has ``mode: sample``, ``inspected_files`` and
+``discovered_files``; each source records its sample path and marks the remaining
+files ``not_inspected``. Saved reports retain this partial scope. Exit status zero
+means no error was found in the sampled scope, not that the whole batch is ready.
+
+Complete field/level selection, units and method eligibility, time coverage,
+geometry, dependencies and outputs are not confirmed by this check. A field
+absent from an initial file may appear later. Review the deferred findings;
+``--sample`` cannot be combined with ``--schema-only``.
+
+Sampling neither saves nor consumes a complete prepared plan. An existing full
+plan is left unchanged. ``frameit run frameit.yaml`` still checks all used files
+and discovers their actual times and record locations before calculation, unless
+a matching full plan can be reused. GRIB offsets cannot be copied from the sample.
+Consequently, a faster sampled check can move work into run preparation rather
+than reduce the combined time. Use ordinary full validation when you need the
+complete processing plan or its reusable cache.
 
 .. _validation-reuse:
 

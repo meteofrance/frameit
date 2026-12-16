@@ -178,9 +178,12 @@ def _build_parser() -> argparse.ArgumentParser:
         "config", nargs="?", type=Path,
         help="YAML file (default: frameit.yaml)",
     )
-    pv.add_argument(
+    scope = pv.add_mutually_exclusive_group()
+    scope.add_argument(
         "--schema-only", action="store_true", help="Validate YAML without opening datasets"
     )
+    scope.add_argument("--sample", action="store_true",
+                       help="Inspect one file per source; defer complete validation to run")
     pv.add_argument("--json", action="store_true", help="Emit one structured validation report")
     pv.add_argument("--cli", action="store_true", help="Use the text report instead of the TUI")
     pv.add_argument("--saved-report", type=Path,
@@ -426,10 +429,10 @@ def _run_report_app(build_app, *, cli_output: bool, json_output: bool, live=Fals
     return 1 if code is None else code
 
 
-def _cmd_validate(cfg_path: Path, *, schema_only=False, json_output=False, cli_output=False,
-                  overrides=None) -> int:
+def _cmd_validate(cfg_path: Path, *, schema_only=False, sample_only=False, json_output=False,
+                  cli_output=False, overrides=None) -> int:
     collect = partial(_collect_report, cfg_path, command="validate", schema_only=schema_only,
-                      overrides=overrides)
+                      overrides=overrides, sample_only=sample_only)
 
     def build_app():
         from frameit.validate_tui import ValidationApp
@@ -452,6 +455,7 @@ def _cmd_saved_report(args):
     from frameit.core.reports import load_saved_report, render_projection, serialize_projection
 
     if (args.config is not None or getattr(args, "schema_only", False)
+            or getattr(args, "sample", False)
             or (args.command == "validate" and _operational_overrides(args))):
         print("Use --saved-report without a YAML request or live check options.", file=sys.stderr)
         return 1
@@ -796,6 +800,7 @@ def main(argv: list[str] | None = None) -> None:
         elif args.command == "validate":
             code = _cmd_validate(
                 args.config or Path("frameit.yaml"), schema_only=args.schema_only,
+                sample_only=args.sample,
                 json_output=args.json,
                 cli_output=args.cli, overrides=_operational_overrides(args))
         elif args.command == "init":

@@ -197,6 +197,7 @@ def output_grid_layout(source, *, regional=False):
             grids[key] = grid
             origins[key] = grid_id, trajectory, sorted(fields)
     layouts, axes, horizontal = {}, {}, {}
+    horizontal_ids, coordinate_ids = {}, {}
     for grid_id, grid in grids.items():
         native_id, trajectory, fields = origins[grid_id]
         grid = {**grid, "dimensions": dict(grid["dimensions"]),
@@ -236,7 +237,13 @@ def output_grid_layout(source, *, regional=False):
         geography = _output_geography(grid_id, coordinates)
         h_facts = ({"trajectory": trajectory} if trajectory is not None else
                    {n: coordinates[n] for n in geography.values()})
-        h_identity = _metadata_id("", {"dimensions": h_dims, "geography": h_facts})
+        h_key = (tuple(sorted(h_dims.items())), trajectory,
+                 tuple((name, id(coordinates[name])) for name in sorted(geography.values()))
+                 if trajectory is None else ())
+        if h_key not in horizontal_ids:
+            horizontal_ids[h_key] = _metadata_id(
+                "", {"dimensions": h_dims, "geography": h_facts})
+        h_identity = horizontal_ids[h_key]
         pair = tuple(sorted(h_dims.values()))
         horizontal.setdefault(pair, set()).add(h_identity)
         for dim in grid["dimensions"]:
@@ -305,10 +312,15 @@ def output_grid_layout(source, *, regional=False):
             if name in layout["horizontal"]:
                 continue
             target = layout["geography"].get(name, layout["dimensions"].get(name, name))
-            signature = _metadata_id("", {
-                "dimensions": [layout["dimensions"].get(d, d) for d in coord["dimensions"]],
-                **{k: v for k, v in coord.items() if k not in {"dimensions", "values"}
-                   or k == "values" and set(coord["dimensions"]) <= set(layout["dimensions"])}})
+            dims = tuple(layout["dimensions"].get(d, d) for d in coord["dimensions"])
+            include_values = set(coord["dimensions"]) <= set(layout["dimensions"])
+            key = id(coord), dims, include_values
+            if key not in coordinate_ids:
+                coordinate_ids[key] = _metadata_id("", {
+                    "dimensions": list(dims),
+                    **{k: v for k, v in coord.items() if k not in {"dimensions", "values"}
+                       or k == "values" and include_values}})
+            signature = coordinate_ids[key]
             names[name], signatures[name] = target, signature
             identities.setdefault(target, set()).add(signature)
         coordinates[grid_id] = names, signatures

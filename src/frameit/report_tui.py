@@ -37,6 +37,7 @@ _CHECK_LABELS = {
     "unfinished-selection": "Field discovery",
     "execution-dependent": "During run",
     "schema-only": "Not checked in schema mode",
+    "sample-only": "Not checked in sample mode",
 }
 _THEME = Theme(
     name="frameit", primary="#4CC7C2", accent="#4CC7C2", warning="#F2AE3D",
