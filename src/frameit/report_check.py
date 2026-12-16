@@ -25,8 +25,10 @@ def collect_projection(collect, notify, is_cancelled, *, detailed=False):
         if is_cancelled():
             raise CancelledError
         at = monotonic()
-        key = (snapshot["stage"], snapshot["source"], snapshot["task"], snapshot["total"],
-               snapshot["detail"])
+        detail = snapshot["detail"]
+        if snapshot["stage"] in {"implementation", "reader_resources"}:
+            detail = bool(detail)
+        key = (snapshot["stage"], snapshot["source"], snapshot["task"], snapshot["total"], detail)
         if (key != last_key or snapshot["completed"] is not None
                 and snapshot["completed"] == snapshot["total"] or at - last_sent >= .12):
             notify(snapshot["stage"], snapshot["source"], snapshot["completed"],

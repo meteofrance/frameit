@@ -537,27 +537,30 @@ def _netcdf_inventory(path, source, resources, *, previous_grids=None, header_ob
              "native_grids": grids, "records": records, "samples": samples}
 
 
-def _grib_source_inventory(path, source, *, sample_only=False):
+def _grib_source_inventory(path, source, *, sample_only=False, cache=None):
     """Scan each message once; message offsets are the future payload read boundary."""
     try:
         import eccodes as ec
     except (ImportError, RuntimeError, OSError) as exc:
         raise tag_error(exc, "E1002") from None
     try:
-        return _read_grib_source(path, source, ec)
+        return _read_grib_source(path, source, ec, cache=cache)
     except ec.CodesInternalError as exc:
         if not sample_only:
             raise
         raise OSError(f"{path}: cannot read GRIB metadata: {exc}") from exc
 
 
-def _read_grib_source(path, source, ec):
+def _read_grib_source(path, source, ec, *, cache=None):
     from datetime import datetime
 
     from frameit.io.grib_utils import GRIB_PRESSURE_UNITS
 
     model, evidence = _source_model(source, [], path, fmt="grib")
-    fields, grids, records, horizontal = {}, {}, [], {}
+    fields, grids, records, levels = {}, {}, [], {}
+    cache = {} if cache is None else cache
+    horizontal = cache.setdefault("horizontal", {})
+    identities = cache.setdefault("identities", {})
     aliases = {"10u": "u10", "10v": "v10", "msl": "prmsl"}
     with path.open("rb") as stream:
         index = 0
@@ -593,9 +596,13 @@ def _read_grib_source(path, source, ec):
                         "grid_type": get("gridType")}
                 native_group = get("typeOfLevel")
                 group = "isobaric" if native_group in GRIB_PRESSURE_UNITS else native_group
-                grid = {**horizontal[signature], "vertical_group": group,
-                        "vertical_units": GRIB_PRESSURE_UNITS.get(native_group)}
-                grid_id = _metadata_id("grid_", grid)
+                units = GRIB_PRESSURE_UNITS.get(native_group)
+                key = signature, group, units
+                if key not in identities:
+                    grid = {**horizontal[signature], "vertical_group": group,
+                            "vertical_units": units}
+                    identities[key] = _metadata_id("grid_", grid), grid
+                grid_id, grid = identities[key]
                 grids[grid_id] = grid
                 short, name = str(get("shortName", "")), str(get("cfVarName", ""))
                 if name in {"unknown", "undef", ""} or short in {"u", "v"}:
@@ -620,6 +627,8 @@ def _read_grib_source(path, source, ec):
                 field_id = _metadata_id("field_", {"name": name, "grid_id": grid_id,
                                                    "attributes": attributes})
                 fields[field_id] = field
+                level = get("level")
+                levels.setdefault(field_id, set()).add(level)
 
                 cycle = np.datetime64(datetime(*(int(get(key, 0)) for key in (
                     "year", "month", "day", "hour", "minute", "second"))), "ns")
@@ -641,7 +650,7 @@ def _read_grib_source(path, source, ec):
                 bounds = endpoints if get("stepType") != "instant" else None
                 records.append({
                     "field_id": field_id, "name": name, "grid_id": grid_id,
-                    "level": get("level"), "time": valid, "calendar": "proleptic_gregorian",
+                    "level": level, "time": valid, "calendar": "proleptic_gregorian",
                     "cycle": cycle, "time_bounds": bounds, "clock": "GRIB_reference_plus_endStep",
                     "temporal_metadata": temporal, "native_axes": native_axes,
                     "ensemble_metadata": ensemble,
@@ -654,7 +663,7 @@ def _read_grib_source(path, source, ec):
     if not records:
         raise tag_error(ValueError(f"{path}: no GRIB records"), "E1202")
     for field_id, field in fields.items():
-        field["levels"] = sorted({r["level"] for r in records if r["field_id"] == field_id})
+        field["levels"] = sorted(levels[field_id])
     return {"model": model, "physical_type": "atmosphere", "profile": None,
             "evidence": evidence, "fields": fields, "native_grids": grids, "records": records}
 
@@ -1066,6 +1075,7 @@ def inventory_source(conf, name, *, resources=None, progress=None,
         count = None if errors else len(entries)
         entries = [] if errors else entries[:1]
     fields, grids, records, facts = {}, {}, [], []
+    grib_cache = {}
     previous_grids = {} if len(entries) > 1 else None
     altitude_height_terms = set()
     if progress is not None:
@@ -1106,7 +1116,8 @@ def inventory_source(conf, name, *, resources=None, progress=None,
                                               resolve_vertical=resolve_vertical,
                                               requested_fields=requested)
                 elif fmt == "grib":
-                    info = _grib_source_inventory(path, source, sample_only=sample_only)
+                    info = _grib_source_inventory(
+                        path, source, sample_only=sample_only, cache=grib_cache)
                 else:
                     info = _fa_source_inventory(path, source, conf)
                 facts.append((fmt, info["model"], info["physical_type"],

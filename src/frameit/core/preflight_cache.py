@@ -71,7 +71,12 @@ def _cache_path(conf, key):
 def _implementation_digest():
     root = Path(__file__).resolve().parents[1]
     digest = hashlib.sha256()
-    for path in validation_items("implementation", sorted(root.rglob("*")), unit="entries",
+    paths = []
+    for directory, subdirectories, files in os.walk(root):
+        subdirectories[:] = [name for name in subdirectories
+                             if name not in {"__pycache__", "testing"}]
+        paths.extend(Path(directory) / name for name in files)
+    for path in validation_items("implementation", sorted(paths), unit="entries",
                                  label=lambda path: path.name):
         if ("__pycache__" in path.parts or "testing" in path.relative_to(root).parts
                 or not path.is_file() or path.suffix not in {".py", ".yaml", ".json", ".xz"}):
@@ -83,12 +88,13 @@ def _implementation_digest():
     return digest.hexdigest()
 
 
-def _file_identity(path):
+def _file_identity(path, *, resolved=None):
     path = Path(path)
     target, link = path.stat(), path.lstat()
     if not stat.S_ISREG(target.st_mode):
         raise ValueError(f"Not a regular preparation input: {path.name}")
-    return {"path": str(path), "resolved": str(path.resolve()),
+    resolved = path.resolve() if resolved is None or stat.S_ISLNK(link.st_mode) else resolved
+    return {"path": str(path), "resolved": str(resolved),
             "identity": [target.st_dev, target.st_ino, target.st_size,
                          target.st_mtime_ns, target.st_ctime_ns],
             "link": [link.st_dev, link.st_ino, link.st_mtime_ns, link.st_ctime_ns]}
@@ -100,15 +106,24 @@ def _resource_identity(path):
         return [_file_identity(path)]
     if not path.is_dir():
         raise ValueError("Selected decoding resources are unavailable")
-    digest, count = hashlib.sha256(), 0
+    digest, count, parents = hashlib.sha256(), 0, {}
     for entry in validation_items(
             "reader_resources", sorted(path.rglob("*")), unit="entries",
             task=path.name, label=lambda entry: entry.name):
         if entry.is_file():
-            digest.update(json.dumps(_file_identity(entry), sort_keys=True).encode())
+            parent = entry.parent
+            if parent not in parents:
+                parents[parent] = parent.resolve(), parent.stat()
+            resolved = parents[parent][0] / entry.name
+            digest.update(json.dumps(
+                _file_identity(entry, resolved=resolved), sort_keys=True).encode())
             count += 1
             if count > 100_000:
                 raise ValueError("Decoding-resource inventory exceeds cache limit")
+    # Reuse directory resolution only inside this scan, and reject a changed parent.
+    for parent, (resolved, identity) in parents.items():
+        if parent.resolve() != resolved or parent.stat() != identity:
+            raise ValueError("Decoding-resource directory changed during its inventory")
     return {"root": str(path.resolve()), "files": count, "metadata_sha256": digest.hexdigest()}
 
 
@@ -118,6 +133,14 @@ def _runtime_identity(conf, *, inputs=None):
     from frameit.core.preflight import infer_format
 
     validation_progress("readers", detail="Checking installed reader versions")
+    identities = {}
+
+    def resource_identity(path):
+        key = str(Path(path))
+        if key not in identities:
+            identities[key] = _resource_identity(path)
+        return identities[key]
+
     inputs = _inputs(conf) if inputs is None else inputs
     formats = {name: infer_format(
         [inputs["sources"][name]["entries"][0]["path"]],
@@ -127,14 +150,14 @@ def _runtime_identity(conf, *, inputs=None):
                       for dist in importlib.metadata.distributions())
     environment = {key: os.environ.get(key) for key in (
         *_RESOURCE_ENV, "PYTHONPATH", "LD_LIBRARY_PATH", "HDF5_PLUGIN_PATH", "PROJ_NETWORK")}
-    resources = {"proj": _resource_identity(datadir.get_data_dir())}
+    resources = {"proj": resource_identity(datadir.get_data_dir())}
     user_data = Path(datadir.get_user_data_dir())
-    resources["proj_user"] = _resource_identity(user_data) if user_data.is_dir() else None
+    resources["proj_user"] = resource_identity(user_data) if user_data.is_dir() else None
     for name in _RESOURCE_ENV:
         if name in _RESOURCE_ENV[:4] and "grib" not in formats.values():
             continue
         if value := environment[name]:
-            resources[name] = [_resource_identity(part) for part in value.split(os.pathsep)]
+            resources[name] = [resource_identity(part) for part in value.split(os.pathsep)]
     grib = None
     if "grib" in formats.values():
         import eccodes
@@ -143,9 +166,9 @@ def _runtime_identity(conf, *, inputs=None):
             grib = {
                 "versions": eccodes.codes_get_version_info(),
                 "library": _file_identity(eccodes.codes_get_library_path()),
-                "definitions": [_resource_identity(part) for part in
+                "definitions": [resource_identity(part) for part in
                                 eccodes.codes_definition_path().split(os.pathsep)],
-                "samples": [_resource_identity(part) for part in
+                "samples": [resource_identity(part) for part in
                             eccodes.codes_samples_path().split(os.pathsep)],
             }
         except eccodes.CodesInternalError as exc:

@@ -80,6 +80,63 @@ def bound_source(tmp_path, declarations, *, variables=None, time=None, jfast=Fal
     return path, source, binding
 
 
+def test_inventory_reuses_grid_metadata_within_one_source_only(tmp_path, monkeypatch):
+    from frameit.core import preflight
+
+    paths = [write_messages(tmp_path / f"part{hour}.grib", [
+        {"hour": hour, "param": param, "group": group, "level": level}
+        for param, group in ((131, "isobaric"), (133, "heightAboveGround"))
+        for level in (700, 850)
+    ]) for hour in (1, 2)]
+    variables = {"3d": {
+        "isobaric": {"names": ["u"]}, "heightAboveGround": {"names": ["q"]}}}
+    conf = v3_config(tmp_path, paths, model="arome", variables=variables)
+    control = inventory_source(
+        v3_config(tmp_path, paths[:1], model="arome", variables=variables), "weather")
+    expected = set(control["native_grids"])
+    hashes, coordinates = [], []
+    ec = pytest.importorskip("eccodes")
+    canonical_id, get_array = preflight._metadata_id, ec.codes_get_array
+
+    def observe_id(prefix, metadata):
+        result = canonical_id(prefix, metadata)
+        if prefix == "grid_":
+            hashes.append(result)
+        return result
+
+    def observe_array(handle, key, *args, **kwargs):
+        assert key not in {"values", "codedValues", "packedValues"}
+        coordinates.append(key)
+        return get_array(handle, key, *args, **kwargs)
+
+    def no_payload(*args, **kwargs):
+        raise AssertionError("Inventory decoded a scientific field")
+
+    monkeypatch.setattr(preflight, "_metadata_id", observe_id)
+    monkeypatch.setattr(ec, "codes_get_array", observe_array)
+    monkeypatch.setattr(ec, "codes_get_values", no_payload)
+    for _ in range(2):
+        hashes.clear()
+        coordinates.clear()
+        source = inventory_source(conf, "weather")
+        assert set(source["native_grids"]) == expected
+        assert {grid["vertical_group"] for grid in source["native_grids"].values()} == {
+            "isobaric", "heightAboveGround"}
+        assert len(source["record_inventory"]) == 8
+        assert all(field["levels"] == [700, 850] for field in source["fields"].values())
+        assert sorted(hashes) == sorted(expected)
+        assert coordinates == ["latitudes", "longitudes"]
+
+
+def test_inventory_reuse_does_not_hide_changed_grib_geometry(tmp_path):
+    paths = [write_messages(tmp_path / f"part{hour}.grib", [
+        {"hour": hour, "latitude": latitude}])
+        for hour, latitude in ((1, -20.), (2, -19.))]
+    conf = v3_config(tmp_path, paths, model="arome", variables={"3d": ["u"]})
+    with pytest.raises(ValueError, match="distinct fields share requested name"):
+        inventory_source(conf, "weather")
+
+
 def observe_decoder(monkeypatch):
     """Spy on native payload decoding and release without replacing the decoder."""
     ec = pytest.importorskip("eccodes")

@@ -18,6 +18,7 @@ MAX_DEPTH = 128
 _CALENDARS = {name: getattr(cftime, name) for name in (
     "datetime", "Datetime360Day", "DatetimeAllLeap", "DatetimeGregorian",
     "DatetimeJulian", "DatetimeNoLeap", "DatetimeProlepticGregorian")}
+_CONTAINER_TAGS = {"dict", "list", "tuple", "set", "objects", "masked", "dataset"}
 
 
 class _HashWriter:
@@ -32,16 +33,43 @@ class _HashWriter:
 
 def write_archive(stream, value):
     """Write a bounded, typed metadata tree and binary NPY members."""
-    arrays, references, retained = {}, {}, []
+    arrays, references, retained, containers = {}, {}, [], {}
     total = 0
     with zipfile.ZipFile(stream, "w", compression=zipfile.ZIP_STORED) as archive:
         def encode(value, depth=0):
-            nonlocal total
             if depth > MAX_DEPTH:
                 raise ValueError("Cache metadata nesting exceeds its limit")
-            def child(item):
-                return encode(item, depth + 1)
+            shared = (isinstance(value, (dict, list, tuple, set, xr.Dataset, np.ma.MaskedArray))
+                      or isinstance(value, np.ndarray) and value.dtype.hasobject)
+            identity = id(value)
+            if shared and identity in containers:
+                index, height = containers[identity]
+                if height is None:
+                    raise ValueError("Cyclic cache metadata")
+                if depth + height > MAX_DEPTH:
+                    raise ValueError("Cache metadata nesting exceeds its limit")
+                return {"tag": "ref", "value": index}, height
+            if shared:
+                index = len(containers)
+                containers[identity] = index, None
+                retained.append(value)
+            # Subtree heights keep references from bypassing the nesting bound.
+            height = 0
 
+            def child(item):
+                nonlocal height
+                node, child_height = encode(item, depth + 1)
+                height = max(height, child_height + 1)
+                return node
+
+            node = encode_value(value, child)
+            if shared:
+                containers[identity] = index, height
+                node = {"tag": "shared", "id": index, "value": node}
+            return node, height
+
+        def encode_value(value, child):
+            nonlocal total
             if value is None or type(value) in (str, bool, int):
                 return value
             if type(value) is float:
@@ -71,7 +99,14 @@ def write_archive(stream, value):
                     retained.append(value)
                 return {"tag": "array", "value": references[id(value)]}
             if isinstance(value, np.generic):
-                return {"tag": "scalar", "value": child(np.asarray(value))}
+                dtype = value.dtype
+                if dtype.hasobject or dtype.fields or dtype.kind not in "biufcMmSU":
+                    raise ValueError("Unsupported metadata scalar dtype")
+                total += dtype.itemsize
+                if total > MAX_BYTES:
+                    raise ValueError("Cache scalars exceed their size limit")
+                return {"tag": "numpy_scalar", "dtype": dtype.str,
+                        "value": value.tobytes()[:dtype.itemsize].hex()}
             if isinstance(value, cftime.datetime):
                 return {"tag": "cftime", "class": type(value).__name__,
                         "calendar": value.calendar, "year_zero": value.has_year_zero,
@@ -100,7 +135,7 @@ def write_archive(stream, value):
                     "encoding": dict(value.encoding)})}
             raise ValueError(f"Unsupported cache metadata type: {type(value).__name__}")
 
-        manifest = json.dumps({"version": 1, "tree": encode(value), "arrays": arrays},
+        manifest = json.dumps({"version": 2, "tree": encode(value)[0], "arrays": arrays},
                               ensure_ascii=True, allow_nan=False).encode()
         if len(manifest) > MAX_JSON:
             raise ValueError("Cache manifest exceeds its size limit")
@@ -122,14 +157,15 @@ def read_archive(stream):
             if manifest_info.file_size > MAX_JSON:
                 raise ValueError("Cache manifest exceeds its size limit")
             manifest = json.loads(archive.read("manifest.json"))
-            if type(manifest["version"]) is not int or manifest["version"] != 1:
+            version = manifest["version"]
+            if type(version) is not int or version not in (1, 2):
                 raise ValueError("Unknown metadata cache version")
             arrays = manifest["arrays"]
             if not isinstance(arrays, dict) or set(names) != {"manifest.json", *arrays}:
                 raise ValueError("Unexpected cache archive members")
             if sum(entry.file_size for entry in members) > MAX_BYTES + MAX_JSON:
                 raise ValueError("Cache archive exceeds its size limit")
-            loaded, total = {}, 0
+            loaded, containers, total = {}, [], 0
 
             def array(name):
                 nonlocal total
@@ -159,12 +195,44 @@ def read_archive(stream):
                 return loaded[name]
 
             def decode(node, depth=0):
-                nonlocal total
                 if depth > MAX_DEPTH:
                     raise ValueError("Cache metadata nesting exceeds its limit")
-                def child(item):
-                    return decode(item, depth + 1)
+                index = None
+                if version == 2 and isinstance(node, dict):
+                    if node.get("tag") == "ref":
+                        reference = node.get("value")
+                        if (set(node) != {"tag", "value"} or type(reference) is not int
+                                or not 0 <= reference < len(containers)
+                                or containers[reference] is None):
+                            raise ValueError("Invalid cache container reference")
+                        result, height = containers[reference]
+                        if depth + height > MAX_DEPTH:
+                            raise ValueError("Cache metadata nesting exceeds its limit")
+                        return result, height
+                    if node.get("tag") == "shared":
+                        index = node.get("id")
+                        value = node.get("value")
+                        if (set(node) != {"tag", "id", "value"} or type(index) is not int
+                                or index != len(containers) or not isinstance(value, dict)
+                                or value.get("tag") not in _CONTAINER_TAGS):
+                            raise ValueError("Invalid cache container definition")
+                        containers.append(None)
+                        node = value
+                height = 0
 
+                def child(item):
+                    nonlocal height
+                    result, child_height = decode(item, depth + 1)
+                    height = max(height, child_height + 1)
+                    return result
+
+                result = decode_value(node, child)
+                if index is not None:
+                    containers[index] = result, height
+                return result, height
+
+            def decode_value(node, child):
+                nonlocal total
                 if node is None or type(node) in (str, bool, int):
                     return node
                 if not isinstance(node, dict):
@@ -179,6 +247,27 @@ def read_archive(stream):
                     if not isinstance(result, np.ndarray) or result.shape != ():
                         raise ValueError("Invalid cache scalar")
                     return result[()]
+                if tag == "numpy_scalar" and version == 2:
+                    if not isinstance(node.get("dtype"), str):
+                        raise ValueError("Invalid cache scalar dtype")
+                    dtype = np.dtype(node["dtype"])
+                    if dtype.hasobject or dtype.fields or dtype.kind not in "biufcMmSU":
+                        raise ValueError("Unsafe metadata scalar dtype")
+                    total += dtype.itemsize
+                    if total > MAX_BYTES:
+                        raise ValueError("Cache scalars exceed their size limit")
+                    if not isinstance(value, str) or len(value) != dtype.itemsize * 2:
+                        raise ValueError("Invalid cache scalar size")
+                    data = bytes.fromhex(value)
+                    if len(data) != dtype.itemsize:
+                        raise ValueError("Invalid cache scalar size")
+                    # Array indexing trims trailing NULs from text scalars.
+                    if dtype.kind == "S":
+                        return np.bytes_(data)
+                    if dtype.kind == "U":
+                        encoding = "utf-32-be" if dtype.str[0] == ">" else "utf-32-le"
+                        return np.str_(data.decode(encoding, errors="surrogatepass"))
+                    return np.frombuffer(data, dtype=dtype, count=1)[0]
                 if tag in {"list", "tuple", "set"}:
                     return {"list": list, "tuple": tuple, "set": set}[tag](child(v) for v in value)
                 if tag == "dict":
@@ -206,7 +295,11 @@ def read_archive(stream):
                     return result
                 if tag == "masked":
                     data, mask, fill = child(value)
-                    return np.ma.array(data, mask=mask, fill_value=fill)
+                    if (type(data) is not np.ndarray or type(mask) is not np.ndarray
+                            or mask.dtype.kind != "b" or mask.shape != data.shape
+                            or isinstance(fill, (dict, list, tuple, set, np.ndarray, xr.Dataset))):
+                        raise ValueError("Masked metadata requires budgeted data and mask arrays")
+                    return np.ma.array(data, mask=mask, fill_value=fill, copy=False)
                 if tag == "path":
                     return Path(value)
                 if tag == "bytes":
@@ -226,6 +319,9 @@ def read_archive(stream):
                     return result
                 if tag == "dataset":
                     value = child(value)
+                    if any(type(data) is not np.ndarray
+                           for _, data, _, _ in value["variables"].values()):
+                        raise ValueError("Dataset metadata requires budgeted arrays")
                     variables = {name: xr.Variable(dims, data, attrs=attrs, encoding=encoding)
                                  for name, (dims, data, attrs, encoding)
                                  in value["variables"].items()}
@@ -237,7 +333,7 @@ def read_archive(stream):
                     return result
                 raise ValueError("Unknown cache metadata tag")
 
-            return decode(manifest["tree"])
+            return decode(manifest["tree"])[0]
     except (OSError, EOFError, KeyError, TypeError, OverflowError, RecursionError,
             zipfile.BadZipFile, NotImplementedError) as exc:
         raise ValueError("Unreadable prepared metadata archive") from exc

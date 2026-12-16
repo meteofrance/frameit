@@ -946,36 +946,54 @@ def _operation_units(value, target, *, model=None):
     return convert_units(value, quantity, target=target)
 
 
-def _merge_operation_dependencies(source, binding, addition):
+def _operation_record_key(record):
+    locator = record["locator"]
+    # Bucket by sample/provider, then compare the complete locator before merging.
+    return (record["field_id"], _sample_context(record), locator["path"],
+            locator.get("message_index"))
+
+
+def _index_operation_records(records):
+    indexed = {}
+    for record in records:
+        indexed.setdefault(_operation_record_key(record), []).append(record)
+    return indexed
+
+
+def _merge_operation_dependencies(source, binding, addition, *, records_by_name,
+                                  dependency_records, bound_records):
     """Union genuine native read bindings, without changing any product selector."""
-    by_name = {}
-    for i, record in enumerate(source["record_inventory"]):
-        by_name.setdefault(record["name"], []).append((i, record))
     for name, descriptor in addition["dependencies"].items():
         if name not in binding["dependencies"]:
             binding["dependencies"][name] = deepcopy(descriptor)
+            dependency_records[name] = _index_operation_records(
+                binding["dependencies"][name]["records"])
             continue
         target = binding["dependencies"][name]
         if target["field_id"] != descriptor["field_id"]:
             raise ValueError(f"{name}: operation inputs resolve to conflicting field identities")
         for record in descriptor["records"]:
-            previous = next((r for r in target["records"] if
-                             _sample_context(r) == _sample_context(record)
-                             and r["locator"] == record["locator"]), None)
+            matches = dependency_records[name].setdefault(_operation_record_key(record), [])
+            previous = next((r for r in matches if r["locator"] == record["locator"]), None)
             if previous is None:
-                target["records"].append(deepcopy(record))
+                appended = deepcopy(record)
+                target["records"].append(appended)
+                matches.append(appended)
             elif record["vertical"] is not None:
                 positions = sorted(
                     set(previous["source_positions"]) | set(record["source_positions"]))
-                axis = _field_axis(source, source["fields"][record["field_id"]], record, by_name)
+                axis = _field_axis(
+                    source, source["fields"][record["field_id"]], record, records_by_name)
                 previous["source_positions"] = positions
                 previous["vertical"] = _bind_vertical(
                     axis, {"indices": axis["native"][positions].tolist()},
                     f"internal.{name}", binding["warnings"])
     for record in addition["records"]:
-        if not any(r["field_id"] == record["field_id"] and r["locator"] == record["locator"]
-                   and _sample_context(r) == _sample_context(record) for r in binding["records"]):
-            binding["records"].append(deepcopy(record))
+        matches = bound_records.setdefault(_operation_record_key(record), [])
+        if not any(r["locator"] == record["locator"] for r in matches):
+            appended = deepcopy(record)
+            binding["records"].append(appended)
+            matches.append(appended)
     binding["warnings"].extend(addition["warnings"])
     binding["deferred_checks"].extend(addition["deferred_checks"])
     if "interpretation" in addition:
@@ -1176,16 +1194,20 @@ def bind_source_operations(source, request, conf, *, representations=None, requi
     binding["operation_plans"] = []
     binding["representation_grids"] = {}
     pool = source["record_inventory"]
-    all_by_name = {}
+    all_by_name, all_by_context = {}, {}
     for i, record in enumerate(pool):
         all_by_name.setdefault(record["name"], []).append((i, record))
+        all_by_context.setdefault(_sample_context(record), []).append(record)
+    dependency_records = {name: _index_operation_records(descriptor["records"])
+                          for name, descriptor in binding["dependencies"].items()}
+    bound_records = _index_operation_records(binding["records"])
     declared = {name for names in request["fields"].values() for name in names}
     polar_native_ids = {}
     validated_geolocations = set()
     for (product, name), operation in active.items():
         wind = operation["method"] in {"wind_speed", "radial_wind", "tangential_wind"}
         loc = f"sources.{source['name']}.derived.{name}" if wind else name
-        if wind and any(r["name"] == name for r in pool):
+        if wind and name in all_by_name:
             raise ValueError(f"{loc}: result name collides with a source field")
         if wind and source["physical_type"] != "atmosphere":
             raise ValueError(f"{loc}: {operation['method']} admits atmospheric winds only")
@@ -1212,7 +1234,7 @@ def bind_source_operations(source, request, conf, *, representations=None, requi
             inputs["mask_rho"] = "mask_rho"
         if croco:
             for mask in ("mask_rho", "mask_u", "mask_v"):
-                if mask == "mask_rho" or any(r["name"] == mask for r in pool):
+                if mask == "mask_rho" or mask in all_by_name:
                     inputs[mask] = mask
         by_name = {n: field_candidates(source, request, n, all_by_name) for n in inputs.values()}
         for field_name, candidates in by_name.items():
@@ -1240,7 +1262,12 @@ def bind_source_operations(source, request, conf, *, representations=None, requi
             if declared["basis"] != "grid" or rotation != {
                     "method": "coordinate", "coordinate": "angle"}:
                 raise ValueError("CROCO native currents require grid basis and rho angle rotation")
-        contexts = {_sample_context(r) for _, r in by_name[next(iter(inputs.values()))]}
+        by_context = {}
+        for field_name, candidates in by_name.items():
+            grouped = by_context[field_name] = {}
+            for _, record in candidates:
+                grouped.setdefault(_sample_context(record), []).append(record)
+        contexts = set(by_context[next(iter(inputs.values()))])
         output = {"operation": name, "method": operation["method"], "records": [], "category": None}
         if product == "polar":
             output.update(execution="pending_polar_sampling",
@@ -1250,8 +1277,7 @@ def bind_source_operations(source, request, conf, *, representations=None, requi
         for context in validation_items(
                 "transform", sorted(contexts, key=str), source=source["name"], unit="times",
                 task=f"{product}:{name}", label=lambda context, name=name: f"{name} · {context[0]}"):
-            records = {n: [r for _, r in candidates if _sample_context(r) == context]
-                       for n, candidates in by_name.items()}
+            records = {n: grouped.get(context, []) for n, grouped in by_context.items()}
             if any(not sequence for sequence in records.values()):
                 raise ValueError(f"{name}: missing input support at selected time/cycle {context}")
             path = next(iter(records.values()))[0]["locator"]["path"]
@@ -1417,7 +1443,7 @@ def bind_source_operations(source, request, conf, *, representations=None, requi
                 {"name": name, "dimensions": list(result.dims)}, destination)
             category = "3d" if axis else "2d"
             output.update(field_id=records[anchor][0]["field_id"], category=category)
-            local_pool = [r for r in pool if _sample_context(r) == context]
+            local_pool = all_by_context[context]
             local = {**source, "record_inventory": local_pool,
                      "records": records[anchor], "selected_times": [context[0]],
                      "pending_operations": [], "dependency_resolution": "declared"}
@@ -1499,7 +1525,9 @@ def bind_source_operations(source, request, conf, *, representations=None, requi
                             for coord in horizontal)):
                         raise ValueError(
                             f"{name}: formula operand {operand} is not on the destination mass grid")
-            _merge_operation_dependencies(source, binding, support)
+            _merge_operation_dependencies(
+                source, binding, support, records_by_name=all_by_name,
+                dependency_records=dependency_records, bound_records=bound_records)
             output["records"].extend(deepcopy(bound_result["records"]))
             # Native sampling keeps inventory identity; remapping retains its destination record.
             if operation["sampling"] != "native":
