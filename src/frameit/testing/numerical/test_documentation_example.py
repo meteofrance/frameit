@@ -77,7 +77,8 @@ def test_tutorial_core_cases_run_without_the_polar_backend(tmp_path):
 import sys, pytest
 sys.modules['xesmf'] = None
 raise SystemExit(pytest.main(sys.argv[1:]))
-""", "-q", "-p", "no:cacheprovider", "--basetemp", str(tmp_path / "without-polar"), *cases],
+""", "-q", "--color=no", "-p", "no:cacheprovider",
+        "--basetemp", str(tmp_path / "without-polar"), *cases],
         cwd=root, capture_output=True, text=True, timeout=90)
     assert result.returncode == 0, result.stdout + result.stderr
     assert "3 passed, 5 skipped" in result.stdout

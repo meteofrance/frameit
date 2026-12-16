@@ -411,12 +411,12 @@ def test_calculated_tracker_uses_atmosphere_and_actual_sparse_payload_reads(
             {"water_first": ["scalar"]} if dependency_only else
             {"water_first": ["scalar"], "renamed_weather": ["UM10"]})}, "track": True})
     reads, windows = [], []
-    original = H5NetCDFArrayWrapper.__getitem__
+    original = H5NetCDFArrayWrapper._getitem
     algorithm = pressure_module.pressure_wind_tracker
 
     def read(array, key):
         if array.variable_name in {"MSLP", "UM10", "VM10"}:
-            selected = np.atleast_1d(np.arange(array.shape[0])[key.tuple[0]]).tolist()
+            selected = np.atleast_1d(np.arange(array.shape[0])[key[0]]).tolist()
             assert set(selected) <= {0, 2}
             reads.extend((array.variable_name, i) for i in selected)
         return original(array, key)
@@ -425,7 +425,7 @@ def test_calculated_tracker_uses_atmosphere_and_actual_sparse_payload_reads(
         windows.append((kwargs["half_search"], kwargs["half_refine"]))
         return algorithm(*args, **kwargs)
 
-    monkeypatch.setattr(H5NetCDFArrayWrapper, "__getitem__", read)
+    monkeypatch.setattr(H5NetCDFArrayWrapper, "_getitem", read)
     monkeypatch.setattr(pressure_module, "pressure_wind_tracker", track)
     result = execute_simulation(conf)
     assert set(reads) == {(name, i) for name in ("MSLP", "UM10", "VM10") for i in (0, 2)}

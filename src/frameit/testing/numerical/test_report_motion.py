@@ -16,6 +16,12 @@ from frameit.testing.numerical.test_validate_tui import _case, _text
 from frameit.validate_tui import ValidationApp
 
 
+@pytest.fixture(autouse=True)
+def graphical_terminal(monkeypatch):
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setenv("TERM", "xterm-256color")
+
+
 def test_only_current_detailed_progress_can_replace_queued_updates():
     from frameit.report_tui import _Progress
 

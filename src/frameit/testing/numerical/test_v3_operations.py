@@ -898,14 +898,14 @@ def test_vertical_quantity_cannot_be_declared_a_horizontal_component(
         source["variables"] = {"3d": ["W"]}
         source["transforms"] = [{"fields": ["W"], "basis": "earth"}]
     conf = configuration(tmp_path, source)
-    original_get = H5NetCDFArrayWrapper.__getitem__
+    original_get = H5NetCDFArrayWrapper._getitem
 
     def metadata_only(array, key):
         assert array.variable_name not in {"U", "V", "W"}
         return original_get(array, key)
 
     with monkeypatch.context() as guard:
-        guard.setattr(H5NetCDFArrayWrapper, "__getitem__", metadata_only)
+        guard.setattr(H5NetCDFArrayWrapper, "_getitem", metadata_only)
         with pytest.raises(ValueError, match="W: standard_name.*wrong wind component"):
             bind_sources(conf)
         with pytest.raises(ValueError, match="W: standard_name.*wrong wind component"):

@@ -516,7 +516,9 @@ def test_validation_details_and_both_eta_scopes_stay_compact_when_work_stops(
 
 
 @pytest.mark.parametrize("mode", ["initial", "refresh", "retry", "retry-fails", "idle"])
-def test_validation_interruption_preserves_the_previous_view(tmp_path, mode):
+def test_validation_interruption_preserves_the_previous_view(tmp_path, monkeypatch, mode):
+    monkeypatch.delenv("NO_COLOR", raising=False)
+    monkeypatch.setenv("TERM", "xterm-256color")
     from frameit.validate_tui import ValidationApp
 
     release, started = Event(), Event()
