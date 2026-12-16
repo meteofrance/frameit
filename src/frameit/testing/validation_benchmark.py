@@ -73,9 +73,9 @@ def worker(root, input_file=None):
     def no_payload(*args, **kwargs):
         raise AssertionError("Validation decoded a scientific field")
 
-    def identity(prefix, value):
+    def identity(prefix, value, **kwargs):
         hashes[prefix] += 1
-        return original_id(prefix, value)
+        return original_id(prefix, value, **kwargs)
 
     def message(*args, **kwargs):
         handle = original_message(*args, **kwargs)

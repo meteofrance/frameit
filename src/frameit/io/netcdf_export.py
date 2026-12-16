@@ -198,6 +198,7 @@ def output_grid_layout(source, *, regional=False):
             origins[key] = grid_id, trajectory, sorted(fields)
     layouts, axes, horizontal = {}, {}, {}
     horizontal_ids, coordinate_ids = {}, {}
+    array_cache = {}
     for grid_id, grid in grids.items():
         native_id, trajectory, fields = origins[grid_id]
         grid = {**grid, "dimensions": dict(grid["dimensions"]),
@@ -242,7 +243,7 @@ def output_grid_layout(source, *, regional=False):
                  if trajectory is None else ())
         if h_key not in horizontal_ids:
             horizontal_ids[h_key] = _metadata_id(
-                "", {"dimensions": h_dims, "geography": h_facts})
+                "", {"dimensions": h_dims, "geography": h_facts}, array_cache=array_cache)
         h_identity = horizontal_ids[h_key]
         pair = tuple(sorted(h_dims.values()))
         horizontal.setdefault(pair, set()).add(h_identity)
@@ -271,7 +272,8 @@ def output_grid_layout(source, *, regional=False):
                     == native["coordinates"][dim]["attributes"].get("units")
                     and np.isin(coord.get("values", []),
                                 native["coordinates"][dim]["values"]).all()]
-                unique = {_metadata_id("", value): value for value in originals}
+                unique = {_metadata_id("", value, array_cache=array_cache): value
+                          for value in originals}
                 if len(unique) == 1:
                     dependencies = next(iter(unique.values()))
             identity = _metadata_id("", (
@@ -280,7 +282,7 @@ def output_grid_layout(source, *, regional=False):
                 if dim in h_dims and coord else
                 {"native_name": dim, "coordinates": dependencies,
                  "size": len(dependencies[dim]["values"]) if dim in dependencies
-                 else grid["dimensions"][dim]}))
+                  else grid["dimensions"][dim]}), array_cache=array_cache)
             identities[dim] = identity
             axes.setdefault(base, set()).add(identity)
         suffix = ("_u" if "x_u" in h_dims.values() else
@@ -319,7 +321,7 @@ def output_grid_layout(source, *, regional=False):
                 coordinate_ids[key] = _metadata_id("", {
                     "dimensions": list(dims),
                     **{k: v for k, v in coord.items() if k not in {"dimensions", "values"}
-                       or k == "values" and include_values}})
+                       or k == "values" and include_values}}, array_cache=array_cache)
             signature = coordinate_ids[key]
             names[name], signatures[name] = target, signature
             identities.setdefault(target, set()).add(signature)

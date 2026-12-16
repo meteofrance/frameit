@@ -98,8 +98,8 @@ def test_inventory_reuses_grid_metadata_within_one_source_only(tmp_path, monkeyp
     ec = pytest.importorskip("eccodes")
     canonical_id, get_array = preflight._metadata_id, ec.codes_get_array
 
-    def observe_id(prefix, metadata):
-        result = canonical_id(prefix, metadata)
+    def observe_id(prefix, metadata, **kwargs):
+        result = canonical_id(prefix, metadata, **kwargs)
         if prefix == "grid_":
             hashes.append(result)
         return result

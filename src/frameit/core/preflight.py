@@ -53,10 +53,51 @@ from frameit.utils.diagnostics import exception_code, tag_error
 from frameit.utils.units import UNITS, convert_units, unit_key
 from frameit.utils.validation_progress import validation_items, validation_progress
 
+_METADATA_ARRAY_CACHE_BYTES = 128 * 1024**2
 
-def _metadata_id(prefix, value):
+
+def _metadata_id(prefix, value, *, array_cache=None):
     """Hash coordinate/identity metadata only, never scientific field contents."""
-    return prefix + hashlib.sha256(_metadata_json(value).encode()).hexdigest()
+    if array_cache is None:
+        return prefix + hashlib.sha256(_metadata_json(value).encode()).hexdigest()
+    # Callers own this cache only while their coordinate arrays remain unchanged.
+    digest, active = hashlib.sha256(), set()
+
+    def update(item):
+        if isinstance(item, np.ndarray) and not item.dtype.hasobject:
+            key = id(item)
+            if key not in array_cache:
+                fragment = _metadata_json(item).encode()
+                if len(fragment) <= _METADATA_ARRAY_CACHE_BYTES:
+                    if sum(len(data) for _, data in array_cache.values()) + len(
+                            fragment) > _METADATA_ARRAY_CACHE_BYTES:
+                        array_cache.clear()
+                    array_cache[key] = item, fragment
+            else:
+                _, fragment = array_cache[key]
+            digest.update(fragment)
+            return
+        mapping = isinstance(item, dict) and all(isinstance(key, str) for key in item)
+        if mapping or isinstance(item, (list, tuple)):
+            identity = id(item)
+            if identity in active:
+                raise ValueError("Circular reference detected")
+            active.add(identity)
+            digest.update(b"{" if mapping else b"[")
+            for index, key in enumerate(sorted(item) if mapping else item):
+                if index:
+                    digest.update(b",")
+                if mapping:
+                    digest.update(_metadata_json(key).encode())
+                    digest.update(b":")
+                update(item[key] if mapping else key)
+            digest.update(b"}" if mapping else b"]")
+            active.remove(identity)
+        else:
+            digest.update(_metadata_json(item).encode())
+
+    update(value)
+    return prefix + digest.hexdigest()
 
 
 def _metadata_json(value):
@@ -561,6 +602,7 @@ def _read_grib_source(path, source, ec, *, cache=None):
     cache = {} if cache is None else cache
     horizontal = cache.setdefault("horizontal", {})
     identities = cache.setdefault("identities", {})
+    array_cache = cache.setdefault("array_json", {})
     aliases = {"10u": "u10", "10v": "v10", "msl": "prmsl"}
     with path.open("rb") as stream:
         index = 0
@@ -601,7 +643,7 @@ def _read_grib_source(path, source, ec, *, cache=None):
                 if key not in identities:
                     grid = {**horizontal[signature], "vertical_group": group,
                             "vertical_units": units}
-                    identities[key] = _metadata_id("grid_", grid), grid
+                    identities[key] = _metadata_id("grid_", grid, array_cache=array_cache), grid
                 grid_id, grid = identities[key]
                 grids[grid_id] = grid
                 short, name = str(get("shortName", "")), str(get("cfVarName", ""))

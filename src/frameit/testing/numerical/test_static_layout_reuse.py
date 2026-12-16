@@ -34,12 +34,12 @@ def test_shared_static_layout_facts_are_hashed_once_with_canonical_ids(monkeypat
     original = preflight._metadata_id
     expensive = []
 
-    def observe(prefix, value):
+    def observe(prefix, value, **kwargs):
         if isinstance(value, dict) and (
                 "geography" in value or any(
                     value.get("values") is item["values"] for item in coordinates.values())):
             expensive.append(value)
-        return original(prefix, value)
+        return original(prefix, value, **kwargs)
 
     monkeypatch.setattr(preflight, "_metadata_id", observe)
     layout = output_grid_layout(declaration)
