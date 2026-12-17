@@ -15,6 +15,7 @@ from importlib.metadata import PackageNotFoundError, version
 from pathlib import Path
 
 from frameit.utils.diagnostics import tag_error
+from frameit.utils.output_paths import selected_publications
 
 NATIVE_THREAD_VARIABLES = (
     "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUMEXPR_NUM_THREADS",
@@ -51,7 +52,7 @@ def cpu_budget():
     return max(1, min(limits.values())), limits
 
 
-def resolve_execution_resources(options):
+def resolve_execution_resources(options, *, config=None):
     """Resolve auto settings; reject explicit process/thread oversubscription.
 
     Processing and group export occur in successive phases. During export each
@@ -60,6 +61,12 @@ def resolve_execution_resources(options):
     """
     available, limits = cpu_budget()
     cpus = options.cpus if options.cpus is not None else available
+    if options.cpus is None and config is not None and config.schema_version == 3:
+        products = (selected_publications(
+            config.simulation_parameter["request_plan"]["products"],
+            export_cart=options.export_cart, export_polar=options.export_polar)
+            if options.export_netcdf else [])
+        cpus = min(available, max(1, len(products)))
     if cpus > available:
         raise tag_error(ValueError(
             f"resources.cpus={cpus} exceeds the available CPU limit ({available}); "

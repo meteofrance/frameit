@@ -658,7 +658,7 @@ def test_v3_injected_cache_profile_changes_do_not_mutate_other_callers(tmp_path,
 
 
 @pytest.mark.parametrize("fmt", ["netcdf", "zarr"])
-@pytest.mark.parametrize("origin,budget", [("yaml", 3), ("cli", 2), ("automatic", 4)])
+@pytest.mark.parametrize("origin,budget", [("yaml", 3), ("cli", 2), ("automatic", 1)])
 def test_native_preflight_keeps_discovery_unbound_and_layouts_pending(
         tmp_path, monkeypatch, allocation, fmt, origin, budget):
     from copy import deepcopy

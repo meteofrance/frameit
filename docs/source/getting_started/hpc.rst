@@ -141,6 +141,12 @@ request, with the same worker counts and output settings. Fit ``resources.cpus``
 and all workers within ``--cpus-per-task``. Measure memory, disk use and runtime
 in the pilot. The modeled peak and median are not scheduler-accounted measurements.
 
+When ``resources.cpus`` is omitted, FrameIt budgets one CPU per enabled
+model-grid/polar export and one for an enabled track, capped by the task's
+available CPUs. It does not automatically use the entire allocation for a
+small output plan. Set an explicit budget if additional compute/native threads
+need it; see :ref:`config-resources`.
+
 Full validation saves a prepared plan in the user cache. A later run can reuse
 it only with matching request, file, code and reader-environment fingerprints.
 Node-local caches, different filesystem identities, environments or output

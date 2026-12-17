@@ -1905,7 +1905,7 @@ def _describe_v3_unbound_resources(conf, execution_options=None):
     from frameit.core.runtime import resolve_execution_resources
 
     options, resources = resolve_execution_resources(
-        execution_options or ExecutionOptions.from_config(conf))
+        execution_options or ExecutionOptions.from_config(conf), config=conf)
     layouts = {
         "pending": "field/method binding",
         "inputs": {
@@ -1943,7 +1943,7 @@ def describe_v3_resources(conf, sources, execution_options=None, *, output_layou
     from frameit.io.netcdf_utils import input_chunk_plan
 
     options, resources = resolve_execution_resources(
-        execution_options or ExecutionOptions.from_config(conf))
+        execution_options or ExecutionOptions.from_config(conf), config=conf)
     products = conf.simulation_parameter["request_plan"]["products"]
     layouts = {"inputs": {}, "products": {}, "writer": {}}
     for name, source in sources.items():
@@ -2887,7 +2887,7 @@ def preflight(conf, *, input_files=None, check_output=True, execution_options=No
     options = execution_options or ExecutionOptions.from_config(conf)
     from frameit.core.runtime import resolve_execution_resources
 
-    options, resources = resolve_execution_resources(options)
+    options, resources = resolve_execution_resources(options, config=conf)
     from frameit.core.configuration import resolved_configuration, resolved_sources
 
     resolved = resolved_configuration(conf, options)

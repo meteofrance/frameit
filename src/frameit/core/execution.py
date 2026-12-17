@@ -349,7 +349,7 @@ def _execute_owned_simulation(config, options, input_files, progress, journal):
     from frameit.utils.output_paths import selected_publications
 
     requested = options or ExecutionOptions.from_config(config)
-    effective, resources = resolve_execution_resources(requested)
+    effective, resources = resolve_execution_resources(requested, config=config)
     publication_products = []
     if config.schema_version == 3 and effective.export_netcdf:
         publication_products = selected_publications(

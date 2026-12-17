@@ -878,11 +878,37 @@ it is not a numerical remap.
 Resources and metadata
 -----------------------
 
-Optional ``resources.cpus`` sets the CPU budget; omission uses detected
-allocation/affinity limits. Requests above that limit fail.
+Optional ``resources.cpus`` sets the CPU budget. When omitted, the default is
+the number of enabled logical exports, capped by the detected
+machine/allocation/affinity limit, with a minimum of one CPU:
+
+.. code-block:: text
+
+   min(available_cpu_limit, max(1, enabled_export_count))
+
+Count one model-grid export per selected source, one more per source exporting
+polar data, and one track export when enabled. A source excluded from a product
+does not add an export for that product. Internal trajectory records and storage
+shards do not add CPUs. For example, three sources exporting both model-grid
+and polar products plus a track default to seven CPUs, or fewer if the
+allocation limit is smaller.
+
+Explicit YAML or ``--cpus`` values override this default; requests above the
+available limit fail. More exports than available CPUs queue rather than
+oversubscribe. The effective budget and its origin are recorded in validation
+reports, resolved configuration and run provenance.
+
 Advanced controls are ``scheduler: threads | synchronous``, ``compute_workers``,
 ``export_workers``, ``native_threads`` and ``synchronous_export``.
 Defaults are threads, one native thread, asynchronous export and automatic workers.
+Compute workers still default to one; automatic export workers fit the CPU
+budget after accounting for compute workers and native threads.
+Explicit worker/thread combinations must fit the resolved budget. If an
+existing configuration used the former allocation-sized automatic CPU budget
+for additional compute or native threads, set ``resources.cpus`` explicitly
+within the allocation. FrameIt does not silently increase the new default to
+accommodate explicit worker counts. ``synchronous_export: true`` still uses
+one export worker regardless of the budget.
 Input chunks belong under source ``reader``; computation chunks under each
 product's ``processing``; storage chunks under ``output.writer``.
 An explicit dimension must match an applicable target, not every product.
